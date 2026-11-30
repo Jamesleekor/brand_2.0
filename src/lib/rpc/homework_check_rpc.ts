@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { z } from 'zod';
 
 export type HomeworkResult = 'UNKNOWN' | 'DONE' | 'LATE' | 'MISSING' | 'EXEMPT';
 export type HomeworkTaskStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED';
@@ -7,6 +8,7 @@ export interface HomeworkTask {
   id: number; classroom_id: number; due_on: string; check_at: string;
   title: string; task_kind: HomeworkKind; instructions: string;
   status: HomeworkTaskStatus; created_at: string; submitted_at: string | null; returned_reason: string | null;
+  penalty_finalized?: boolean;
 }
 export interface HomeworkStudent { id: number; name: string }
 export interface HomeworkMark {
@@ -25,6 +27,25 @@ export interface HomeworkTrustRow {
   mission_count: number; pending_missions: number; mission_penalty_pct: number; trust_pct: number | null; ready: boolean;
 }
 
+const deductionSchema = z.object({
+  collected_amount: z.number().nonnegative(), outstanding_amount: z.number().nonnegative(),
+  transaction_id: z.number().nullable(), arrear_id: z.number().nullable(),
+}).passthrough();
+export const homeworkPenaltySchema = z.object({
+  due_on: z.string(), finalized: z.boolean(), finalized_at: z.string().nullable(),
+  ready: z.boolean(), blocked_reason: z.string().nullable(), first_finalization: z.boolean(),
+  task_count: z.number().int().nonnegative(), total_penalty: z.number().nonnegative(),
+  missing_students: z.number().int().nonnegative(), fingerprint: z.string(),
+  students: z.array(z.object({
+    student_id: z.number().int(), student_name: z.string(),
+    result: z.enum(['UNKNOWN','DONE','LATE','MISSING','EXEMPT']),
+    missing_count: z.number().int().nonnegative(), missing_streak: z.number().int().nonnegative(),
+    penalty_amount: z.number().nonnegative(), eligible: z.boolean(),
+    bv_details: deductionSchema.nullable().optional(), gold_details: deductionSchema.nullable().optional(),
+  })),
+});
+export type HomeworkPenaltyPreview = z.infer<typeof homeworkPenaltySchema>;
+
 async function rpc<T>(client: SupabaseClient, name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await client.rpc(name, args);
   if (error) throw new Error(error.message);
@@ -42,6 +63,10 @@ export const homeworkRpc = {
   markUncheckedDone: (c: SupabaseClient, taskId: number) => rpc<number>(c, 'homework_check_mark_unchecked_done', { p_task_id: taskId }),
   submit: (c: SupabaseClient, taskId: number) => rpc<void>(c, 'homework_check_submit', { p_task_id: taskId }),
   returnTask: (c: SupabaseClient, taskId: number, reason: string) => rpc<void>(c, 'homework_teacher_return_task', { p_task_id: taskId, p_reason: reason }),
+  penaltyPreview: async (c: SupabaseClient, dueOn: string) =>
+    homeworkPenaltySchema.parse(await rpc<unknown>(c, 'homework_teacher_penalty_preview', { p_due_on: dueOn })),
+  finalizeDay: async (c: SupabaseClient, dueOn: string, fingerprint: string) =>
+    homeworkPenaltySchema.parse(await rpc<unknown>(c, 'homework_teacher_finalize_day', { p_due_on: dueOn, p_fingerprint: fingerprint })),
   guildBoard: (c: SupabaseClient, month: string) => rpc<GuildOutcomeRow[]>(c, 'homework_teacher_guild_dashboard', { p_month: `${month}-01` }),
   setGuildOutcome: (c: SupabaseClient, instanceId: number, outcome: GuildOutcomeRow['outcome'], note = '') =>
     rpc<void>(c, 'homework_teacher_guild_outcome', { p_instance_id: instanceId, p_outcome: outcome, p_note: note }),
