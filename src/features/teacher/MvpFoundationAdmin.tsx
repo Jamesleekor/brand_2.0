@@ -408,9 +408,9 @@ export default function MvpFoundationAdmin() {
                         const ready = rows.filter(r => r.ready && r.trust_pct !== null);
                         const waiting = rows.filter(r => !r.ready);
                         if (!ready.length) {
-                          throw new Error(`산정 가능한 학생이 없습니다. 과제 5건 이상 확정 및 길드 미션 판정을 확인하세요. 자료 부족 ${waiting.length}명.`);
+                          throw new Error(`산정 가능한 학생이 없습니다. 직전 월 신뢰도, 확정 과제 5건 이상, 1인1역 기록과 확정 길드 미션 결과·등급을 확인하세요. 자료 부족 ${waiting.length}명.`);
                         }
-                        const ok = window.confirm(`운영국 신뢰도 자동 산정\n산정 가능 ${ready.length}명 / 자료 부족·미션 미판정 ${waiting.length}명\n\n기존 수동 입력값도 해당 학생은 덮어씁니다. 적용할까요?`);
+                        const ok = window.confirm(`운영국 신뢰도 자동 산정\n산정 가능 ${ready.length}명 / 자료 부족 ${waiting.length}명\n\n직전 월 신뢰도에 이번 평가기간의 기록점수(과제 50% · 1인1역 40% · 길드 미션 10%)를 반영합니다.\n기록점수 80점을 기준으로 −10~+5%p 보정하며, 최종값은 소수점 첫째 자리까지 올림합니다.\n\n기존 수동 입력값도 해당 학생은 덮어씁니다. 적용할까요?`);
                         if (!ok) return;
                         const applied = await homeworkRpc.applyTrust(supabase, selectedSessionId);
                         await invalidate();
@@ -793,7 +793,7 @@ function OperationalTrustModal({ row, readOnly, busy, onClose, onSave }: {
   const grade = valid ? operationalTrustGrade(parsed) : '입력값 확인';
 
   return (
-    <ModalShell title={`${row.student_name} · 운영국 신뢰도`} subtitle="교사가 학생별로 직접 평가합니다. 다른 데이터에서 자동 계산하지 않습니다." onClose={onClose}>
+    <ModalShell title={`${row.student_name} · 운영국 신뢰도`} subtitle="자동 산정 결과를 확인하거나 학생별 신뢰도를 직접 입력할 수 있습니다." onClose={onClose}>
       <div className="space-y-4">
         <Field label="운영국 신뢰도 (%)">
           <div className="flex items-center gap-2">
