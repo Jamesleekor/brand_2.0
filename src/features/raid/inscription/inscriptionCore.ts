@@ -1,6 +1,6 @@
 // RAID_INSCRIPTION_V1_20261118 — 주문 각인 공통 규칙(학생 전투 화면 · 연습 모드 · 교사 리허설이 함께 씀)
 // 서버(raid_inscription_profile / raid_inscription_make_sequence)와 같은 숫자·규칙을 쓴다.
-import type { RaidInscriptionDifficulty, RaidInscriptionPublicState } from '@/lib/rpc/raid_student_rpc';
+import type { RaidInscriptionDifficulty, RaidInscriptionKeySet, RaidInscriptionPublicState } from '@/lib/rpc/raid_student_rpc';
 
 /** 기본 키 7개(왼손 A S D F · 오른손 J K L) */
 export const INSCRIPTION_BASE_KEYS = ['A', 'S', 'D', 'F', 'J', 'K', 'L'] as const;
@@ -9,6 +9,26 @@ export const INSCRIPTION_GH_KEYS = ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L']
 
 export function inscriptionKeys(useGh: boolean | null | undefined): string[] {
   return [...(useGh ? INSCRIPTION_GH_KEYS : INSCRIPTION_BASE_KEYS)];
+}
+
+// INSCRIPTION_LEVELS_20261203 — 난이도 7부터는 알파벳 26개 전체
+export const INSCRIPTION_FULL_KEYS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+export function inscriptionKeysForSet(keySet: RaidInscriptionKeySet | null | undefined): string[] {
+  if (keySet === 'FULL') return [...INSCRIPTION_FULL_KEYS];
+  if (keySet === 'GH') return [...INSCRIPTION_GH_KEYS];
+  return [...INSCRIPTION_BASE_KEYS];
+}
+
+/** 서버 상태(key_set · use_gh)에서 키 목록. key_set이 없으면(예전 각인) use_gh로 판단 */
+export function inscriptionKeysOf(source: { key_set?: RaidInscriptionKeySet | null; use_gh?: boolean | null } | null | undefined): string[] {
+  if (source?.key_set) return inscriptionKeysForSet(source.key_set);
+  return inscriptionKeys(source?.use_gh);
+}
+
+/** 화면에 보여 줄 키 안내(26개면 '알파벳 전체') */
+export function inscriptionKeysLabel(keys: string[]): string {
+  return keys.length >= 26 ? '알파벳 26자 전체' : keys.join(' ');
 }
 
 /** 서버 기본값과 같은 고정 시간(ms) */
@@ -22,24 +42,55 @@ export const INSCRIPTION_DEFAULTS = {
   volunteerButtonDelayMs: 1000,
 } as const;
 
+/** INSCRIPTION_TIME20_20261119: 기본 제한 시간 20초(연습 모드 기준).
+ *  INSCRIPTION_LEVELS_20261203: 실전 시간은 선생님이 설정에서 정한다(10~60초). 난이도는 글자 수·키 종류로만 올라간다. */
+export const INSCRIPTION_TIME_LIMIT_MS = 20000;
+
 export interface InscriptionPreset {
-  key: 'EASY' | 'NORMAL' | 'HARD' | 'EXTREME';
+  /** 'L1' ~ 'L10' (연습 기록 저장 키) */
+  key: string;
+  level: number;
   label: string;
   letterCount: number;
-  useGh: boolean;
+  keySet: RaidInscriptionKeySet;
+  /** 연습 기본 시간(실전 시간은 선생님이 정함) */
   timeLimitMs: number;
   note: string;
 }
 
-/** 난이도 표(시뮬레이션으로 정한 기본값). 극한(16글자)은 교사 직접 설정 전용 */
-export const INSCRIPTION_PRESETS: InscriptionPreset[] = [
-  { key: 'EASY', label: '쉬움', letterCount: 8, useGh: false, timeLimitMs: 20000, note: '8글자 · 20초 · 키 7개' },
-  { key: 'NORMAL', label: '보통', letterCount: 10, useGh: false, timeLimitMs: 22000, note: '10글자 · 22초 · 키 7개' },
-  { key: 'HARD', label: '어려움', letterCount: 12, useGh: true, timeLimitMs: 26000, note: '12글자 · 26초 · G·H 추가' },
-  { key: 'EXTREME', label: '극한', letterCount: 16, useGh: true, timeLimitMs: 40000, note: '16글자 · 40초 · 선생님 설정 전용' },
+/** INSCRIPTION_LEVELS_20261203 — 서버 raid_inscription_level_profile과 같은 난이도 1~10 표 */
+export const INSCRIPTION_LEVEL_TABLE: Array<{ level: number; letterCount: number; keySet: RaidInscriptionKeySet }> = [
+  { level: 1, letterCount: 8, keySet: 'BASE' },
+  { level: 2, letterCount: 10, keySet: 'BASE' },
+  { level: 3, letterCount: 12, keySet: 'BASE' },
+  { level: 4, letterCount: 12, keySet: 'GH' },
+  { level: 5, letterCount: 20, keySet: 'GH' },
+  { level: 6, letterCount: 24, keySet: 'GH' },
+  { level: 7, letterCount: 20, keySet: 'FULL' },
+  { level: 8, letterCount: 24, keySet: 'FULL' },
+  { level: 9, letterCount: 32, keySet: 'FULL' },
+  { level: 10, letterCount: 40, keySet: 'FULL' },
 ];
 
-export function inscriptionDifficultyLabel(difficulty: RaidInscriptionDifficulty | null | undefined): string {
+export function inscriptionKeySetLabel(keySet: RaidInscriptionKeySet): string {
+  if (keySet === 'FULL') return '알파벳 26개';
+  if (keySet === 'GH') return '키 9개(G·H)';
+  return '키 7개';
+}
+
+/** 연습 모드 난이도(시간은 기본 20초) */
+export const INSCRIPTION_PRESETS: InscriptionPreset[] = INSCRIPTION_LEVEL_TABLE.map((row) => ({
+  key: `L${row.level}`,
+  level: row.level,
+  label: `난이도 ${row.level}`,
+  letterCount: row.letterCount,
+  keySet: row.keySet,
+  timeLimitMs: INSCRIPTION_TIME_LIMIT_MS,
+  note: `${row.letterCount}글자 · ${inscriptionKeySetLabel(row.keySet)}`,
+}));
+
+export function inscriptionDifficultyLabel(difficulty: RaidInscriptionDifficulty | null | undefined, level?: number | null): string {
+  if (difficulty === 'LEVEL' || (level != null && Number(level) > 0)) return `난이도 ${Number(level ?? 1)}`;
   if (difficulty === 'HARD') return '어려움';
   if (difficulty === 'NORMAL') return '보통';
   if (difficulty === 'CUSTOM') return '특수';
@@ -49,22 +100,23 @@ export function inscriptionDifficultyLabel(difficulty: RaidInscriptionDifficulty
 /**
  * 연습용 문자열 하나. 서버와 같은 규칙: 같은 글자가 세 번 연속으로 나오지 않는다.
  */
-export function makeInscriptionSequence(letterCount: number, useGh: boolean): string {
-  const keys = inscriptionKeys(useGh);
-  const length = Math.max(1, Math.min(32, Math.round(letterCount)));
+export function makeInscriptionSequence(letterCount: number, keys: boolean | RaidInscriptionKeySet): string {
+  // INSCRIPTION_LEVELS_20261203: 키 종류(BASE/GH/FULL)도 받는다(예전처럼 true/false도 가능). 최대 40글자.
+  const keyList = typeof keys === 'boolean' ? inscriptionKeys(keys) : inscriptionKeysForSet(keys);
+  const length = Math.max(1, Math.min(40, Math.round(letterCount)));
   let out = '';
   for (let i = 0; i < length; i += 1) {
-    let next = keys[Math.floor(Math.random() * keys.length)];
+    let next = keyList[Math.floor(Math.random() * keyList.length)];
     while (out.length >= 2 && out[out.length - 1] === next && out[out.length - 2] === next) {
-      next = keys[Math.floor(Math.random() * keys.length)];
+      next = keyList[Math.floor(Math.random() * keyList.length)];
     }
     out += next;
   }
   return out;
 }
 
-export function makeInscriptionPool(letterCount: number, useGh: boolean, size: number = INSCRIPTION_DEFAULTS.sequencePool): string[] {
-  return Array.from({ length: Math.max(1, size) }, () => makeInscriptionSequence(letterCount, useGh));
+export function makeInscriptionPool(letterCount: number, keys: boolean | RaidInscriptionKeySet, size: number = INSCRIPTION_DEFAULTS.sequencePool): string[] {
+  return Array.from({ length: Math.max(1, size) }, () => makeInscriptionSequence(letterCount, keys));
 }
 
 /**

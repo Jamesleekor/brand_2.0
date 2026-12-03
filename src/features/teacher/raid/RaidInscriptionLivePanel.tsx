@@ -224,7 +224,7 @@ export default function RaidInscriptionLivePanel({ raidId, raidStatus }: { raidI
         <div>
           <div className="text-base font-black text-white">✒ 주문 각인 진행</div>
           <p className="mt-1 text-xs font-bold leading-5 text-violet-100">
-            {inscriptionDifficultyLabel(data.config.difficulty)} · {data.config.letter_count}글자 · {formatSeconds(data.config.time_limit_ms, 0)}초 · 각인자 {planned}명
+            {inscriptionDifficultyLabel(data.config.difficulty, data.config.level)} · {data.config.letter_count}글자 · {formatSeconds(data.config.time_limit_ms, 0)}초 · 각인자 {planned}명
             {autoPoints.length > 0 ? ` · 자동 발동 HP ${autoPoints.map((p) => `${p}%`).join(' / ')}` : ' · 자동 발동 없음'}
             {' '}· 선발 방식은 학생·중계 화면에 나타나지 않습니다.
           </p>

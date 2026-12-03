@@ -6,6 +6,12 @@ import type { InscriptionWrongKey } from './useInscriptionTyping';
 
 const FONT_NUM = "'Barlow Condensed', 'Rajdhani', ui-sans-serif, system-ui, sans-serif";
 const HOME_ROW = ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'];
+// INSCRIPTION_LEVELS_20261203: 난이도 7부터(알파벳 26개)는 키보드 세 줄 전체를 보여 준다
+const QWERTY_ROWS = [
+  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+  ['Z', 'X', 'C', 'V', 'B', 'N', 'M'],
+];
 
 export const INSCRIPTION_STAGE_STYLE = `
 @keyframes inscShake { 0%,100% { transform: translateX(0) } 20% { transform: translateX(-7px) } 40% { transform: translateX(7px) } 60% { transform: translateX(-5px) } 80% { transform: translateX(4px) } }
@@ -16,6 +22,9 @@ export const INSCRIPTION_STAGE_STYLE = `
 `;
 
 function tileSize(count: number) {
+  // INSCRIPTION_LEVELS_20261203: 20~40글자는 칸을 줄이고 두 줄로 나눈다(perRow = 한 줄 칸 수, rowRem = 칸+간격 폭)
+  if (count >= 33) return { box: 'h-9 w-8 text-xl md:h-10 md:w-9 md:text-2xl', gap: 'gap-1', perRow: Math.ceil(count / 2), rowRem: 2.5 };
+  if (count >= 17) return { box: 'h-10 w-9 text-2xl md:h-11 md:w-10 md:text-[28px]', gap: 'gap-1.5', perRow: Math.ceil(count / 2), rowRem: 2.9 };
   if (count >= 15) return { box: 'h-11 w-10 text-2xl md:h-12 md:w-11 md:text-3xl', gap: 'gap-1.5' };
   if (count >= 12) return { box: 'h-12 w-11 text-3xl md:h-14 md:w-12 md:text-4xl', gap: 'gap-1.5 md:gap-2' };
   return { box: 'h-14 w-12 text-4xl md:h-16 md:w-14 md:text-[44px]', gap: 'gap-2' };
@@ -59,7 +68,7 @@ export default function InscriptionStage({
   const keySet = new Set(keys);
 
   return (
-    <div className="flex w-full max-w-3xl flex-col items-center gap-4 px-3">
+    <div className={cn('flex w-full flex-col items-center gap-4 px-3', count >= 17 ? 'max-w-5xl' : 'max-w-3xl')}>
       {/* 남은 시간 */}
       {timeLeftMs != null && (
         <div className="flex w-full max-w-xl flex-col items-center gap-1.5">
@@ -82,7 +91,10 @@ export default function InscriptionStage({
       <div
         key={`${attemptIndex}-${wrong ? 'w' : 'ok'}`}
         className={cn('insc-anim flex flex-wrap justify-center', size.gap)}
-        style={wrong ? { animation: 'inscShake 360ms ease-out both' } : undefined}
+        style={{
+          ...(wrong ? { animation: 'inscShake 360ms ease-out both' } : {}),
+          ...('perRow' in size && size.perRow ? { maxWidth: `${size.perRow * size.rowRem + 0.5}rem` } : {}),
+        }}
       >
         {sequence
           ? sequence.split('').map((letter, index) => {
@@ -134,7 +146,33 @@ export default function InscriptionStage({
       </div>
 
       {/* 손가락 위치 안내(키보드 가운데 줄) */}
-      {showKeyboard && (
+      {showKeyboard && keys.length >= 26 && (
+        <div className="mt-1 flex flex-col items-center gap-1 rounded-[12px] border border-[#2e3a52] bg-[#0b0a14]/80 p-2">
+          {QWERTY_ROWS.map((row, rowIndex) => (
+            <div key={rowIndex} className="flex gap-1" style={{ marginLeft: `${rowIndex * 0.9}rem` }}>
+              {row.map((key) => {
+                const next = key === nextKey;
+                return (
+                  <div
+                    key={key}
+                    className={cn(
+                      'flex h-8 w-8 items-center justify-center rounded-[6px] border text-sm font-black md:h-9 md:w-9',
+                      next
+                        ? 'border-[#ffe08a] bg-[#ffe08a]/25 text-[#fff6d6] shadow-[0_0_14px_rgba(255,224,138,0.5)]'
+                        : 'border-[#6f5a99]/60 bg-[#1b1430] text-[#d4c4f5]',
+                      (key === 'F' || key === 'J') && 'underline decoration-2 underline-offset-4',
+                    )}
+                    style={{ fontFamily: FONT_NUM }}
+                  >
+                    {key}
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      )}
+      {showKeyboard && keys.length < 26 && (
         <div className="mt-1 flex gap-1.5 rounded-[12px] border border-[#2e3a52] bg-[#0b0a14]/80 p-2">
           {HOME_ROW.map((key) => {
             const used = keySet.has(key);

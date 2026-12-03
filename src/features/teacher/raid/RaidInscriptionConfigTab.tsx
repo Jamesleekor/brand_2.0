@@ -1,29 +1,60 @@
 // RAID_INSCRIPTION_V1_20261118 — 레이드 구성 패널의 「✒ 주문 각인」 탭
-// ON/OFF · 난이도(쉬움/보통/어려움/직접 설정) · 각인 인원 · 자동 발동 지점(최대 3개) · 성공 보상 · 실패(타락) · 선발 방식
+// ON/OFF · 난이도(1~10 단계, INSCRIPTION_LEVELS_20261203) · 제한 시간 · 각인 인원 · 자동 발동 지점(최대 3개) · 성공 보상 · 실패(타락) · 선발 방식
 // 아래에는 진행 패널(발동·지목), 지난 기록, 리허설, 연습 모드가 이어진다.
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { LoadingSpinner } from '@/components/shared/components';
 import type { RaidStatus } from '@/lib/rpc/raid_admin_rpc';
-import type { RaidInscriptionDifficulty } from '@/lib/rpc/raid_student_rpc';
+import type { RaidInscriptionDifficulty, RaidInscriptionKeySet } from '@/lib/rpc/raid_student_rpc';
 import {
   raidInscriptionAdminRpc,
   type RaidInscriptionConfigPayload,
+  type RaidInscriptionLevelProfile,
   type RaidInscriptionSelectionMode,
   type RaidInscriptionTeacherConfig,
 } from '@/lib/rpc/raid_inscription_admin_rpc';
 import { supabase } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils/cn';
 import InscriptionPractice from '@/features/raid/inscription/InscriptionPractice';
-import { INSCRIPTION_PRESETS, formatSeconds } from '@/features/raid/inscription/inscriptionCore';
+import {
+  INSCRIPTION_LEVEL_TABLE,
+  INSCRIPTION_PRESETS,
+  INSCRIPTION_TIME_LIMIT_MS,
+  formatSeconds,
+  inscriptionDifficultyLabel,
+  inscriptionKeySetLabel,
+} from '@/features/raid/inscription/inscriptionCore';
 import RaidInscriptionLivePanel from './RaidInscriptionLivePanel';
 import RaidInscriptionRehearsal, { type InscriptionRehearsalSettings } from './RaidInscriptionRehearsal';
 
-const DIFFICULTIES: RaidInscriptionDifficulty[] = ['EASY', 'NORMAL', 'HARD', 'CUSTOM'];
-const DIFFICULTY_LABEL: Record<RaidInscriptionDifficulty, string> = { EASY: '쉬움', NORMAL: '보통', HARD: '어려움', CUSTOM: '직접 설정' };
-/** 8명 기준 모의 실험으로 본 대략의 성공률(학급 타자 실력에 따라 달라짐) */
-const ESTIMATED_SUCCESS: Partial<Record<RaidInscriptionDifficulty, string>> = { EASY: '약 85%', NORMAL: '약 70%', HARD: '약 35%' };
+// INSCRIPTION_LEVELS_20261203: 쉬움/보통/어려움 카드 → 난이도 1~10 단계.
+// (예전 「예상 성공률」은 실제 학급에서 맞지 않아 표시하지 않는다)
+const TIME_MIN_SECONDS = 10;
+const TIME_MAX_SECONDS = 60;
+const TIME_QUICK_SECONDS = [15, 20, 25, 30];
+
+/** 예전 방식(쉬움/보통/어려움/직접 설정)으로 저장된 설정을 가장 가까운 단계로 보여 준다 */
+function legacyLevel(data: RaidInscriptionTeacherConfig): number {
+  if (data.difficulty === 'LEVEL' && data.level) return Math.max(1, Math.min(10, Number(data.level)));
+  if (data.difficulty === 'EASY') return 1;
+  if (data.difficulty === 'NORMAL') return 2;
+  if (data.difficulty === 'HARD') return 4;
+  const keySet: RaidInscriptionKeySet = data.key_set ?? (data.use_gh ? 'GH' : 'BASE');
+  const letters = Number(data.letter_count) || 8;
+  let best = INSCRIPTION_LEVEL_TABLE[0];
+  for (const row of INSCRIPTION_LEVEL_TABLE) {
+    const score = Math.abs(row.letterCount - letters) + (row.keySet === keySet ? 0 : 6);
+    const bestScore = Math.abs(best.letterCount - letters) + (best.keySet === keySet ? 0 : 6);
+    if (score < bestScore) best = row;
+  }
+  return best.level;
+}
+
+/** 서버가 보내 준 난이도 표(없으면 화면 기본 표에서 글자 수·키만) */
+function levelRow(data: RaidInscriptionTeacherConfig, level: number): RaidInscriptionLevelProfile | null {
+  return (data.levels ?? []).find((row) => Number(row.level) === level) ?? null;
+}
 /** 처음 켤 때 권하는 자동 발동 지점(격돌 50%와 겹치지 않게) */
 const SUGGESTED_TRIGGERS = [70, 30];
 
@@ -31,8 +62,11 @@ const SUGGESTED_TRIGGERS = [70, 30];
 interface FormState {
   enabled: boolean;
   difficulty: RaidInscriptionDifficulty;
+  /** INSCRIPTION_LEVELS_20261203: 난이도 1~10 */
+  level: number;
   letterCount: number;
   useGh: boolean;
+  keySet: RaidInscriptionKeySet;
   timeLimitSeconds: number;
   playerCount: number;
   autoTriggers: string[];
@@ -45,12 +79,18 @@ interface FormState {
 }
 
 function formFromConfig(data: RaidInscriptionTeacherConfig): FormState {
+  const level = legacyLevel(data);
+  const table = INSCRIPTION_LEVEL_TABLE[level - 1];
+  const isLevel = data.difficulty === 'LEVEL';
   return {
     enabled: data.enabled,
-    difficulty: data.difficulty,
-    letterCount: Number(data.letter_count),
-    useGh: Boolean(data.use_gh),
-    timeLimitSeconds: Number(data.time_limit_seconds),
+    difficulty: 'LEVEL',
+    level,
+    // 예전 방식 설정이면 화면에는 가까운 단계의 글자 수·키를 보여 준다(저장하면 이 단계로 바뀜)
+    letterCount: isLevel ? Number(data.letter_count) : table.letterCount,
+    useGh: isLevel ? Boolean(data.use_gh) : table.keySet !== 'BASE',
+    keySet: isLevel ? (data.key_set ?? table.keySet) : table.keySet,
+    timeLimitSeconds: Number(data.time_limit_seconds) || INSCRIPTION_TIME_LIMIT_MS / 1000,
     playerCount: Number(data.player_count),
     autoTriggers: (data.configured ? data.auto_trigger_percents : SUGGESTED_TRIGGERS).map(String),
     bossDamagePercent: String(data.boss_damage_percent),
@@ -89,10 +129,13 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
   const rehearsalSettings = useMemo<InscriptionRehearsalSettings>(() => {
     const f = form;
     return {
-      difficulty: f?.difficulty ?? 'EASY',
+      difficulty: 'LEVEL',
+      level: f?.level ?? 1,
       letterCount: f?.letterCount ?? 8,
       useGh: f?.useGh ?? false,
-      timeLimitMs: Math.round((f?.timeLimitSeconds ?? 20) * 1000),
+      keySet: f?.keySet ?? 'BASE',
+      // INSCRIPTION_LEVELS_20261203: 리허설도 선생님이 정한 시간으로
+      timeLimitMs: Math.round((f?.timeLimitSeconds ?? INSCRIPTION_TIME_LIMIT_MS / 1000) * 1000),
       playerCount: f?.playerCount ?? 8,
       bossDamagePercent: Number(f?.bossDamagePercent ?? 3) || 0,
       barrierHealPercent: Number(f?.barrierHealPercent ?? 15) || 0,
@@ -121,27 +164,31 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
 
   const data = query.data;
   const editable = data.editable && (raidStatus === 'DRAFT' || raidStatus === 'LOBBY_OPEN');
-  const dirty = !sameForm(form, formFromConfig(data)) || !data.configured;
+  const dirty = !sameForm(form, formFromConfig(data)) || !data.configured || data.difficulty !== 'LEVEL';
   const update = (patch: Partial<FormState>) => setForm((current) => (current ? { ...current, ...patch } : current));
 
-  const chooseDifficulty = (next: RaidInscriptionDifficulty) => {
-    if (next === 'CUSTOM') {
-      update({ difficulty: 'CUSTOM' });
-      return;
-    }
-    // 난이도 카드를 고르면 그 난이도의 기본 숫자로 채운다(보상·타락은 이후 자유롭게 고칠 수 있음)
-    const preset = data.presets[next];
+  // INSCRIPTION_LEVELS_20261203: 단계를 고르면 글자 수·키와 그 단계의 기본 보상·타락 값으로 채운다
+  // (제한 시간은 그대로 두고, 보상·타락은 이후 자유롭게 고칠 수 있음)
+  const chooseLevel = (level: number) => {
+    const table = INSCRIPTION_LEVEL_TABLE[level - 1];
+    const row = levelRow(data, level);
     update({
-      difficulty: next,
-      letterCount: Number(preset.letter_count),
-      useGh: Boolean(preset.use_gh),
-      timeLimitSeconds: Number(preset.time_limit_ms) / 1000,
-      bossDamagePercent: String(Math.round(Number(preset.boss_damage_ratio) * 1000) / 10),
-      barrierHealPercent: String(Math.round(Number(preset.barrier_heal_ratio) * 1000) / 10),
-      corruptionCount: Math.min(Number(preset.corruption_count), form.playerCount),
-      corruptionSeconds: Number(preset.corruption_seconds),
+      difficulty: 'LEVEL',
+      level,
+      letterCount: table.letterCount,
+      keySet: table.keySet,
+      useGh: table.keySet !== 'BASE',
+      ...(row
+        ? {
+            bossDamagePercent: String(Math.round(Number(row.boss_damage_ratio) * 1000) / 10),
+            barrierHealPercent: String(Math.round(Number(row.barrier_heal_ratio) * 1000) / 10),
+            corruptionCount: Math.min(Number(row.corruption_count), form.playerCount),
+            corruptionSeconds: Number(row.corruption_seconds),
+          }
+        : {}),
     });
   };
+  const timeOk = Number.isInteger(form.timeLimitSeconds) && form.timeLimitSeconds >= TIME_MIN_SECONDS && form.timeLimitSeconds <= TIME_MAX_SECONDS;
 
   const triggerNumbers = form.autoTriggers.map((value) => Number(value)).filter((value) => Number.isFinite(value) && value > 0);
   const nearClash = triggerNumbers.filter((value) => value >= 45 && value <= 55);
@@ -160,12 +207,18 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
       setMessage({ tone: 'error', text: '같은 자동 발동 지점이 두 번 들어 있습니다.' });
       return;
     }
+    if (!timeOk) {
+      setMessage({ tone: 'error', text: `제한 시간은 ${TIME_MIN_SECONDS}~${TIME_MAX_SECONDS}초 사이의 정수로 입력해 주세요.` });
+      return;
+    }
     setSaving(true);
     setMessage(null);
     const payload: RaidInscriptionConfigPayload = {
       enabled: form.enabled,
-      difficulty: form.difficulty,
-      ...(form.difficulty === 'CUSTOM' ? { letter_count: form.letterCount, use_gh: form.useGh, time_limit_seconds: form.timeLimitSeconds } : {}),
+      // INSCRIPTION_LEVELS_20261203: 난이도 단계 + 선생님이 정한 제한 시간
+      difficulty: 'LEVEL',
+      level: form.level,
+      time_limit_seconds: form.timeLimitSeconds,
       player_count: form.playerCount,
       auto_trigger_percents: triggerNumbers,
       boss_damage_percent: Number(form.bossDamagePercent),
@@ -183,7 +236,7 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
     }
     queryClient.setQueryData(['teacher-raid-inscription-config', raidId], result.data);
     void queryClient.invalidateQueries({ queryKey: ['teacher-raid-inscription-pick', raidId] });
-    setMessage({ tone: 'ok', text: form.enabled ? `주문 각인을 켰습니다 (${DIFFICULTY_LABEL[form.difficulty]} · 각인자 ${form.playerCount}명).` : '설정을 저장했습니다 (주문 각인 꺼짐).' });
+    setMessage({ tone: 'ok', text: form.enabled ? `주문 각인을 켰습니다 (난이도 ${form.level} · ${form.timeLimitSeconds}초 · 각인자 ${form.playerCount}명).` : '설정을 저장했습니다 (주문 각인 꺼짐).' });
   };
 
   const fieldCls = 'h-9 rounded-card-md border border-white/15 bg-black/40 px-2 text-sm font-black text-white disabled:opacity-60';
@@ -210,56 +263,77 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
           이 레이드에서 주문 각인 사용
         </label>
 
-        {/* 난이도 */}
-        <div className="mt-4 grid gap-2 md:grid-cols-4">
-          {DIFFICULTIES.map((item) => {
-            const preset = item === 'CUSTOM' ? null : data.presets[item];
-            return (
-              <button
-                key={item}
-                type="button"
-                disabled={!editable}
-                onClick={() => chooseDifficulty(item)}
-                className={cn(
-                  'rounded-card-md border p-3 text-left transition',
-                  form.difficulty === item ? 'border-violet-300 bg-violet-500/20' : 'border-white/15 bg-black/30 hover:bg-white/5',
-                  !editable && 'cursor-not-allowed',
-                )}
-              >
-                <div className="text-base font-black text-white">{DIFFICULTY_LABEL[item]}</div>
-                <div className="mt-1 text-xs font-bold text-violet-100">
-                  {preset
-                    ? `${preset.letter_count}글자 · ${formatSeconds(Number(preset.time_limit_ms), 0)}초 · 키 ${preset.use_gh ? '9개(G·H)' : '7개'}`
-                    : '글자 수 8~16 · 시간 10~60초'}
-                </div>
-                <div className="mt-0.5 text-[11px] font-bold text-violet-200/80">
-                  {ESTIMATED_SUCCESS[item] ? `8명 기준 예상 성공률 ${ESTIMATED_SUCCESS[item]}` : '16글자(극한)는 여기서만'}
-                </div>
-              </button>
-            );
-          })}
+        {/* 난이도 — INSCRIPTION_LEVELS_20261203: 1~10 단계(예전 「어려움」 = 난이도 4) */}
+        <div className="mt-4">
+          <div className="text-sm font-black text-violet-100">
+            난이도 <span className="ml-1 rounded-full border border-violet-200/50 bg-violet-500/20 px-2 py-0.5 text-white">{form.level}단계</span>
+            <span className="ml-2 text-xs font-bold text-violet-200">글자 수와 키 종류로만 어려워집니다 · 예전 「어려움」 = 난이도 4 · 7단계부터 알파벳 26자 전체</span>
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {INSCRIPTION_LEVEL_TABLE.map((row) => {
+              const selected = form.level === row.level;
+              const full = row.keySet === 'FULL';
+              return (
+                <button
+                  key={row.level}
+                  type="button"
+                  disabled={!editable}
+                  onClick={() => chooseLevel(row.level)}
+                  aria-pressed={selected}
+                  className={cn(
+                    'rounded-card-md border p-2.5 text-left transition',
+                    selected ? 'border-violet-300 bg-violet-500/25' : full ? 'border-rose-300/25 bg-rose-950/20 hover:bg-white/5' : 'border-white/15 bg-black/30 hover:bg-white/5',
+                    !editable && 'cursor-not-allowed',
+                  )}
+                >
+                  <div className={cn('text-base font-black', selected ? 'text-yellow-100' : 'text-white')}>난이도 {row.level}</div>
+                  <div className="mt-0.5 text-xs font-bold text-violet-100">{row.letterCount}글자</div>
+                  <div className={cn('text-[11px] font-bold', full ? 'text-rose-200' : 'text-violet-200/80')}>{inscriptionKeySetLabel(row.keySet)}</div>
+                </button>
+              );
+            })}
+          </div>
+          {data.configured && data.difficulty !== 'LEVEL' && (
+            <div className="mt-2 rounded-card-md border border-amber-300/30 bg-amber-500/10 px-3 py-2 text-xs font-black text-amber-100">
+              이 레이드는 예전 방식({inscriptionDifficultyLabel(data.difficulty)} · {data.letter_count}글자)으로 저장돼 있어요. 가장 가까운 난이도 {form.level}로 보여 주고 있으며, 저장하면 이 단계로 바뀝니다.
+            </div>
+          )}
         </div>
 
-        {form.difficulty === 'CUSTOM' && (
-          <div className="mt-3 flex flex-wrap items-center gap-4 rounded-card-md border border-violet-300/25 bg-black/25 p-3 text-sm font-black text-violet-50">
-            <label className="flex items-center gap-2">
-              글자 수
-              <select className={fieldCls} disabled={!editable} value={form.letterCount} onChange={(event) => update({ letterCount: Number(event.target.value) })}>
-                {Array.from({ length: 9 }, (_, i) => 8 + i).map((n) => <option key={n} value={n}>{n}글자</option>)}
-              </select>
-            </label>
-            <label className="flex items-center gap-2">
-              제한 시간
-              <input type="number" min={10} max={60} step={1} className={cn(fieldCls, 'w-20')} disabled={!editable} value={form.timeLimitSeconds}
-                onChange={(event) => update({ timeLimitSeconds: Number(event.target.value) })} />초
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" className="h-4 w-4 accent-violet-400" disabled={!editable} checked={form.useGh} onChange={(event) => update({ useGh: event.target.checked })} />
-              G·H 키도 사용(키 9개)
-            </label>
-            {form.letterCount >= 16 && <span className="text-xs text-amber-100">극한: 16글자는 40초 정도를 권장해요.</span>}
-          </div>
-        )}
+        {/* 제한 시간 — 선생님이 정함(난이도와 따로) */}
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-black text-violet-50">
+          <span className="text-violet-100">제한 시간</span>
+          <input
+            type="number"
+            min={TIME_MIN_SECONDS}
+            max={TIME_MAX_SECONDS}
+            step={1}
+            className={cn(fieldCls, 'w-20', !timeOk && 'border-red-300/70')}
+            disabled={!editable}
+            value={form.timeLimitSeconds}
+            onChange={(event) => update({ timeLimitSeconds: Number(event.target.value) })}
+          />
+          초
+          {TIME_QUICK_SECONDS.map((sec) => (
+            <button
+              key={sec}
+              type="button"
+              disabled={!editable}
+              onClick={() => update({ timeLimitSeconds: sec })}
+              className={cn(
+                'h-8 rounded-card-md border px-2 text-xs font-black transition',
+                form.timeLimitSeconds === sec ? 'border-violet-300 bg-violet-500/30 text-white' : 'border-white/15 bg-black/30 text-violet-100 hover:bg-white/5',
+                !editable && 'cursor-not-allowed opacity-70',
+              )}
+            >
+              {sec}초
+            </button>
+          ))}
+          <span className="text-xs font-bold text-violet-200">
+            {TIME_MIN_SECONDS}~{TIME_MAX_SECONDS}초 · 이번 설정: {form.letterCount}글자를 {form.timeLimitSeconds || '?'}초 안에
+            {form.timeLimitSeconds > 0 ? ` (1글자당 약 ${formatSeconds((form.timeLimitSeconds * 1000) / Math.max(1, form.letterCount), 2)}초)` : ''}
+          </span>
+        </div>
 
         {/* 각인 인원 */}
         <div className="mt-4">
@@ -418,7 +492,7 @@ function RaidInscriptionHistory({ raidId }: { raidId: number }) {
               <div className="text-sm font-black text-white">
                 {session.seq_no}번째 · {session.trigger_source === 'AUTO' ? `자동(HP ${session.trigger_percent ?? '?'}%)` : '선생님 발동'} ·{' '}
                 {session.phase === 'CANCELLED' ? '취소' : session.outcome === 'SUCCESS' ? <span className="text-yellow-100">성공</span> : session.outcome === 'FAILED' ? <span className="text-violet-200">실패</span> : session.phase}
-                <span className="ml-2 text-xs font-bold text-violet-200">{session.letter_count}글자 · {formatSeconds(session.time_limit_ms, 0)}초</span>
+                <span className="ml-2 text-xs font-bold text-violet-200">{inscriptionDifficultyLabel(session.difficulty, session.level)} · {session.letter_count}글자 · {formatSeconds(session.time_limit_ms, 0)}초</span>
               </div>
               {session.players.length > 0 && (
                 <div className="mt-1">
@@ -445,7 +519,7 @@ function PracticeBox() {
     <div className="rounded-card-lg border border-violet-300/30 bg-[#0d0b1c] p-4">
       <div className="text-base font-black text-violet-100">🎯 연습 모드 (실전 영향 없음)</div>
       <div className="mt-1 mb-4 text-sm font-bold text-white">
-        학생 「주문 각인 연습장」(레이드 관문 → 연습장)과 같은 화면입니다. 난이도별로 직접 쳐 보면서 시간이 적당한지 감을 잡아 보세요.
+        학생들이 레이드 로비에서 보는 「✒ 주문 각인 연습」과 같은 화면입니다(로비가 열려 있을 때만 학생에게 보여요). 난이도별로 직접 쳐 보면서 감을 잡아 보세요.
       </div>
       <InscriptionPractice presets={INSCRIPTION_PRESETS} />
     </div>

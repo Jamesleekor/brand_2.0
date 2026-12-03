@@ -10,7 +10,7 @@ import {
   INSCRIPTION_DEFAULTS,
   INSCRIPTION_PRESETS,
   formatSeconds,
-  inscriptionKeys,
+  inscriptionKeysForSet,
   isTypingIntoField,
   makeInscriptionPool,
   type InscriptionPreset,
@@ -56,7 +56,7 @@ function writeRecords(records: PracticeRecords) {
 }
 
 export default function InscriptionPractice({ presets = INSCRIPTION_PRESETS }: { presets?: InscriptionPreset[] }) {
-  const [presetKey, setPresetKey] = useState<InscriptionPreset['key']>(presets[0]?.key ?? 'EASY');
+  const [presetKey, setPresetKey] = useState<InscriptionPreset['key']>(presets[0]?.key ?? 'L1');
   const preset = presets.find((item) => item.key === presetKey) ?? presets[0];
   const [phase, setPhase] = useState<PracticePhase>('ready');
   const [round, setRound] = useState(0);
@@ -115,14 +115,14 @@ export default function InscriptionPractice({ presets = INSCRIPTION_PRESETS }: {
 
   const start = useCallback(() => {
     finishedRef.current = false;
-    setPool(makeInscriptionPool(preset.letterCount, preset.useGh));
+    setPool(makeInscriptionPool(preset.letterCount, preset.keySet));
     setRound((value) => value + 1);
     setResult(null);
     const t = Date.now();
     setNow(t);
     setStartAt(t + COUNTDOWN_MS);
     setPhase('countdown');
-  }, [preset.letterCount, preset.useGh]);
+  }, [preset.letterCount, preset.keySet]);
 
   // 준비·결과 화면에서는 Enter(또는 스페이스)로 바로 시작
   useEffect(() => {
@@ -140,7 +140,7 @@ export default function InscriptionPractice({ presets = INSCRIPTION_PRESETS }: {
     return () => window.removeEventListener('keydown', onKey);
   }, [phase, start]);
 
-  const keys = useMemo(() => inscriptionKeys(preset.useGh), [preset.useGh]);
+  const keys = useMemo(() => inscriptionKeysForSet(preset.keySet), [preset.keySet]);
   const record = records[preset.key];
   const timeLeftMs = phase === 'playing' ? Math.max(0, deadline - now) : phase === 'countdown' ? preset.timeLimitMs : null;
 
@@ -148,8 +148,8 @@ export default function InscriptionPractice({ presets = INSCRIPTION_PRESETS }: {
     <div className="flex w-full flex-col items-center gap-5">
       <style>{INSCRIPTION_STAGE_STYLE}</style>
 
-      {/* 난이도 고르기 (입력 중에는 잠금) */}
-      <div className="flex flex-wrap justify-center gap-2">
+      {/* 난이도 고르기 (입력 중에는 잠금) — INSCRIPTION_LEVELS_20261203: 난이도 1~10, 5칸씩 두 줄 */}
+      <div className="grid w-full max-w-4xl grid-cols-2 gap-2 sm:grid-cols-5">
         {presets.map((item) => {
           const selected = item.key === preset.key;
           const locked = phase === 'countdown' || phase === 'playing';
@@ -165,7 +165,7 @@ export default function InscriptionPractice({ presets = INSCRIPTION_PRESETS }: {
                 setResult(null);
               }}
               className={cn(
-                'rounded-[12px] border-2 px-4 py-2 text-left transition',
+                'rounded-[12px] border-2 px-3 py-2 text-left transition',
                 selected ? 'border-[#ffe08a] bg-[#2a1748]/90 shadow-[0_0_18px_rgba(255,224,138,0.3)]' : 'border-[#2e3a52] bg-[#120e1e]/85 hover:border-[#c9a6ff]/60',
                 locked && !selected && 'opacity-40',
               )}
@@ -186,7 +186,11 @@ export default function InscriptionPractice({ presets = INSCRIPTION_PRESETS }: {
               화면에 뜨는 알파벳을 순서대로 키보드로 치세요. 틀리면 잠깐 멈춘 뒤 <b className="text-white">새 주문</b>이 나와요.
               제한 시간 안에 주문 하나를 끝까지 치면 성공! 한글 입력 상태여도 그대로 쳐져요.
             </div>
-            <div className="text-sm font-black text-white/85">손가락 위치: 왼손 <b>A S D F</b> · 오른손 <b>J K L</b>{preset.useGh ? ' · 검지로 G H' : ''}</div>
+            <div className="text-sm font-black text-white/85">
+              {preset.keySet === 'FULL'
+                ? <>이 난이도는 <b>알파벳 26자 전체</b>가 나와요. 손은 홈 줄(<b>A S D F</b> · <b>J K L</b>)에 두고 위·아래 줄로 뻗어 치세요.</>
+                : <>손가락 위치: 왼손 <b>A S D F</b> · 오른손 <b>J K L</b>{preset.keySet === 'GH' ? ' · 검지로 G H' : ''}</>}
+            </div>
             <button
               type="button"
               onClick={start}

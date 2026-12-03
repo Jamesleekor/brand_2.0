@@ -2,7 +2,7 @@
 // 선발 방식과 자동 발동 지점, 타락 회복량은 교사 화면에서만 보인다(학생·중계 화면에는 나가지 않음).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RpcResult } from './student_rpc';
-import type { RaidInscriptionDifficulty, RaidInscriptionPhase, RaidInscriptionPublicState } from './raid_student_rpc';
+import type { RaidInscriptionDifficulty, RaidInscriptionKeySet, RaidInscriptionPhase, RaidInscriptionPublicState } from './raid_student_rpc';
 
 async function callRpc<T>(supabase: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<RpcResult<T>> {
   const { data, error } = await supabase.rpc(fn, args);
@@ -24,6 +24,19 @@ export interface RaidInscriptionPresetProfile {
   [key: string]: unknown;
 }
 
+/** INSCRIPTION_LEVELS_20261203 — 서버 raid_inscription_level_profile(1~10) 한 줄 */
+export interface RaidInscriptionLevelProfile {
+  level: number;
+  letter_count: number;
+  key_set: RaidInscriptionKeySet;
+  use_gh: boolean;
+  boss_damage_ratio: number;
+  barrier_heal_ratio: number;
+  corruption_count: number;
+  corruption_seconds: number;
+  [key: string]: unknown;
+}
+
 export interface RaidInscriptionTeacherConfig {
   raid_id: number;
   raid_status: string;
@@ -33,6 +46,10 @@ export interface RaidInscriptionTeacherConfig {
   difficulty: RaidInscriptionDifficulty;
   letter_count: number;
   use_gh: boolean;
+  // INSCRIPTION_LEVELS_20261203: 난이도 단계·키 종류·난이도 표(서버 패치 전에는 없을 수 있음)
+  level?: number | null;
+  key_set?: RaidInscriptionKeySet | null;
+  levels?: RaidInscriptionLevelProfile[] | null;
   time_limit_seconds: number;
   player_count: number;
   auto_trigger_percents: number[];
@@ -48,8 +65,12 @@ export interface RaidInscriptionTeacherConfig {
 export interface RaidInscriptionConfigPayload {
   enabled: boolean;
   difficulty: RaidInscriptionDifficulty;
+  /** INSCRIPTION_LEVELS_20261203: difficulty가 'LEVEL'일 때 1~10 */
+  level?: number;
   letter_count?: number;
   use_gh?: boolean;
+  key_set?: RaidInscriptionKeySet;
+  /** 제한 시간(10~60초, 선생님이 정함) */
   time_limit_seconds?: number;
   player_count: number;
   auto_trigger_percents: number[];
@@ -126,6 +147,8 @@ export interface RaidInscriptionPickState {
     difficulty: RaidInscriptionDifficulty;
     letter_count: number;
     use_gh: boolean;
+    level?: number | null; // INSCRIPTION_LEVELS_20261203
+    key_set?: RaidInscriptionKeySet | null;
     time_limit_ms: number;
     player_count: number;
     corruption_count: number;
@@ -149,6 +172,8 @@ export interface RaidInscriptionHistorySession {
   resolved_at: string | null;
   difficulty: RaidInscriptionDifficulty;
   letter_count: number;
+  level?: number | null; // INSCRIPTION_LEVELS_20261203
+  key_set?: RaidInscriptionKeySet | null;
   time_limit_ms: number;
   boss_damage: number | null;
   boss_damage_capped: boolean | null;

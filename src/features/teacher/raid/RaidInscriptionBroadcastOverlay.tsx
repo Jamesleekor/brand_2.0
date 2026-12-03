@@ -13,7 +13,8 @@ import {
   INSCRIPTION_DEFAULTS,
   formatSeconds,
   inscriptionDifficultyLabel,
-  inscriptionKeys,
+  inscriptionKeysLabel,
+  inscriptionKeysOf,
   parseServerMs,
 } from '@/features/raid/inscription/inscriptionCore';
 
@@ -76,7 +77,7 @@ function InscriptionLayer({ state, serverNow }: { state: RaidInscriptionPublicSt
         @media (prefers-reduced-motion: reduce) { .insc-b-anim { animation: none !important; } }
       `}</style>
       <div className="absolute left-1/2 top-6 -translate-x-1/2 rounded-full border border-violet-300/45 bg-black/60 px-4 py-1 text-sm font-black tracking-[0.2em] text-violet-100">
-        INSCRIPTION · {inscriptionDifficultyLabel(state.difficulty)} · {Number(state.letter_count ?? 0)}글자
+        INSCRIPTION · {inscriptionDifficultyLabel(state.difficulty, state.level)} · {Number(state.letter_count ?? 0)}글자
       </div>
 
       {state.phase === 'VOLUNTEERING' && <BroadcastVolunteer state={state} serverNow={serverNow} />}
@@ -90,7 +91,7 @@ function BroadcastVolunteer({ state, serverNow }: { state: RaidInscriptionPublic
   const closesAt = parseServerMs(state.volunteer_closes_at);
   const secondsLeft = closesAt == null ? 0 : Math.max(0, (closesAt - serverNow) / 1000);
   const planned = Number(state.planned_player_count ?? 0);
-  const keys = inscriptionKeys(state.use_gh);
+  const keys = inscriptionKeysOf(state);
   return (
     <div className="flex h-full flex-col items-center justify-center gap-6">
       <div
@@ -122,7 +123,7 @@ function BroadcastVolunteer({ state, serverNow }: { state: RaidInscriptionPublic
         )}
       </div>
       <div className="rounded-full border border-white/15 bg-black/55 px-5 py-1.5 text-lg font-black text-white/85">
-        제한 {formatSeconds(Number(state.time_limit_ms ?? 0), 0)}초 · 키 {keys.join(' ')} · 각인자 전원이 완성해야 성공
+        제한 {formatSeconds(Number(state.time_limit_ms ?? 0), 0)}초 · 키 {inscriptionKeysLabel(keys)} · 각인자 전원이 완성해야 성공
       </div>
     </div>
   );

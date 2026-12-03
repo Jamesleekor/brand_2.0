@@ -19,7 +19,8 @@ import {
   INSCRIPTION_DEFAULTS,
   formatSeconds,
   inscriptionDifficultyLabel,
-  inscriptionKeys,
+  inscriptionKeysLabel,
+  inscriptionKeysOf,
   inscriptionShowsOverlay,
   parseServerMs,
 } from './inscriptionCore';
@@ -191,7 +192,7 @@ function VolunteerPanel({
     }
   };
 
-  const keys = inscriptionKeys(state.use_gh);
+  const keys = inscriptionKeysOf(state);
   return (
     <div className="flex flex-col items-center gap-5 px-4">
       <InscriptionTitle eyebrow="INSCRIPTION" title="✒ 주문 각인" />
@@ -228,7 +229,7 @@ function VolunteerPanel({
         현재 지원자 {Number(state.volunteer_count ?? 0)}명 · 지원자 중 {Number(state.planned_player_count ?? 0)}명이 주문을 새겨요
       </div>
       <div className="rounded-full border border-white/15 bg-black/55 px-4 py-1.5 text-xs font-black text-white/85">
-        {inscriptionDifficultyLabel(state.difficulty)} · {Number(state.letter_count ?? 0)}글자 · 제한 {formatSeconds(Number(state.time_limit_ms ?? 0), 0)}초 · 키 {keys.join(' ')}
+        {inscriptionDifficultyLabel(state.difficulty, state.level)} · {Number(state.letter_count ?? 0)}글자 · 제한 {formatSeconds(Number(state.time_limit_ms ?? 0), 0)}초 · 키 {inscriptionKeysLabel(keys)}
       </div>
       {message && <div className="rounded-card-md border border-red-300/40 bg-red-950/75 px-4 py-2 text-sm font-black text-red-100">{message}</div>}
     </div>
@@ -242,7 +243,7 @@ function SelectedPanel({ state, serverNow }: { state: RaidInscriptionPublicState
   const countdownMs = Number(state.countdown_ms ?? INSCRIPTION_DEFAULTS.countdownMs);
   const msToStart = playStarts == null ? null : playStarts - serverNow;
   const counting = msToStart != null && msToStart <= countdownMs;
-  const keys = inscriptionKeys(state.use_gh);
+  const keys = inscriptionKeysOf(state);
   const crowded = players.length > 6;
 
   return (
@@ -271,7 +272,7 @@ function SelectedPanel({ state, serverNow }: { state: RaidInscriptionPublicState
         <div className="text-center">
           <div className="text-2xl font-black text-[#ffe08a]">당신이 선택되었습니다!</div>
           <div className="mt-2 text-base font-black text-[#e6d9ff]">
-            키보드 <b className="text-white">{keys.join(' · ')}</b> 위에 손가락을 올려 두세요. 화면에 뜨는 알파벳을 순서대로 치면 돼요.
+            키보드 <b className="text-white">{keys.length >= 26 ? '알파벳 26자 전체(Q~P · A~L · Z~M)' : keys.join(' · ')}</b> 위에 손가락을 올려 두세요. 화면에 뜨는 알파벳을 순서대로 치면 돼요.
           </div>
           <div className="mt-1 text-sm font-black text-white/75">틀려도 괜찮아요! 새 주문이 나오면 처음부터 다시 치면 됩니다. 한글 입력 상태여도 그대로 쳐요.</div>
         </div>
@@ -306,7 +307,7 @@ function PlayerPanel({
   const me = state.me ?? null;
   const letterCount = Number(state.letter_count ?? 8);
   const timeLimitMs = Number(state.time_limit_ms ?? 20000);
-  const keys = inscriptionKeys(state.use_gh);
+  const keys = inscriptionKeysOf(state);
   // 서버는 내가 완성하면 문자열을 더 보내지 않으므로, 처음 받은 묶음을 이 각인 동안 기억해 둔다.
   const poolRef = useRef<{ id: number; pool: string[] } | null>(null);
   if (me?.sequences && me.sequences.length > 0 && poolRef.current?.id !== state.id) {

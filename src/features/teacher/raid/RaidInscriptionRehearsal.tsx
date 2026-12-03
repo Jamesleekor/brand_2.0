@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   RaidCorruptionPublicState,
   RaidInscriptionDifficulty,
+  RaidInscriptionKeySet,
   RaidInscriptionPlayer,
   RaidInscriptionPublicState,
 } from '@/lib/rpc/raid_student_rpc';
@@ -19,6 +20,9 @@ export interface InscriptionRehearsalSettings {
   difficulty: RaidInscriptionDifficulty;
   letterCount: number;
   useGh: boolean;
+  /** INSCRIPTION_LEVELS_20261203: 난이도 단계(1~10)와 키 종류. 없으면 useGh로 판단 */
+  level?: number;
+  keySet?: RaidInscriptionKeySet;
   timeLimitMs: number;
   playerCount: number;
   bossDamagePercent: number;
@@ -113,7 +117,7 @@ export default function RaidInscriptionRehearsal({ settings }: { settings: Inscr
     runRef.current = {
       id: t0,
       t0,
-      pool: makeInscriptionPool(settings.letterCount, settings.useGh),
+      pool: makeInscriptionPool(settings.letterCount, settings.keySet ?? settings.useGh),
       settings: { ...settings },
       bots: Array.from({ length: botCount }, (_, index) => ({
         id: 100 + index,
@@ -224,6 +228,8 @@ export default function RaidInscriptionRehearsal({ settings }: { settings: Inscr
       difficulty: s.difficulty,
       letter_count: s.letterCount,
       use_gh: s.useGh,
+      level: s.level ?? null,
+      key_set: s.keySet ?? null,
       time_limit_ms: s.timeLimitMs,
       planned_player_count: s.playerCount,
       corruption_label: s.corruptionLabel,

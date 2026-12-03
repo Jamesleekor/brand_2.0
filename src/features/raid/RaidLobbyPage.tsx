@@ -25,6 +25,8 @@ import { cn } from '@/lib/utils/cn';
 import { useRaidLobbyRealtime } from '@/features/raid/hooks/useRaidLobbyRealtime';
 // RAID_ELEMENT_V1_20261017
 import RaidElementLobbyCard from '@/features/raid/RaidElementLobbyCard';
+// RAID_INSCRIPTION_LOBBY_PRACTICE_20261119: 로비가 열렸을 때만 주문 각인 연습
+import LobbyInscriptionPractice from '@/features/raid/inscription/LobbyInscriptionPractice';
 
 // RAID_BETA1_LOBBY_PRESENCE_CHAT_FIX_20260918
 type BubbleState = Record<number, RaidLobbyMessage>;
@@ -391,6 +393,9 @@ export default function RaidLobbyPage() {
               현재 장착한 편린이 아바타로 나타납니다. 같은 길드의 동료들은 가까운 구역에 모입니다.
             </div>
           </div>
+
+          {/* RAID_INSCRIPTION_LOBBY_PRACTICE_20261119: 선생님이 로비를 연 동안(LOBBY_OPEN)만 보임 */}
+          {snapshot.raid.status === 'LOBBY_OPEN' && <LobbyInscriptionPractice />}
         </main>
 
         <aside className="relative z-20 flex min-h-[520px] flex-col border-l border-cyan-300/20 bg-[#07111f]/92 backdrop-blur xl:min-h-0">

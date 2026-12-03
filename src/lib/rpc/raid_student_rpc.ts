@@ -354,7 +354,9 @@ export interface RaidClashActionResult {
 
 // RAID_INSCRIPTION_V1_20261118 — 주문 각인(실패 시 타락) 학생 화면용 타입
 export type RaidInscriptionPhase = 'PENDING' | 'VOLUNTEERING' | 'SELECTED' | 'PLAYING' | 'RESOLVED' | 'CANCELLED';
-export type RaidInscriptionDifficulty = 'EASY' | 'NORMAL' | 'HARD' | 'CUSTOM';
+export type RaidInscriptionDifficulty = 'EASY' | 'NORMAL' | 'HARD' | 'CUSTOM' | 'LEVEL'; // INSCRIPTION_LEVELS_20261203: LEVEL = 난이도 1~10
+/** INSCRIPTION_LEVELS_20261203: BASE = A S D F J K L · GH = G H 추가 · FULL = 알파벳 26개 */
+export type RaidInscriptionKeySet = 'BASE' | 'GH' | 'FULL';
 
 export interface RaidInscriptionPlayer {
   participant_id: number;
@@ -403,6 +405,9 @@ export interface RaidInscriptionPublicState {
   difficulty?: RaidInscriptionDifficulty | null;
   letter_count?: number | null;
   use_gh?: boolean | null;
+  // INSCRIPTION_LEVELS_20261203: 난이도 단계(1~10)와 키 종류. 서버 패치 전 상태에는 없을 수 있다.
+  level?: number | null;
+  key_set?: RaidInscriptionKeySet | null;
   time_limit_ms?: number | null;
   planned_player_count?: number | null;
   corruption_label?: string | null;
