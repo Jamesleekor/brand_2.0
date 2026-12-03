@@ -27,6 +27,8 @@ import {
   raidTargetingInstruction,
   type RaidTargetingPublicConfig,
 } from '@/features/raid/targeting/raidTargeting';
+// MULTI_CORE_SAFE_20261203: 다중 핵 준비 시간 · 파괴된 핵 비활성
+import { multiCoreLocalTapBlock, multiCoreWarningLeftSeconds } from '@/features/raid/targeting/multiCoreSafety';
 // RAID_TARGETING_V1_20261103
 import {
   useRaidTapBatcher,
@@ -724,6 +726,14 @@ export default function RaidBattlePage() {
       } else if (item.pattern_effect === 'WRONG_CORE') {
         text = '순서 오류!';
         tone = 'danger';
+      } else if (item.pattern_effect === 'CORE_STANDBY') {
+        // MULTI_CORE_SAFE_20261203: 준비 시간 타격(효과 없음)
+        text = '준비 중 · 무효';
+        tone = 'cyan';
+      } else if (item.pattern_effect === 'CORE_DISABLED') {
+        // MULTI_CORE_SAFE_20261203: 이미 파괴된 핵 자리(효과 없음)
+        text = '파괴된 핵';
+        tone = 'cyan';
       } else if (objectiveDamage > 0) {
         text = `${label || objectiveLabel(item.pattern_type)} -${formatNumber(objectiveDamage)}`;
         tone = item.target_destroyed ? 'green' : 'warning';
@@ -744,6 +754,20 @@ export default function RaidBattlePage() {
     if (next.length > 0) {
       setPatternFeedback((current) => [...current.slice(-10), ...next].slice(-16));
     }
+  }, []);
+
+  // MULTI_CORE_SAFE_20261203: 보내지 않고 막은 타격에 짧은 안내를 띄운다(0.35초에 한 번만)
+  const localHintAtRef = useRef(0);
+  const showLocalPatternHint = useCallback((x: number, y: number, text: string) => {
+    const now = Date.now();
+    if (now - localHintAtRef.current < 350) return;
+    localHintAtRef.current = now;
+    const id = `local-hint-${now}`;
+    setPatternFeedback((current) => [...current.slice(-10), { id, x, y, text, tone: 'cyan' as const }].slice(-16));
+    patternFeedbackTimers.current[id] = setTimeout(() => {
+      setPatternFeedback((current) => current.filter((entry) => entry.id !== id));
+      delete patternFeedbackTimers.current[id];
+    }, 900);
   }, []);
 
   const onBatchResult = useCallback(
@@ -884,6 +908,18 @@ export default function RaidBattlePage() {
 
     const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
     const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+
+    // MULTI_CORE_SAFE_20261203: 다중 핵 준비 시간이거나 이미 파괴된 핵 자리면 효과가 없으므로 보내지 않는다(서버도 무효 처리)
+    const tapPattern = state?.combat.active_pattern ?? null;
+    const tapPatternEndMs = tapPattern ? Date.parse(tapPattern.ends_at) : Number.NaN;
+    const tapPatternSeconds = Number.isFinite(tapPatternEndMs)
+      ? Math.max(0, (tapPatternEndMs - (Date.now() + serverClockOffsetRef.current)) / 1000)
+      : 0;
+    const multiCoreBlock = multiCoreLocalTapBlock(tapPattern, x, y, tapPatternSeconds);
+    if (multiCoreBlock) {
+      showLocalPatternHint(x, y, multiCoreBlock === 'STANDBY' ? '준비 중 · 잠깐 멈춰요' : '파괴된 핵 · 비활성');
+      return;
+    }
 
     // CLASH_WZ_TARGET_20261109: 격돌 버프 중 약점 칸은 C/D 영역 밖이어도 공격 가능 (서버와 같은 규칙)
     const clashTapCtx = clashAttackContext(state?.clash?.session, Date.now() + serverClockOffsetRef.current);
@@ -1050,7 +1086,7 @@ export default function RaidBattlePage() {
 
         {/* RAID_HUD_V3_20261106: v3에서는 안내 카드 대신 기믹 트래커를 쓰고, 보스 위 표적 표시만 그린다. */}
         {hudV3Enabled && activePattern && (
-          <PatternTargetMarkersOnly pattern={activePattern} />
+          <PatternTargetMarkersOnly pattern={activePattern} secondsRemaining={secondsToPatternEnd ?? 0} />
         )}
 
         {!hudV3Enabled && activePattern && !['WEAK_POINT', 'BREAK', 'ENRAGE'].includes(activePattern.pattern_type) && (
@@ -1854,12 +1890,38 @@ function SpecialPatternOverlay({
     const targets = runtimeTargets(state.cores);
     const mode = String(state.mode ?? 'FIXED_ORDER');
     const expected = Math.max(0, Math.floor(patternNumber(state, 'expected_index', 0)));
+    // MULTI_CORE_SAFE_20261203: 시작 직후 준비(경고) 시간 — 이때 공격은 무효
+    const warningLeft = multiCoreWarningLeftSeconds(pattern, secondsRemaining);
+    if (warningLeft > 0) {
+      const ordered = mode === 'FIXED_ORDER' || mode === 'RANDOM_ORDER';
+      return (
+        <>
+          <PatternWarningBanner
+            eyebrow="MULTI CORE · 준비"
+            title="⚠ 다중 마력핵 — 잠깐 멈춤!"
+            description={ordered ? '곧 핵이 깨어나요. 지금 공격은 무효! 1번 핵 위치를 먼저 확인하세요.' : '곧 핵이 깨어나요. 지금 공격은 무효! 핵 위치를 확인하세요.'}
+            secondsRemaining={warningLeft}
+            tone="danger"
+            compact
+            placement={placement}
+          />
+          {targets.map((target, index) => (
+            <PatternTargetMarker
+              key={target.key}
+              target={target}
+              tone={ordered && index === expected ? 'warning' : 'muted'}
+              badge={ordered ? `${index + 1}` : undefined}
+            />
+          ))}
+        </>
+      );
+    }
     return (
       <>
         <PatternWarningBanner
           eyebrow="MULTI CORE"
           title="✦ 다중 마력핵"
-          description={mode === 'FIXED_ORDER' || mode === 'RANDOM_ORDER' ? '빛나는 순서대로 핵을 파괴하세요. 잘못된 핵은 방벽에 반동을 줍니다.' : '모든 마력핵을 파괴하세요.'}
+          description={mode === 'FIXED_ORDER' || mode === 'RANDOM_ORDER' ? '빛나는 순서대로 핵을 파괴하세요. 틀린 핵은 방벽에 반동! 파괴된 핵은 비활성돼요.' : '모든 마력핵을 파괴하세요. 파괴된 핵은 비활성돼요.'}
           secondsRemaining={secondsRemaining}
           tone="warning"
           compact
@@ -1871,6 +1933,7 @@ function SpecialPatternOverlay({
             target={target}
             tone={target.current_hp <= 0 ? 'done' : index === expected || mode === 'ANY_ORDER' ? 'warning' : 'muted'}
             badge={target.current_hp > 0 && (mode === 'FIXED_ORDER' || mode === 'RANDOM_ORDER') ? `${index + 1}` : undefined}
+            disabledLabel
           />
         ))}
       </>
@@ -1960,8 +2023,11 @@ function SpecialPatternOverlay({
 // RAID_HUD_V3_20261106: HUD v3에서 안내 카드 없이 보스 위 표적 표시만 그린다(표시 규칙은 SpecialPatternOverlay와 같음).
 function PatternTargetMarkersOnly({
   pattern,
+  secondsRemaining = 0,
 }: {
   pattern: NonNullable<RaidBattleState['combat']['active_pattern']>;
+  /** MULTI_CORE_SAFE_20261203: 다중 핵 준비 시간 표시용(패턴 전체 남은 시간) */
+  secondsRemaining?: number;
 }) {
   const type = pattern.pattern_type;
   const state = pattern.state;
@@ -1977,14 +2043,17 @@ function PatternTargetMarkersOnly({
     const targets = runtimeTargets(state.cores);
     const mode = String(state.mode ?? 'FIXED_ORDER');
     const expected = Math.max(0, Math.floor(patternNumber(state, 'expected_index', 0)));
+    // MULTI_CORE_SAFE_20261203: 준비 시간에는 다음 핵만 은은하게, 파괴된 핵은 '비활성'으로 표시
+    const warming = multiCoreWarningLeftSeconds(pattern, secondsRemaining) > 0;
     return (
       <>
         {targets.map((target, index) => (
           <PatternTargetMarker
             key={target.key}
             target={target}
-            tone={target.current_hp <= 0 ? 'done' : index === expected || mode === 'ANY_ORDER' ? 'warning' : 'muted'}
+            tone={warming ? (index === expected && mode !== 'ANY_ORDER' ? 'warning' : 'muted') : target.current_hp <= 0 ? 'done' : index === expected || mode === 'ANY_ORDER' ? 'warning' : 'muted'}
             badge={target.current_hp > 0 && (mode === 'FIXED_ORDER' || mode === 'RANDOM_ORDER') ? `${index + 1}` : undefined}
+            disabledLabel
           />
         ))}
       </>
@@ -2090,11 +2159,15 @@ function PatternTargetMarker({
   target,
   tone,
   badge,
+  disabledLabel = false,
 }: {
   target: RuntimeTarget;
   tone: 'danger' | 'warning' | 'cyan' | 'violet' | 'green' | 'done' | 'muted';
   badge?: string;
+  /** MULTI_CORE_SAFE_20261203: 파괴된 목표를 '파괴됨 · 비활성'으로 표시 */
+  disabledLabel?: boolean;
 }) {
+  const showDisabled = disabledLabel && target.current_hp <= 0;
   const hpRatio = target.max_hp > 0 ? target.current_hp / target.max_hp : 0;
   const toneClass = {
     danger: 'border-red-200/90 bg-red-500/15 shadow-[0_0_28px_rgba(239,68,68,0.48)]',
@@ -2118,8 +2191,14 @@ function PatternTargetMarker({
       <div className="relative min-w-[90px] rounded-card-md border border-white/25 bg-black/62 px-2.5 py-1.5 text-center backdrop-blur-sm">
         {badge && <div className="absolute -left-3 -top-3 flex h-7 w-7 items-center justify-center rounded-full border-2 border-yellow-100 bg-black text-sm font-black text-yellow-100">{badge}</div>}
         <div className="text-[10px] font-black text-white">{target.current_hp <= 0 ? '✓ ' : ''}{target.label}</div>
-        <div className="mt-0.5 font-mono text-[10px] font-black text-cyan-100">{formatNumber(target.current_hp)} / {formatNumber(target.max_hp)}</div>
-        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-black/60"><div className="h-full bg-yellow-300 transition-[width] duration-150" style={{ width: `${Math.max(0, Math.min(100, hpRatio * 100))}%` }} /></div>
+        {showDisabled ? (
+          <div className="mt-0.5 text-[10px] font-black text-white/70">파괴됨 · 비활성</div>
+        ) : (
+          <>
+            <div className="mt-0.5 font-mono text-[10px] font-black text-cyan-100">{formatNumber(target.current_hp)} / {formatNumber(target.max_hp)}</div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-black/60"><div className="h-full bg-yellow-300 transition-[width] duration-150" style={{ width: `${Math.max(0, Math.min(100, hpRatio * 100))}%` }} /></div>
+          </>
+        )}
       </div>
     </div>
   );

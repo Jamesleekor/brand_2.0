@@ -113,7 +113,7 @@ export function useHudRaidWarning(state: RaidBattleState | undefined, enabled: b
     }
     if (runId !== seen.run) {
       seen.run = runId;
-      const info = pattern && state.raid.status === 'ACTIVE' ? describeHudPattern(pattern) : null;
+      const info = pattern && state.raid.status === 'ACTIVE' ? describeHudPattern(pattern, Number(pattern.seconds_remaining ?? 0)) /* MULTI_CORE_SAFE_20261203 */ : null;
       if (info) show(info.title, info.description, info.tone);
     }
     if (groggyKey !== seen.groggy) {
@@ -445,7 +445,7 @@ export function HudV3Overlay({
   const combat = state.combat;
   const bossAttack = combat?.boss_attack ?? null;
   const pattern = combat?.active_pattern ?? null;
-  const info = pattern && pattern.pattern_type !== 'ENRAGE' ? describeHudPattern(pattern) : null;
+  const info = pattern && pattern.pattern_type !== 'ENRAGE' ? describeHudPattern(pattern, secondsToPatternEnd ?? 0) /* MULTI_CORE_SAFE_20261203 */ : null;
   const patternTotal = pattern ? Math.max(0, (new Date(pattern.ends_at).getTime() - new Date(pattern.started_at).getTime()) / 1000) : 0;
 
   // 타격 안내 한 줄: 전투 시작 10초 · 빗나감 안내 중 · 특별 안내가 필요한 패턴 중에만

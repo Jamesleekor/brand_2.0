@@ -28,6 +28,8 @@ import RaidClashBroadcastOverlay, { useClashBroadcastCues, type ClashCuePlayer }
 import { raidV15AdminRpc } from '@/lib/rpc/raid_v15_admin_rpc';
 // RAID_INSCRIPTION_BROADCAST_20261126
 import RaidInscriptionBroadcastOverlay from './RaidInscriptionBroadcastOverlay';
+// MULTI_CORE_SAFE_20261203
+import { multiCoreWarningLeftSeconds } from '@/features/raid/targeting/multiCoreSafety';
 
 
 type FeedbackTier = 'NORMAL' | 'CRIT' | 'POWERFUL' | 'DEVASTATING';
@@ -933,6 +935,11 @@ function BroadcastMechanicOverlay({ pattern }: { pattern: NonNullable<TeacherRai
     const targets = runtimeTargets(state.cores);
     const mode = String(state.mode ?? 'FIXED_ORDER');
     const expected = Math.max(0, Math.floor(patternNumber(state, 'expected_index', 0)));
+    // MULTI_CORE_SAFE_20261203: 시작 직후 준비 시간 안내(이때 공격은 무효)
+    const warningLeft = multiCoreWarningLeftSeconds(pattern, seconds);
+    if (warningLeft > 0) {
+      return <><MechanicBanner eyebrow="MULTI CORE · 준비" title="⚠ 다중 마력핵 — 잠깐 멈춤!" description={mode === 'ANY_ORDER' ? '곧 핵이 깨어납니다 · 지금 공격은 무효' : '곧 핵이 깨어납니다 · 지금 공격은 무효 · 1번 핵부터'} seconds={warningLeft} tone="danger" />{targets.map((target, index) => <BroadcastTargetMarker key={target.key} target={target} tone={mode !== 'ANY_ORDER' && index === expected ? 'warning' : 'muted'} badge={mode === 'ANY_ORDER' ? undefined : `${index + 1}`} />)}</>;
+    }
     return <><MechanicBanner eyebrow="MULTI CORE" title="✦ 다중 마력핵" description={mode === 'ANY_ORDER' ? '모든 핵을 파괴' : '표시된 순서대로 핵을 파괴'} seconds={seconds} tone="warning" />{targets.map((target, index) => <BroadcastTargetMarker key={target.key} target={target} tone={target.current_hp <= 0 ? 'done' : index === expected || mode === 'ANY_ORDER' ? 'warning' : 'muted'} badge={mode === 'ANY_ORDER' ? undefined : `${index + 1}`} />)}</>;
   }
   if (type === 'SPLIT_TARGET') {

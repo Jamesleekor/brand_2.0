@@ -10,6 +10,8 @@ import type {
   RaidHudPreset,
   RaidTargetingPublicConfig,
 } from '@/features/raid/targeting/raidTargeting';
+// MULTI_CORE_SAFE_20261203
+import { multiCoreWarningLeftSeconds } from '@/features/raid/targeting/multiCoreSafety';
 
 export type HudPresetKey = 'A' | 'B_LEFT' | 'B_RIGHT' | 'C' | 'D_LEFT' | 'D_RIGHT';
 
@@ -365,6 +367,9 @@ interface HudPatternLike {
   name: string;
   pattern_type: string;
   state: Record<string, unknown>;
+  // MULTI_CORE_SAFE_20261203: 다중 핵 준비 시간 계산용
+  started_at?: string | null;
+  ends_at?: string | null;
 }
 
 function num(source: Record<string, unknown>, key: string, fallback = 0): number {
@@ -378,7 +383,7 @@ function targetLabel(value: unknown): string | null {
   return typeof label === 'string' && label.trim() ? label : null;
 }
 
-export function describeHudPattern(pattern: HudPatternLike): HudPatternInfo | null {
+export function describeHudPattern(pattern: HudPatternLike, secondsRemaining?: number): HudPatternInfo | null {
   const type = String(pattern.pattern_type ?? '').toUpperCase();
   const st = pattern.state ?? {};
   const base = { current: null, max: null, remainingMode: false, blocking: false };
@@ -412,7 +417,12 @@ export function describeHudPattern(pattern: HudPatternLike): HudPatternInfo | nu
   }
   if (type === 'MULTI_CORE') {
     const mode = String(st.mode ?? 'FIXED_ORDER');
-    return { ...base, eyebrow: 'MULTI CORE', title: '다중 마력핵', description: mode === 'ANY_ORDER' ? '모든 마력핵을 파괴하세요!' : '빛나는 순서대로 핵을 파괴하세요!', tone: 'warning' };
+    // MULTI_CORE_SAFE_20261203: 시작 직후 준비 시간 — 공격 무효 안내
+    const warningLeft = secondsRemaining == null ? 0 : multiCoreWarningLeftSeconds(pattern, secondsRemaining);
+    if (warningLeft > 0) {
+      return { ...base, eyebrow: 'MULTI CORE · 준비', title: '다중 마력핵 — 잠깐 멈춤!', description: warningLeft.toFixed(1) + '초 뒤 핵이 깨어나요. 지금 공격은 무효! ' + (mode === 'ANY_ORDER' ? '핵 위치를 확인하세요.' : '1번 핵 위치를 확인하세요.'), tone: 'danger', blocking: true };
+    }
+    return { ...base, eyebrow: 'MULTI CORE', title: '다중 마력핵', description: (mode === 'ANY_ORDER' ? '모든 마력핵을 파괴하세요!' : '빛나는 순서대로 핵을 파괴하세요!') + ' 파괴된 핵은 비활성돼요.', tone: 'warning' };
   }
   if (type === 'SPLIT_TARGET') {
     return { ...base, eyebrow: 'SPLIT TARGET', title: '분산 공격', description: '양쪽 목표를 균형 있게 공격하세요!', tone: 'cyan' };

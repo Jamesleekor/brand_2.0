@@ -621,9 +621,11 @@ function PatternConfigFields({ pattern, onChange, disabled, bossImageUrl, bossVi
         percent('wrong_boss_heal_ratio', 0, '오답 공격 피해 대비 보스 회복률', 5),
         direct('wrong_time_penalty_seconds', 0, '오답 시 제한시간 감소', 0.5, '초'),
         toggle('reset_on_wrong', false, '오답 시 핵 진행도 초기화'),
+        // MULTI_CORE_SAFE_20261203: 시작 직후 준비(경고) 시간 — 이 동안 공격은 무효, 패턴 시간은 그만큼 늘어남
+        direct('warning_seconds', 3, '시작 전 경고 시간(0~10초, 이 동안 공격 무효)', 0.5, '초'),
         json('cores', '핵 배열(JSON, 고급 설정)', []),
       ];
-      help = '오답 고정 피해와 최대 방벽 비례 피해(%)를 함께 설정하면 두 값이 합산됩니다.';
+      help = '오답 고정 피해와 최대 방벽 비례 피해(%)를 함께 설정하면 두 값이 합산됩니다. 시작 전 경고 시간 동안은 공격이 무효이고, 그만큼 패턴 시간이 늘어나요. 파괴된 핵 자리는 비활성(때려도 효과 없음)이에요.';
       break;
     case 'SPLIT_TARGET':
       fields = [
