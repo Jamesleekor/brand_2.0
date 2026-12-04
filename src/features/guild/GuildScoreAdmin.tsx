@@ -101,6 +101,7 @@ export default function GuildScoreAdmin() {
       'guild2_individual_contributions',
       'guild2_gs_events',
       'guild2_monthly_gs_summaries',
+      'guild2_individual_adjustment_events',
     ];
     const channels = tables.map((table) => supabase.channel(`guild2-admin:${table}:${classroomId}`).on(
       'postgres_changes',
@@ -156,6 +157,9 @@ function useGuild2AdminData(classroomId: number | null, yearMonth: string) {
       for (const [name, response] of Object.entries(responses)) {
         if (response.error) throw new Error(`[Guild 2:${name}] ${response.error.message}`);
       }
+      // [2026-12-04] 개인 교사 가감점 장부 — DB 패치 전이면 빈 목록으로 두고 화면은 그대로 동작
+      const individualAdjustmentsRes = await supabase.from('guild2_individual_adjustment_events').select('*').eq('classroom_id', classroomId!).eq('year_month', yearMonth).order('created_at', { ascending: false });
+      const individualAdjustments = individualAdjustmentsRes.error ? [] : (individualAdjustmentsRes.data ?? []);
 
       const monthStart = `${yearMonth}-01`;
       const year = Number(yearMonth.slice(0, 4));
@@ -180,6 +184,7 @@ function useGuild2AdminData(classroomId: number | null, yearMonth: string) {
         configs: configs.data ?? [],
         observations: observations.data ?? [],
         ledger: ledger.data ?? [],
+        individualAdjustments,
       };
     },
   });
@@ -211,6 +216,12 @@ function Guild2ScoreContents({ data }: { data: any }) {
   const [adjustmentReason, setAdjustmentReason] = useState('');
   const [reversalTarget, setReversalTarget] = useState<number | null>(null);
   const [reversalReason, setReversalReason] = useState('');
+  const [indivStudentId, setIndivStudentId] = useState('');
+  const [indivPoints, setIndivPoints] = useState('');
+  const [indivReason, setIndivReason] = useState('');
+  const [indivReversalTarget, setIndivReversalTarget] = useState<number | null>(null);
+  const [indivReversalReason, setIndivReversalReason] = useState('');
+  const reversedAdjustmentIds = useMemo(() => new Set((data.individualAdjustments ?? []).filter((row: any) => row.event_kind === 'REVERSAL').map((row: any) => Number(row.reversal_of))), [data.individualAdjustments]);
   const refresh = () => void client.invalidateQueries({ queryKey: ['guild2-admin', data.classroomId, data.yearMonth] });
   const studentById = useMemo(() => new Map<number, any>(data.allStudents.map((student: any) => [Number(student.id), student])), [data.allStudents]);
   const contributionByStudent = useMemo(() => new Map<number, any>(data.contributions.map((row: any) => [Number(row.student_id), row])), [data.contributions]);
@@ -266,6 +277,23 @@ function Guild2ScoreContents({ data }: { data: any }) {
     });
   };
 
+  const postIndividualAdjustment = () => {
+    const studentId = Number(indivStudentId);
+    const points = Number(indivPoints);
+    if (!studentId || !Number.isFinite(points) || points === 0) return;
+    void call(() => guildTeacherRpc.postGuild2IndividualAdjustment(supabase, {
+      p_year_month: data.yearMonth,
+      p_student_id: studentId,
+      p_points: points,
+      p_reason: indivReason,
+      p_idempotency_key: idKey(),
+    }), {
+      successTitle: '개인 가감점을 기록했어요',
+      successDescription: '학생 최종 기여도와 길드 GS 초안이 다시 계산되었습니다.',
+      onSuccess: () => { setIndivPoints(''); setIndivReason(''); refresh(); },
+    });
+  };
+
   return <div className="space-y-5">
     {!data.season && <div className="glass-card border-warning/40 p-4 text-sm text-warning">선택한 월이 어떤 길드 시즌에도 들어 있지 않습니다. 날짜를 확인한 뒤 다시 계산해주세요.</div>}
     <div className="grid gap-3 md:grid-cols-3">
@@ -291,15 +319,20 @@ function Guild2ScoreContents({ data }: { data: any }) {
 
     <section className="glass-card p-4">
       <div className="mb-3"><h2 className="font-display text-lg">학생별 개인 기여도 초안</h2><p className="mt-1 text-xs text-text-secondary">연결 전인 항목은 완료된 0점이 아니라, 아직 점수원이 연결되지 않았다는 뜻입니다.</p></div>
-      {!data.students.length ? <p className="text-sm text-text-secondary">표시할 재학생이 없습니다.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[1040px] text-left text-xs"><thead className="border-b border-line text-text-secondary"><tr><th className="p-2">학생</th><th className="p-2">동료평가</th><th className="p-2">미션</th><th className="p-2">세션</th><th className="p-2">기여 기록</th><th className="p-2">기본</th><th className="p-2">아케이드</th><th className="p-2">최종</th><th className="p-2">길드 맥락</th></tr></thead><tbody>{data.students.map((student: any) => {
+      {!data.students.length ? <p className="text-sm text-text-secondary">표시할 재학생이 없습니다.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[1040px] text-left text-xs"><thead className="border-b border-line text-text-secondary"><tr><th className="p-2">학생</th><th className="p-2">동료평가</th><th className="p-2">미션</th><th className="p-2">세션</th><th className="p-2">기여 기록</th><th className="p-2">기본</th><th className="p-2">아케이드</th><th className="p-2">가감점</th><th className="p-2">최종</th><th className="p-2">길드 맥락</th></tr></thead><tbody>{data.students.map((student: any) => {
         const row = contributionByStudent.get(Number(student.id));
-        return <tr key={student.id} className="border-b border-line/70 last:border-0"><td className="p-2 font-black text-white">{displayStudent(student)}<div className="mt-0.5 text-[10px] font-normal text-text-secondary">{student.name}</div></td><ScoreCell value={row?.peer_points} max={300} status={row?.peer_status} /><ScoreCell value={row?.mission_points} max={300} status={row?.mission_status} /><ScoreCell value={row?.session_points} max={150} status={row?.session_status} detail={row ? `불참 ${row.session_absent_count}회` : undefined} /><ScoreCell value={row?.teacher_observation_points} max={150} status={row?.teacher_observation_status} detail={row ? `${row.observation_count}건` : undefined} /><ScoreCell value={row?.basic_total} max={900} /><td className="p-2 text-text-secondary">원점수 {formatNumber(Number(row?.arcade_raw_total ?? 0))}<br /><b className="text-white">+{formatNumber(Number(row?.arcade_applied ?? 0))} / 90</b><div className="mt-1 text-[10px] text-warning">{STATUS_LABEL[row?.arcade_status] || '연결 전'}</div></td><td className="p-2 font-black text-gold">{formatNumber(Number(row?.final_total ?? 0))} / 990</td><td className="p-2"><span className={row?.guild_context_status === 'RESOLVED' ? 'text-success' : 'text-warning'}>{STATUS_LABEL[row?.guild_context_status] || '계산 전'}</span></td></tr>;
+        return <tr key={student.id} className="border-b border-line/70 last:border-0"><td className="p-2 font-black text-white">{displayStudent(student)}<div className="mt-0.5 text-[10px] font-normal text-text-secondary">{student.name}</div></td><ScoreCell value={row?.peer_points} max={300} status={row?.peer_status} /><ScoreCell value={row?.mission_points} max={300} status={row?.mission_status} /><ScoreCell value={row?.session_points} max={150} status={row?.session_status} detail={row ? `불참 ${row.session_absent_count}회` : undefined} /><ScoreCell value={row?.teacher_observation_points} max={150} status={row?.teacher_observation_status} detail={row ? `${row.observation_count}건` : undefined} /><ScoreCell value={row?.basic_total} max={900} /><td className="p-2 text-text-secondary">원점수 {formatNumber(Number(row?.arcade_raw_total ?? 0))}<br /><b className="text-white">+{formatNumber(Number(row?.arcade_applied ?? 0))} / 90</b><div className="mt-1 text-[10px] text-warning">{STATUS_LABEL[row?.arcade_status] || '연결 전'}</div></td><td className={`p-2 font-black ${Number(row?.teacher_adjustment_points ?? 0) > 0 ? 'text-success' : Number(row?.teacher_adjustment_points ?? 0) < 0 ? 'text-danger' : 'text-text-muted'}`}>{Number(row?.teacher_adjustment_points ?? 0) > 0 ? '+' : ''}{formatNumber(Number(row?.teacher_adjustment_points ?? 0))}</td><td className="p-2 font-black text-gold">{formatNumber(Number(row?.final_total ?? 0))} / 990</td><td className="p-2"><span className={row?.guild_context_status === 'RESOLVED' ? 'text-success' : 'text-warning'}>{STATUS_LABEL[row?.guild_context_status] || '계산 전'}</span></td></tr>;
       })}</tbody></table></div>}
     </section>
 
     <section className="grid gap-5 xl:grid-cols-2">
       <div className="glass-card p-4"><div className="mb-3"><h2 className="font-display text-lg">+ 교사 길드 기여 기록</h2><p className="mt-1 text-xs text-text-secondary">의미 있는 협력·지원 행동을 짧게 남겨주세요. 한 건은 +10점이며, 한 달에 최대 150점까지만 반영됩니다.</p></div><div className="space-y-3"><select className="input-field w-full" value={observationStudentId} onChange={(event) => setObservationStudentId(event.target.value)}><option value="">학생 선택</option>{data.students.map((student: any) => <option key={student.id} value={student.id}>{displayStudent(student)} ({student.name})</option>)}</select><div className="grid grid-cols-2 gap-2"><select className="input-field w-full" value={category} onChange={(event) => setCategory(event.target.value as typeof category)}>{OBSERVATION_CATEGORIES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select><input type="date" className="input-field w-full" value={occurredOn} min={`${data.yearMonth}-01`} max={data.yearMonth === getKstDateString().slice(0, 7) ? getKstDateString() : undefined} onChange={(event) => setOccurredOn(event.target.value)} /></div><textarea className="input-field min-h-24 w-full" value={reason} maxLength={300} onChange={(event) => setReason(event.target.value)} placeholder="학생이 실제로 한 기여를 짧고 구체적으로 기록하세요. (2~300자)" /><label className="flex items-center gap-2 text-sm text-text-secondary"><input type="checkbox" checked={isPublic} onChange={(event) => setIsPublic(event.target.checked)} />이 메모를 학생에게 공개</label><button className="btn-primary w-full" disabled={isLoading || !observationStudentId || reason.trim().length < 2 || !occurredOn.startsWith(data.yearMonth)} onClick={logObservation}>{isLoading ? '저장 중...' : '기여 기록 저장'}</button></div></div>
       <div className="glass-card p-4"><div className="mb-3"><h2 className="font-display text-lg">기록장과 취소</h2><p className="mt-1 text-xs text-text-secondary">잘못된 기록은 지우지 않습니다. 취소 사유를 남기고, 점수에는 더 이상 반영하지 않습니다.</p></div>{data.observations.filter((row: any) => row.event_kind === 'RECOGNITION').length === 0 ? <p className="py-8 text-center text-sm text-text-secondary">아직 이번 달의 기여 기록이 없습니다.</p> : <div className="max-h-[380px] space-y-2 overflow-y-auto pr-1">{data.observations.filter((row: any) => row.event_kind === 'RECOGNITION').map((row: any) => { const cancelled = reversedEventIds.has(Number(row.id)); const student = studentById.get(Number(row.student_id)); return <div key={row.id} className="rounded-card-md border border-line bg-bg-deep p-3"><div className="flex items-start justify-between gap-2"><div><div className="font-black text-white">{displayStudent(student)} · {OBSERVATION_CATEGORIES.find(([code]) => code === row.category)?.[1] || row.category}</div><p className="mt-1 text-xs text-text-secondary">{row.reason}</p><div className="mt-1 text-[10px] text-text-muted">{row.is_public ? '학생 공개' : '비공개'} · {new Date(row.created_at).toLocaleString('ko-KR')}</div></div>{cancelled ? <span className="text-xs font-black text-text-muted">취소됨</span> : <button className="btn-secondary text-xs" disabled={isLoading} onClick={() => { setReversalTarget(Number(row.id)); setReversalReason(''); }}>취소</button>}</div>{reversalTarget === Number(row.id) && <div className="mt-3 flex gap-2"><input className="input-field min-w-0 flex-1 text-xs" autoFocus value={reversalReason} maxLength={300} onChange={(event) => setReversalReason(event.target.value)} placeholder="취소 사유 (2자 이상)" /><button className="btn-primary text-xs" disabled={isLoading || reversalReason.trim().length < 2} onClick={() => void call(() => guildTeacherRpc.reverseGuild2Observation(supabase, { p_observation_event_id: Number(row.id), p_reason: reversalReason, p_idempotency_key: idKey() }), { successTitle: '기여 기록을 취소했어요', successDescription: '원래 기록은 감사 이력으로 보존됩니다.', onSuccess: () => { setReversalTarget(null); refresh(); } })}>확인</button></div>}</div>; })}</div>}</div>
+    </section>
+
+    <section className="grid gap-5 xl:grid-cols-2">
+      <div className="glass-card p-4"><div className="mb-3"><h2 className="font-display text-lg">± 학생 개인 가감점</h2><p className="mt-1 text-xs text-text-secondary">학생 한 명의 최종 개인 기여도에 직접 더하거나 뺍니다(-300 ~ +300). 기본기여도·4인 길드 보정에는 들어가지 않고, 최종 점수와 길드 GS 합계에 반영됩니다. Guild5 월 마감이 FINAL이면 먼저 REOPEN해야 합니다.</p></div><div className="space-y-3"><select className="input-field w-full" value={indivStudentId} onChange={(event) => setIndivStudentId(event.target.value)}><option value="">학생 선택</option>{data.students.map((student: any) => <option key={student.id} value={student.id}>{displayStudent(student)} ({student.name})</option>)}</select><input className="input-field w-full" type="number" step="1" min="-300" max="300" value={indivPoints} onChange={(event) => setIndivPoints(event.target.value)} placeholder="더할/뺄 점수 (예: 20 또는 -10)" /><input className="input-field w-full" value={indivReason} maxLength={300} onChange={(event) => setIndivReason(event.target.value)} placeholder="가감점 사유 (2자 이상)" /><button className="btn-primary w-full" disabled={isLoading || !indivStudentId || indivReason.trim().length < 2 || !Number(indivPoints)} onClick={postIndividualAdjustment}>{isLoading ? '저장 중...' : '개인 가감점 기록'}</button></div></div>
+      <div className="glass-card p-4"><div className="mb-3"><h2 className="font-display text-lg">개인 가감점 기록장</h2><p className="mt-1 text-xs text-text-secondary">잘못 준 가감점은 지우지 않고 취소 기록을 남깁니다.</p></div>{(data.individualAdjustments ?? []).filter((row: any) => row.event_kind === 'POST').length === 0 ? <p className="py-8 text-center text-sm text-text-secondary">이번 달 개인 가감점 기록이 없습니다.</p> : <div className="max-h-[380px] space-y-2 overflow-y-auto pr-1">{(data.individualAdjustments ?? []).filter((row: any) => row.event_kind === 'POST').map((row: any) => { const cancelled = reversedAdjustmentIds.has(Number(row.id)); const student = studentById.get(Number(row.student_id)); const points = Number(row.points); return <div key={row.id} className="rounded-card-md border border-line bg-bg-deep p-3"><div className="flex items-start justify-between gap-2"><div><div className="font-black text-white">{displayStudent(student)} <span className={points < 0 ? 'text-danger' : 'text-success'}>{points > 0 ? '+' : ''}{formatNumber(points)}점</span></div><p className="mt-1 text-xs text-text-secondary">{row.reason}</p><div className="mt-1 text-[10px] text-text-muted">{new Date(row.created_at).toLocaleString('ko-KR')}</div></div>{cancelled ? <span className="text-xs font-black text-text-muted">취소됨</span> : <button className="btn-secondary text-xs" disabled={isLoading} onClick={() => { setIndivReversalTarget(Number(row.id)); setIndivReversalReason(''); }}>취소</button>}</div>{indivReversalTarget === Number(row.id) && <div className="mt-3 flex gap-2"><input className="input-field min-w-0 flex-1 text-xs" autoFocus value={indivReversalReason} maxLength={300} onChange={(event) => setIndivReversalReason(event.target.value)} placeholder="취소 사유 (2자 이상)" /><button className="btn-primary text-xs" disabled={isLoading || indivReversalReason.trim().length < 2} onClick={() => void call(() => guildTeacherRpc.reverseGuild2IndividualAdjustment(supabase, { p_adjustment_event_id: Number(row.id), p_reason: indivReversalReason, p_idempotency_key: idKey() }), { successTitle: '개인 가감점을 취소했어요', successDescription: '원래 기록은 이력으로 보존됩니다.', onSuccess: () => { setIndivReversalTarget(null); refresh(); } })}>확인</button></div>}</div>; })}</div>}</div>
     </section>
 
     <section className="grid gap-5 xl:grid-cols-2">

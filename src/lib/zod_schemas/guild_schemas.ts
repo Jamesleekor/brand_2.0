@@ -156,3 +156,20 @@ export const PostGuild2GsAdjustmentSchema = z.object({
   p_idempotency_key: Uuid,
 });
 export type PostGuild2GsAdjustmentInput = z.infer<typeof PostGuild2GsAdjustmentSchema>;
+
+// [2026-12-04] 학생 개인 교사 가감점
+export const PostGuild2IndividualAdjustmentSchema = z.object({
+  p_year_month: YearMonth,
+  p_student_id: PositiveInt,
+  p_points: z.number().finite().min(-300).max(300).refine((value) => value !== 0, '0점 가감점은 기록할 수 없습니다.'),
+  p_reason: z.string().trim().min(2, '가감점 사유는 2자 이상이어야 합니다.').max(300),
+  p_idempotency_key: Uuid,
+});
+export type PostGuild2IndividualAdjustmentInput = z.infer<typeof PostGuild2IndividualAdjustmentSchema>;
+
+export const ReverseGuild2IndividualAdjustmentSchema = z.object({
+  p_adjustment_event_id: PositiveInt,
+  p_reason: z.string().trim().min(2, '취소 사유는 2자 이상이어야 합니다.').max(300),
+  p_idempotency_key: Uuid,
+});
+export type ReverseGuild2IndividualAdjustmentInput = z.infer<typeof ReverseGuild2IndividualAdjustmentSchema>;

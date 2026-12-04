@@ -66,6 +66,12 @@ export const guildTeacherRpc = {
 
   postGuild2GsAdjustment: (supabase: SupabaseClient, input: GuildSchemas.PostGuild2GsAdjustmentInput) =>
     safeGuildRpc<GuildSchemas.PostGuild2GsAdjustmentInput, number>(supabase, 'teacher_post_guild2_gs_adjustment', GuildSchemas.PostGuild2GsAdjustmentSchema, input),
+
+  postGuild2IndividualAdjustment: (supabase: SupabaseClient, input: GuildSchemas.PostGuild2IndividualAdjustmentInput) =>
+    safeGuildRpc<GuildSchemas.PostGuild2IndividualAdjustmentInput, number>(supabase, 'teacher_post_guild2_individual_adjustment', GuildSchemas.PostGuild2IndividualAdjustmentSchema, input),
+
+  reverseGuild2IndividualAdjustment: (supabase: SupabaseClient, input: GuildSchemas.ReverseGuild2IndividualAdjustmentInput) =>
+    safeGuildRpc<GuildSchemas.ReverseGuild2IndividualAdjustmentInput, number>(supabase, 'teacher_reverse_guild2_individual_adjustment', GuildSchemas.ReverseGuild2IndividualAdjustmentSchema, input),
 };
 
 export function guildRpcError(result: unknown, fallback = '길드 작업을 완료하지 못했습니다.') {
