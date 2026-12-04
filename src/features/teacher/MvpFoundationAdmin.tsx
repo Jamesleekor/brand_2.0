@@ -405,16 +405,17 @@ export default function MvpFoundationAdmin() {
                       <button type="button" disabled={Boolean(busy)} onClick={() => void run('autoTrust', async () => {
                         if (!selectedSessionId) return;
                         const rows = await homeworkRpc.trustPreview(supabase, selectedSessionId);
-                        const ready = rows.filter(r => r.ready && r.trust_pct !== null);
-                        const waiting = rows.filter(r => !r.ready);
+                        const locked = rows.filter(r => r.manual_override);
+                        const ready = rows.filter(r => !r.manual_override && r.ready && r.trust_pct !== null);
+                        const waiting = rows.length - ready.length - locked.length;
                         if (!ready.length) {
-                          throw new Error(`산정 가능한 학생이 없습니다. 직전 월 신뢰도, 확정 과제 5건 이상, 1인1역 기록과 확정 길드 미션 결과·등급을 확인하세요. 자료 부족 ${waiting.length}명.`);
+                          throw new Error(`산정 가능한 학생이 없습니다. 수동 지정 ${locked.length}명 · 자료 부족 ${waiting}명. 자동 산정에는 직전 월 신뢰도, 확정 과제 5건 이상, 1인1역 기록과 확정 길드 미션 결과·등급이 필요합니다.`);
                         }
-                        const ok = window.confirm(`운영국 신뢰도 자동 산정\n산정 가능 ${ready.length}명 / 자료 부족 ${waiting.length}명\n\n직전 월 신뢰도에 이번 평가기간의 기록점수(과제 50% · 1인1역 40% · 길드 미션 10%)를 반영합니다.\n기록점수 80점을 기준으로 −10~+5%p 보정하며, 최종값은 소수점 첫째 자리까지 올림합니다.\n\n기존 수동 입력값도 해당 학생은 덮어씁니다. 적용할까요?`);
+                        const ok = window.confirm(`운영국 신뢰도 자동 산정\n산정 가능 ${ready.length}명 · 수동 지정 ${locked.length}명 · 자료 부족 ${waiting}명\n\n직전 월 신뢰도에 과제 50% · 1인1역 40% · 길드 미션 10%로 구한 기록점수를 반영합니다.\n기록점수 90점을 기준으로 −10~+3%p 보정하고, 최종값은 소수점 첫째 자리까지 올림합니다.\n\n수동 지정 점수는 유지됩니다. 자동 산정 결과를 저장할까요?`);
                         if (!ok) return;
                         const applied = await homeworkRpc.applyTrust(supabase, selectedSessionId);
                         await invalidate();
-                        window.alert(`${applied.applied}명의 신뢰도 자동 산정 완료. 미산정 학생은 수동 입력 또는 추가 데이터가 필요합니다.`);
+                        window.alert(`${applied.applied}명의 신뢰도 자동 산정 완료.`);
                       })} className="flex h-9 items-center rounded-card-md border border-gold/40 bg-gold/10 px-3 text-xs font-black text-gold disabled:opacity-40">
                         ✦ 신뢰도 자동 산정
                       </button>
@@ -810,7 +811,7 @@ function OperationalTrustModal({ row, readOnly, busy, onClose, onSave }: {
           <div className="mt-1 text-base font-black text-white">{grade}</div>
           <div className="mt-2 text-[10px] font-bold text-text-secondary">90.0% 이상 확고한 신뢰 · 80.0~89.9% 안정적 신뢰 · 70.0~79.9% 보통 신뢰 · 70.0% 미만 취약한 신뢰</div>
         </div>
-        <p className="text-[10px] font-bold text-text-muted">미입력과 0.0%는 구분합니다. 빈칸으로 저장하면 미입력 상태가 됩니다.</p>
+        <p className="text-[10px] font-bold text-text-muted">직접 저장한 점수는 재산정해도 유지됩니다. 자동 산정으로 돌아가려면 빈칸으로 저장한 뒤 다시 산정하세요.</p>
         {!readOnly && <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="h-9 rounded-card-md border border-line px-4 text-xs font-black text-white/70">취소</button>
           <button type="button" disabled={!valid || busy} onClick={() => void onSave(parsed)} className="btn-primary h-9 disabled:opacity-40">{busy ? '저장 중…' : '신뢰도 저장'}</button>

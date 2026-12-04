@@ -25,6 +25,7 @@ export interface GuildOutcomeRow {
 export interface HomeworkTrustRow {
   student_id: number; student_name: string; homework_count: number; homework_pct: number | null;
   mission_count: number; pending_missions: number; mission_penalty_pct: number; trust_pct: number | null; ready: boolean;
+  manual_override: boolean;
 }
 
 const deductionSchema = z.object({
