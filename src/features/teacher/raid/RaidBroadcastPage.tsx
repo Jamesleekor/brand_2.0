@@ -30,6 +30,10 @@ import { raidV15AdminRpc } from '@/lib/rpc/raid_v15_admin_rpc';
 import RaidInscriptionBroadcastOverlay from './RaidInscriptionBroadcastOverlay';
 // MULTI_CORE_SAFE_20261203
 import { multiCoreWarningLeftSeconds } from '@/features/raid/targeting/multiCoreSafety';
+// RAID_SCENE_CINEMATICS_V1_20261205
+import { RaidSceneCinematicLayer } from '@/features/raid/scene/RaidSceneCinematicLayer';
+import { readRaidSceneCinematics } from '@/features/raid/scene/raidSceneCinematics';
+import type { RaidSceneSnapshotInput } from '@/features/raid/scene/useRaidSceneTriggers';
 
 
 type FeedbackTier = 'NORMAL' | 'CRIT' | 'POWERFUL' | 'DEVASTATING';
@@ -141,6 +145,40 @@ export default function RaidBroadcastPage() {
     (state?.participants ?? []).map((participant) => Number(participant.student_id)),
   );
   const audioProfile = audioProfileQuery.data;
+
+  // RAID_SCENE_CINEMATICS_V1_20261205: 시네마틱 연출 설정은 레이드 metadata에 있다 (전투 중에는 바뀌지 않음).
+  const sceneConfigQuery = useQuery({
+    queryKey: ['teacher-raid-scene-cinematics', raidId],
+    enabled: Number.isFinite(raidId) && raidId > 0,
+    queryFn: async () => {
+      const result = await raidAdminRpc.detail(supabase, raidId);
+      if (result.success === false) throw new Error(result.error);
+      return readRaidSceneCinematics(result.data.raid.metadata);
+    },
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+    refetchOnWindowFocus: true,
+  });
+  const sceneConfig = sceneConfigQuery.data ?? null;
+  const sceneSnapshot = useMemo<RaidSceneSnapshotInput | null>(() => {
+    if (!state) return null;
+    return {
+      status: state.raid.status,
+      phaseNo: state.raid.phase?.phase_no ?? null,
+      patternRunId: state.combat.active_pattern?.run_id ?? null,
+      patternType: state.combat.active_pattern?.pattern_type ?? null,
+      inscriptionId: state.inscription?.id ?? null,
+      inscriptionPhase: state.inscription?.phase ?? null,
+      inscriptionOutcome: state.inscription?.outcome ?? null,
+      clashSessionId: state.clash?.session?.id ?? null,
+      corruptionCount: Number(state.corruption?.count ?? 0),
+      groggyActive: Boolean(state.combat.groggy_active),
+      enrageActive: Boolean(state.combat.enrage_active),
+    };
+  }, [state]);
+  const handleScenePlaying = useCallback((scene: { playing: boolean }) => {
+    audioEngineRef.current?.setDucked(scene.playing);
+  }, []);
 
   const broadcastTargeting = normalizeRaidTargeting(state?.raid.phase?.targeting);
 
@@ -609,6 +647,15 @@ export default function RaidBroadcastPage() {
             raidId={raidId}
             raidStatus={raid.status}
             onCue={(cue) => { if (audioEnabled) audioEngineRef.current?.playLootCue(cue); }}
+          />
+        )}
+        {/* RAID_SCENE_CINEMATICS_V1_20261205: 범용 시네마틱 연출 (모든 화면 요소 위) */}
+        {sceneConfig && sceneConfig.cues.length > 0 && (
+          <RaidSceneCinematicLayer
+            config={sceneConfig}
+            snapshot={sceneSnapshot}
+            voiceVolume={audioEnabled && !audioMuted ? audioEngineRef.current?.voiceVolume() ?? 0 : 0}
+            onPlayingChange={handleScenePlaying}
           />
         )}
       </main>

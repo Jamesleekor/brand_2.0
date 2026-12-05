@@ -17,6 +17,7 @@ import RaidInscriptionLivePanel from '@/features/teacher/raid/RaidInscriptionLiv
 import RaidTargetingEditor from '@/features/teacher/raid/RaidTargetingEditor';
 // RAID_HUD_V3_20261106
 import RaidHudLayoutEditor from '@/features/teacher/raid/RaidHudLayoutEditor';
+import RaidSceneCinematicEditor from '@/features/teacher/raid/RaidSceneCinematicEditor'; // RAID_SCENE_CINEMATICS_V1_20261205
 // RAID_BOSS_TYPE_V2_20261104
 import type { RaidTargetingMode } from '@/features/raid/targeting/raidTargeting';
 // RAID_TARGETING_V1_20261103
@@ -112,7 +113,7 @@ type RaidForm = {
 
 // RAID_ADMIN_LAYOUT_TABS_20261023: 레이드 통제실을 탭으로 나눠 스크롤 이동을 줄인다.
 // BASIC/VISUAL/RULES = 보스 설정 폼(설정 저장 1개), COMBAT/PATTERNS/AUDIO/LOOT = 레이드 구성 패널, LIVE = 실시간 현황.
-type RaidPageTab = 'BASIC' | 'VISUAL' | 'RULES' | 'COMBAT' | 'PATTERNS' | 'AUDIO' | 'LOOT' | 'CLASH' | 'INSCRIPTION' | 'LIVE'; // RAID_INSCRIPTION_V1_20261118: INSCRIPTION 추가
+type RaidPageTab = 'BASIC' | 'VISUAL' | 'RULES' | 'COMBAT' | 'PATTERNS' | 'AUDIO' | 'LOOT' | 'CLASH' | 'INSCRIPTION' | 'SCENES' | 'LIVE'; // RAID_INSCRIPTION_V1_20261118: INSCRIPTION 추가 · RAID_SCENE_CINEMATICS_V1_20261205: SCENES 추가
 type RaidEditorSection = 'BASIC' | 'VISUAL' | 'RULES';
 
 const EDITOR_SECTION_TABS: readonly RaidPageTab[] = ['BASIC', 'VISUAL', 'RULES'];
@@ -937,6 +938,18 @@ export default function RaidControlPage() {
                       raidId={detail.raid.id}
                       raidStatus={detail.raid.status}
                       phase={detail.phases.find((phase) => phase.phase_no === 1) ?? null}
+                      onSaved={() => void detailQuery.refetch()}
+                    />
+                  ) : null}
+
+                  {/* RAID_SCENE_CINEMATICS_V1_20261205: 범용 시네마틱 연출 (등장·페이즈 전환·패턴·엔딩 영상/음성) */}
+                  {pageTab === 'SCENES' ? (
+                    <RaidSceneCinematicEditor
+                      key={`raid-scenes-${detail.raid.id}`}
+                      raidId={detail.raid.id}
+                      raidStatus={detail.raid.status}
+                      raidMetadata={detail.raid.metadata ?? {}}
+                      phaseNumbers={detail.phases.map((phase) => phase.phase_no)}
                       onSaved={() => void detailQuery.refetch()}
                     />
                   ) : null}
@@ -2149,6 +2162,7 @@ function RaidPageTabs({
     { key: 'LOOT', label: '🎁 전리품', group: 'config' },
     { key: 'CLASH', label: '⚔ 격돌', group: 'config' },
     { key: 'INSCRIPTION', label: '✒ 주문 각인', group: 'config' }, // RAID_INSCRIPTION_V1_20261118
+    { key: 'SCENES', label: '🎞 시네마틱', group: 'config' }, // RAID_SCENE_CINEMATICS_V1_20261205
     { key: 'LIVE', label: '📡 실시간 운영', group: 'live' },
   ];
   const visible = creating ? tabs.filter((tab) => tab.group === 'editor') : tabs;

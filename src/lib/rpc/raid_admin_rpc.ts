@@ -296,6 +296,18 @@ export const raidAdminRpc = {
       p_payload: payload,
     }),
 
+  // RAID_SCENE_CINEMATICS_V1_20261205: metadata만 바꾼다 (teacher_update_raid는 보낸 칸만 수정한다).
+  // metadata는 통째로 교체되므로, 반드시 기존 metadata에 합친 값을 보낸다.
+  updateMetadata: (
+    supabase: SupabaseClient,
+    raidId: number,
+    metadata: Record<string, unknown>,
+  ) =>
+    callRpc<void>(supabase, 'teacher_update_raid', {
+      p_raid_id: raidId,
+      p_payload: { metadata },
+    }),
+
   clone: (
     supabase: SupabaseClient,
     sourceRaidId: number,

@@ -70,6 +70,8 @@ export class RaidBroadcastAudioEngine {
   private bgmMode: BgmMode = 'NONE';
   private unlocked = false;
   private muted = false;
+  // RAID_SCENE_CINEMATICS_V1_20261205: 시네마틱 대사가 나오는 동안 배경음악을 줄인다.
+  private ducked = false;
   private nextAllowedAt = new Map<string, number>();
   private timers = new Set<number>();
   private sfxPools = new Map<string, HTMLAudioElement[]>();
@@ -129,6 +131,19 @@ export class RaidBroadcastAudioEngine {
       this.bgmMode = 'NONE';
       void this.transitionBgm(mode);
     }
+  }
+
+  // RAID_SCENE_CINEMATICS_V1_20261205
+  setDucked(ducked: boolean) {
+    if (this.ducked === ducked) return;
+    this.ducked = ducked;
+    this.applyVolumes();
+  }
+
+  // RAID_SCENE_CINEMATICS_V1_20261205: 시네마틱 음성 볼륨 (사운드 꺼짐·음소거면 0)
+  voiceVolume() {
+    if (!this.unlocked || this.muted) return 0;
+    return clamp01(Number(this.profile.master_volume ?? 0.85));
   }
 
   async syncRaidState(status: RaidStatus, enraged: boolean, options?: { playRaidStart?: boolean }) {
@@ -252,7 +267,7 @@ export class RaidBroadcastAudioEngine {
   private applyVolumes() {
     const master = this.muted ? 0 : clamp01(Number(this.profile.master_volume ?? 0.85));
     if (this.masterGain) this.masterGain.gain.value = master;
-    if (this.bgmGain) this.bgmGain.gain.value = clamp01(Number(this.profile.bgm_volume ?? 0.55)) * 0.24;
+    if (this.bgmGain) this.bgmGain.gain.value = clamp01(Number(this.profile.bgm_volume ?? 0.55)) * 0.24 * (this.ducked ? 0.3 : 1);
     if (this.sfxGain) this.sfxGain.gain.value = clamp01(Number(this.profile.sfx_volume ?? 0.8));
     if (this.bossGain) this.bossGain.gain.value = 0.92;
     if (this.hitGain) this.hitGain.gain.value = 0.62;
@@ -262,7 +277,7 @@ export class RaidBroadcastAudioEngine {
 
   private externalBgmVolume() {
     if (this.muted) return 0;
-    return clamp01(Number(this.profile.master_volume ?? 0.85)) * clamp01(Number(this.profile.bgm_volume ?? 0.55));
+    return clamp01(Number(this.profile.master_volume ?? 0.85)) * clamp01(Number(this.profile.bgm_volume ?? 0.55)) * (this.ducked ? 0.3 : 1);
   }
 
   private externalSfxVolume(multiplier = 1) {
