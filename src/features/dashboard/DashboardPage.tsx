@@ -48,7 +48,7 @@ import { HomeServiceAdStrip } from '@/features/dashboard/HomeServiceAdStrip';
 import { EmergencyQuestDetailModal, type EmergencyQuestDetail } from '@/features/dashboard/EmergencyQuestDetailModal';
 import { newbieSupportRpc, type NewbieSummary } from '@/lib/rpc/newbie_support_rpc';
 import { expeditionRpc } from '@/lib/rpc/expedition_rpc';
-import { MonthlyCelebrationModal, shouldOpenMonthlyCelebration } from '@/features/dashboard/MonthlyCelebrationModal';
+import { MONTHLY_CELEBRATION_BUTTON_LABEL, MonthlyCelebrationModal, shouldOpenMonthlyCelebration } from '@/features/dashboard/MonthlyCelebrationModal';
 import { NOVEMBER_2026_MVP } from '@/lib/mvp/november_2026';
 
 // =====================================================================
@@ -281,15 +281,13 @@ export default function DashboardPage() {
       {/* 메뉴 row — 친구·길드·시장·랭킹 (아래줄, 우측 정렬) */}
       <TopMenuRow guildAlertCount={dashboardData?.guildAlertCount ?? 0} />
 
-      {/* October celebration is always revisitable, even after the automatic dialog was closed/hidden. */}
       <div className="relative z-10 mx-4 mt-2 flex justify-end">
         <button
           type="button"
           onClick={() => setCelebrationOpen(true)}
           className="rounded-full border border-gold/30 bg-bg-card/70 px-3 py-1.5 text-xs font-bold text-gold transition hover:border-gold/60 hover:bg-gold/10"
-          aria-label="2026년 10월 최고의 길드 축전 다시 보기"
         >
-          ✨ 10월 최고의 길드 축전 보기
+          {MONTHLY_CELEBRATION_BUTTON_LABEL}
         </button>
       </div>
       

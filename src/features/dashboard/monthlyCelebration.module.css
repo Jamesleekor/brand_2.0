@@ -1,0 +1,355 @@
+@font-face {
+  font-family: "November Celebration Sans";
+  src: url("./assets/november-celebration-sans-regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "November Celebration Sans";
+  src: url("./assets/november-celebration-sans-bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 650 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "November Celebration Display";
+  src: url("./assets/november-celebration-title.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+.popup {
+  --text: #faf3e9;
+  --soft: #e2d6c8;
+  --gold: #f8d28b;
+  --line: #514057;
+  --line-gold: #7e6250;
+  color-scheme: dark;
+  font-family: "November Celebration Sans", "Malgun Gothic", system-ui, sans-serif;
+}
+
+.popup :where(h2, h3, h4, p, figure, dl, dd) { margin: 0; }
+
+.button:focus-visible { outline: 2px solid #ffe1a8; outline-offset: 3px; }
+
+.popup {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(1152px, calc(100% - 16px));
+  height: auto;
+  max-width: none;
+  max-height: min(96dvh, calc(100dvh - 20px));
+  overflow: hidden;
+  color: var(--text);
+  border: 1px solid var(--line-gold);
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 22% 0, #2a1e38 0%, transparent 56%),
+    linear-gradient(150deg, #1a1325 0%, #100c19 96%);
+  box-shadow: 0 26px 90px rgb(0 0 0 / .6);
+}
+
+.popup[open] { display: flex; flex-direction: column; }
+
+.popup::backdrop { background: rgb(5 3 10 / .62); backdrop-filter: blur(10px); }
+
+.modalTop, .modalBottom {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-inline: 16px;
+}
+
+.modalTop { height: 65px; padding-block: 10px; border-bottom: 1px solid var(--line); }
+
+.modalBottom { height: 61px; padding-block: 8px; border-top: 1px solid var(--line); background: #130d1c; }
+
+.modalTop h2 { flex: 1 1 auto; white-space: nowrap; font-size: 22px; line-height: 1.2; font-weight: 800; letter-spacing: -.055em; }
+
+.modalActions { display: flex; flex: none; align-items: center; gap: 7px; }
+
+.pageIndex, .numeric { font-variant-numeric: tabular-nums lining-nums; }
+
+.pageIndex { white-space: nowrap; color: var(--gold); font-weight: 700; font-size: 14px; }
+
+.button {
+  display: inline-block;
+  text-align: center;
+  flex: 0 0 auto;
+  height: 44px;
+  min-height: 44px;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #23192f;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:hover { border-color: #a58369; background: #35243f; }
+
+.button.primary { background: #f3cf8d; border-color: #f3cf8d; color: #271827; }
+
+.button.primary:hover { background: #ffe2a7; }
+
+.switchPage { width: 134px; padding-inline: 4px; }
+
+.snooze { width: 101px; padding-inline: 4px; }
+
+.closeFooter { width: 54px; padding-inline: 4px; }
+
+.button.icon { width: 44px; padding: 0; font: 24px / 1 system-ui, sans-serif; }
+
+.modalContent {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 14px;
+}
+
+.modalContent:focus { outline: none; }
+
+.scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  align-content: start;
+}
+
+.art, .portrait {
+  overflow: hidden;
+  border-radius: 13px;
+  border: 1px solid var(--line-gold);
+  background: #120c1b;
+}
+
+.art img, .portrait img { display: block; width: 100%; height: auto; }
+
+.heroCopy, .mvpCopy { min-width: 0; }
+
+.heroCopy > *, .mvpCopy > * { word-break: keep-all; overflow-wrap: break-word; }
+
+.label { color: var(--gold); font-weight: 700; font-size: 15px; line-height: 1.35; }
+
+.heroCopy h3 {
+  margin-top: 4px;
+  font: 700 clamp(32px, 8vw, 39px) / 1.15 "November Celebration Display", "November Celebration Sans", serif;
+  letter-spacing: -.065em;
+}
+
+.champion {
+  display: flex;
+  gap: 8px 11px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-top: 7px;
+}
+
+.champion strong { white-space: nowrap; flex: none; font-size: 22px; line-height: 1.12; letter-spacing: -.04em; }
+
+.champion span { color: var(--gold); font-weight: 700; font-size: 15px; white-space: nowrap; }
+
+.heroDescription { margin-top: 9px; font-size: 16px; line-height: 1.53; color: var(--soft); }
+
+.heroDescription strong { color: var(--text); }
+
+.heroDescription span { display: block; }
+
+.heroDescription span + span { margin-top: 2px; }
+
+.heroDescription .keep { white-space: nowrap; }
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 13px;
+  border: 1px solid var(--line-gold);
+  border-radius: 12px;
+  background: #24192f;
+}
+
+.metric { min-width: 0; padding: 10px 3px 9px; text-align: center; }
+
+.metric + .metric { border-left: 1px solid var(--line); }
+
+.metric dt { color: var(--soft); font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+
+.metric dd { margin-top: 4px; color: var(--gold); font-size: clamp(17px, 4.5vw, 22px); line-height: 1.1; font-weight: 800; white-space: nowrap; }
+
+.results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+
+.records, .mvp {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  background: linear-gradient(135deg, #251a31, #1b1327);
+}
+
+.sectionHeading { font-size: 23px; line-height: 1.2; letter-spacing: -.05em; }
+
+.rankTable {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-top: 7px;
+  text-align: left;
+}
+
+.rankCol { width: 11%; }
+
+.guildCol { width: 27%; }
+
+.gsCol { width: 24%; }
+
+.rankTable th, .rankTable td { padding: 4px 2px; vertical-align: middle; }
+
+.rankTable thead th { color: var(--gold); font-size: 14px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+
+.rankTable td { height: 42px; font-size: 15px; border-top: 1px solid #55445a; }
+
+.rankTable .rank { color: var(--gold); font-weight: 700; text-align: center; white-space: nowrap; }
+
+.rankTable .guild { font-weight: 700; letter-spacing: -.035em; white-space: nowrap; }
+
+.rankTable .gs { text-align: right; white-space: nowrap; padding-right: 7px; font-weight: 800; }
+
+.rankTable .guardian { padding-left: 6px; }
+
+.guardian span { display: block; white-space: nowrap; font-weight: 700; line-height: 1.12; }
+
+.guardian small { display: block; white-space: nowrap; margin-top: 2px; color: var(--soft); font-size: 14px; line-height: 1.04; }
+
+.rankTable tr.champions td { color: #ffe2ac; background: #3b2a36; border-top-color: #8b6a4d; }
+
+.rankTable tr.champions .guardian small { color: #ffe2ac; }
+
+.resultNotes { display: grid; gap: 4px; margin-top: 8px; }
+
+.resultNotes p { font-size: 14px; line-height: 1.34; color: var(--soft); word-break: keep-all; overflow-wrap: break-word; }
+
+.resultNotes strong { color: var(--gold); white-space: nowrap; }
+
+.mvp { border-color: var(--line-gold); }
+
+.mvpFeature {
+  display: grid;
+  grid-template-columns: minmax(80px, .64fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+}
+
+.portrait { aspect-ratio: 2 / 3; }
+
+.mvpCopy h3 {
+  margin-top: 3px;
+  font: 700 33px / 1.03 "November Celebration Display", "November Celebration Sans", serif;
+  letter-spacing: -.07em;
+  white-space: nowrap;
+}
+
+.epithet { margin-top: 4px; color: var(--gold); font-size: 18px; font-weight: 800; white-space: nowrap; letter-spacing: -.04em; }
+
+.record { display: grid; gap: 2px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+
+.record p { font-size: 14px; line-height: 1.32; color: var(--soft); }
+
+.record strong { color: var(--gold); white-space: nowrap; font-size: 21px; line-height: 1.04; }
+
+.rivals { margin-top: 10px; }
+
+.rivals h4 { color: var(--soft); font-size: 15px; font-weight: 700; line-height: 1.15; }
+
+.rivals ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; padding: 0; margin: 5px 0 0; list-style: none; }
+
+.rivals li {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 5px 2px;
+  background: #180f24;
+  text-align: center;
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+@media (min-width: 640px) {
+  .popup { width: min(1152px, calc(100% - 40px)); height: min(93dvh, calc(100dvh - 40px)); max-height: none; border-radius: 26px; }
+  .modalTop, .modalBottom { padding-inline: 23px; }
+  .modalTop { height: 72px; padding-block: 13px; }
+  .modalTop h2 { font-size: 27px; }
+  .modalContent { padding: 20px 23px; }
+  .button { padding-inline: 14px; }
+  .switchPage { width: 153px; }
+  .snooze { width: 115px; }
+  .closeFooter { width: 66px; }
+  .modalActions { gap: 10px; }
+}
+
+@media (min-width: 1024px) {
+  .scene { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 25px; align-items: center; align-content: center; min-height: 100%; }
+  .art { border-radius: 16px; }
+  .heroCopy h3 { margin-top: 9px; font-size: clamp(46px, 4.45vw, 63px); }
+  .champion { margin-top: 11px; gap: 12px; }
+  .champion strong { font-size: 30px; }
+  .champion span { font-size: 17px; }
+  .heroDescription { margin-top: 17px; font-size: 18px; line-height: 1.56; }
+  .metrics { margin-top: 20px; }
+  .metric { padding: 14px 2px 13px; }
+  .metric dt { font-size: 15px; }
+  .metric dd { font-size: 24px; }
+  .results { min-height: 100%; align-content: center; align-items: stretch; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 16px; }
+  .records, .mvp { padding: 17px; }
+  .sectionHeading { font-size: 27px; }
+  .rankTable { margin-top: 14px; }
+  .rankTable td { height: 59px; font-size: 17px; padding-block: 6px; }
+  .rankTable thead th { font-size: 15px; padding-bottom: 8px; }
+  .rankTable .gs { padding-right: 13px; }
+  .rankTable .guardian { padding-left: 12px; }
+  .guardian span, .guardian small { display: inline-block; }
+  .guardian small { margin-left: 4px; font-size: 15px; }
+  .resultNotes { margin-top: 12px; gap: 5px; }
+  .resultNotes p { font-size: 16px; }
+  .mvp { display: flex; flex-direction: column; justify-content: center; }
+  .mvpFeature { grid-template-columns: minmax(0, .93fr) minmax(0, 1fr); gap: 14px; }
+  .portrait { width: 100%; }
+  .mvpCopy h3 { margin-top: 8px; font-size: 47px; }
+  .epithet { margin-top: 7px; font-size: 22px; }
+  .record { margin-top: 16px; padding-top: 12px; gap: 4px; }
+  .record p { font-size: 16px; }
+  .record strong { font-size: 28px; }
+  .rivals { margin-top: 13px; }
+  .rivals h4 { font-size: 16px; }
+  .rivals ul { margin-top: 7px; gap: 7px; }
+  .rivals li { padding: 8px 4px; font-size: 17px; }
+}
+
+@media (max-width: 355px) {
+  .modalTop, .modalBottom { padding-inline: 9px; gap: 5px; }
+  .modalContent { padding-inline: 9px; }
+  .modalActions { gap: 5px; }
+  .button { padding-inline: 8px; font-size: 14px; }
+  .switchPage { width: 120px; }
+  .snooze { width: 96px; }
+  .closeFooter { width: 52px; }
+  .modalTop h2 { font-size: 20px; }
+  .records, .mvp { padding: 9px; }
+  .guildCol { width: 29%; }
+  .rankTable td { font-size: 14px; }
+  .rankTable thead th { font-size: 13px; }
+  .rankTable .gs { padding-right: 3px; }
+}
