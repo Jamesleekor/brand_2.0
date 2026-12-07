@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { PageHeader, LoadingSpinner } from '@/components/shared/components';
 import { supabase } from '@/lib/supabase/client';
 import { useStudentId } from '@/stores/auth_store';
@@ -41,8 +42,19 @@ type LiveTransaction = {
 
 export default function RecordsPage() {
   const studentId = useStudentId();
-  const [mainTab, setMainTab] = useState<MainTab>('HONOR');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab');
+  const mainTab: MainTab = tab === 'mvp' ? 'MVP' : tab === 'my' ? 'MY' : 'HONOR';
   const [myTab, setMyTab] = useState<MyTab | null>(null);
+
+  function setMainTab(next: MainTab) {
+    if (next === mainTab) return;
+    const params = new URLSearchParams(searchParams);
+    params.delete('period');
+    if (next === 'HONOR') params.delete('tab');
+    else params.set('tab', next.toLowerCase());
+    setSearchParams(params, { replace: true });
+  }
 
   const myQ = useQuery({
     queryKey: ['f4d-my-records', studentId],
@@ -113,7 +125,7 @@ export default function RecordsPage() {
         {mainTab === 'HONOR' ? (
           <RecordsHonorPanel />
         ) : mainTab === 'MVP' ? (
-          <RecordsMonthlyMvpPanel />
+          <RecordsMonthlyMvpPanel periodKey={searchParams.get('period')} />
         ) : myQ.isLoading ? (
           <div className="py-14 flex flex-col items-center gap-3 text-text-muted">
             <LoadingSpinner size="lg" />

@@ -32,7 +32,7 @@ import { useGrandmasterTrial } from '@/hooks/useGrandmasterTrial';
 import { AttendanceModal } from '@/features/attendance/AttendanceModal';
 import { feature4Rpc } from '@/lib/rpc/feature4_rpc';
 import { useRpcCall } from '@/components/shared/components';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useActiveEmergencies } from '@/hooks/useActiveEmergencies';
 import { useToastStore } from '@/stores/ui_store';
 import { achievementA1Rpc } from '@/lib/rpc/achievement_a1_rpc';
@@ -49,6 +49,7 @@ import { EmergencyQuestDetailModal, type EmergencyQuestDetail } from '@/features
 import { newbieSupportRpc, type NewbieSummary } from '@/lib/rpc/newbie_support_rpc';
 import { expeditionRpc } from '@/lib/rpc/expedition_rpc';
 import { MonthlyCelebrationModal, shouldOpenMonthlyCelebration } from '@/features/dashboard/MonthlyCelebrationModal';
+import { NOVEMBER_2026_MVP } from '@/lib/mvp/november_2026';
 
 // =====================================================================
 // 메인 컴포넌트
@@ -309,6 +310,25 @@ export default function DashboardPage() {
             count={dashboardData?.assignmentNoticeCount ?? 0}
             onClick={() => navigate('/assignments')}
           />
+
+          <Link
+            to={`/records?tab=mvp&period=${NOVEMBER_2026_MVP.periodKey}`}
+            className="group mx-4 mt-3 flex max-w-[380px] items-center gap-4 overflow-hidden rounded-card-lg border border-amber-200/30 bg-[#18132b] pr-4 shadow-card transition hover:border-amber-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
+          >
+            <img
+              src={NOVEMBER_2026_MVP.imageUrl}
+              alt=""
+              width={1024}
+              height={1536}
+              className="aspect-[2/3] w-[92px] shrink-0 object-cover sm:w-28"
+            />
+            <div className="min-w-0 py-3">
+              <div className="text-xs font-bold text-amber-200">2026년 {NOVEMBER_2026_MVP.month} MVP</div>
+              <div className="mt-1 font-display text-lg font-black leading-tight text-white sm:text-xl">{NOVEMBER_2026_MVP.title}</div>
+              <div className="mt-1 text-sm font-bold text-amber-50">{NOVEMBER_2026_MVP.name}</div>
+              <div className="mt-2 text-xs font-bold text-amber-200 group-hover:underline">기록실에서 보기 →</div>
+            </div>
+          </Link>
 
           {dailyQuestAccessQuery.data?.is_manager && (
             <button

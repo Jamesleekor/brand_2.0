@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Crown,
@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { LoadingSpinner } from '@/components/shared/components';
 import { Feature4ErrorPanel } from '@/features/feature4/Feature4ErrorPanel';
+import { NOVEMBER_2026_MVP } from '@/lib/mvp/november_2026';
 import { recordsHistoryRpc, type MonthlyMvpArchiveRow } from '@/lib/rpc/records_history_rpc';
 import { supabase } from '@/lib/supabase/client';
 
@@ -27,7 +28,8 @@ type IncarnationThemeKey =
   | 'PATHFINDER_TIDE'
   | 'PROCESSION_LINK'
   | 'AURORA_REBIRTH'
-  | 'PROVEN_TRUST';
+  | 'PROVEN_TRUST'
+  | 'GOLDEN_DRAGON';
 
 type IncarnationSpec = {
   title: string;
@@ -56,6 +58,7 @@ const INCARNATIONS_2026: Record<number, IncarnationSpec> = {
   7: { title: '대열을 잇는 자', themeKey: 'PROCESSION_LINK', motif: '☾' },
   9: { title: '딛고 일어서는 자', themeKey: 'AURORA_REBIRTH', motif: '✧' },
   10: { title: '신뢰를 증명하는 자', themeKey: 'PROVEN_TRUST', motif: '✦' },
+  11: { title: NOVEMBER_2026_MVP.title, themeKey: 'GOLDEN_DRAGON', motif: '✦' },
 };
 
 const MVP_ARCHIVE_THEMES: Record<IncarnationThemeKey, MvpArchiveTheme> = {
@@ -93,6 +96,11 @@ const MVP_ARCHIVE_THEMES: Record<IncarnationThemeKey, MvpArchiveTheme> = {
     background: '#070D20', panel: '#10182B', primary: '#F6C675', secondary: '#E6AB59', accent: '#FFF0CF',
     border: 'rgba(238,192,117,.56)', glow: 'rgba(255,159,53,.42)', softGlow: 'rgba(240,187,103,.16)',
     particle: 'rgba(255,192,95,.80)', titleGradient: 'linear-gradient(180deg,#FFF7E0 0%,#F6D598 48%,#D89445 100%)',
+  },
+  GOLDEN_DRAGON: {
+    background: '#0C0B1D', panel: '#1C1530', primary: '#F6CD77', secondary: '#D6AB65', accent: '#FFF1CA',
+    border: 'rgba(246,205,119,.56)', glow: 'rgba(255,192,78,.43)', softGlow: 'rgba(217,173,104,.17)',
+    particle: 'rgba(255,210,116,.82)', titleGradient: 'linear-gradient(180deg,#FFF9E4 0%,#F6CD77 50%,#CB8E3B 100%)',
   },
 };
 
@@ -174,6 +182,10 @@ const PORTRAITS_2026: Record<string, PortraitSpec> = {
   '10': {
     imageUrl: 'https://cdn.jsdelivr.net/gh/Jamesleekor/brand-assets@main/mvp/All-Time-MVP-Winners/2026-October-MVP.webp',
     accent: 'gold', fit: 'cover', objectPosition: '50% 42%'
+  },
+  '11': {
+    imageUrl: NOVEMBER_2026_MVP.imageUrl,
+    accent: 'gold', fit: 'contain',
   },
 };
 
@@ -915,12 +927,18 @@ const MVP_GALLERY_STYLE = `
 }
 `;
 
-export function RecordsMonthlyMvpPanel() {
+export function RecordsMonthlyMvpPanel({ periodKey }: { periodKey?: string | null }) {
   const archiveQ = useQuery({
     queryKey: ['f4d-monthly-mvp-archive'],
     queryFn: () => recordsHistoryRpc.monthlyMvpArchive(supabase),
     staleTime: 5 * 60 * 1000,
   });
+
+  useEffect(() => {
+    if (periodKey && archiveQ.data) {
+      document.getElementById(`monthly-mvp-${periodKey}`)?.scrollIntoView({ block: 'start' });
+    }
+  }, [archiveQ.data, periodKey]);
 
   const rows = archiveQ.data?.rows ?? [];
   const rowsByYear = new Map<number, MonthlyMvpArchiveRow[]>();
@@ -1231,8 +1249,9 @@ function MvpPortraitShowcase({
 
   return (
     <article
+      id={`monthly-mvp-${row.period_key}`}
       data-mvp-theme={incarnation.themeKey}
-      className="records-mvp-premium records-mvp-premium-v4 records-mvp-premium-v5 records-mvp-premium-v6 relative isolate overflow-hidden rounded-[26px] border p-3.5 sm:p-4"
+      className="records-mvp-premium records-mvp-premium-v4 records-mvp-premium-v5 records-mvp-premium-v6 relative isolate scroll-mt-24 overflow-hidden rounded-[26px] border p-3.5 sm:p-4"
       style={premiumStyle}
     >
       <div aria-hidden="true" className="records-mvp-v5-corner records-mvp-v5-corner-tl">⌜</div>
@@ -1396,8 +1415,8 @@ function LegacyMvpPortraitShowcase({
   }[accent];
 
   return (
-    <article className={[
-      'records-mvp-showcase relative isolate overflow-hidden rounded-[26px] border bg-[linear-gradient(180deg,rgba(17,17,27,0.82),rgba(7,8,15,0.94))] p-3.5 sm:p-4',
+    <article id={`monthly-mvp-${row.period_key}`} className={[
+      'records-mvp-showcase relative isolate scroll-mt-24 overflow-hidden rounded-[26px] border bg-[linear-gradient(180deg,rgba(17,17,27,0.82),rgba(7,8,15,0.94))] p-3.5 sm:p-4',
       accentClass.border,
     ].join(' ')}>
       <div

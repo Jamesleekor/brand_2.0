@@ -1,6 +1,7 @@
 import { useEffect, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { motion } from 'framer-motion';
 import { createPortal } from 'react-dom';
+import { NOVEMBER_2026_MVP } from '@/lib/mvp/november_2026';
 import { cn } from '@/lib/utils/cn';
 
 type MvpPortrait = {
@@ -9,6 +10,7 @@ type MvpPortrait = {
   imageUrl: string;
   accent: 'silver' | 'gold' | 'rose' | 'cyan';
   flip?: boolean;
+  title?: string;
 };
 
 export type MonthlyMvpGalleryVariant = 'login' | 'records';
@@ -59,6 +61,7 @@ const MVP_PORTRAITS: MvpPortrait[] = [
     imageUrl: `${MVP_IMAGE_BASE}October_MVP.webp`,
     accent: 'gold',
   },
+  { ...NOVEMBER_2026_MVP, accent: 'gold' },
 ];
 
 const MVP_ACCENT_CLASS: Record<MvpPortrait['accent'], string> = {
@@ -155,7 +158,7 @@ export function MonthlyMvpGallery({ variant = 'records' }: { variant?: MonthlyMv
 }
 
 
-const LOGIN_MVP_LEFT = MVP_PORTRAITS.filter((mvp) => ['3월', '4월', '9월'].includes(mvp.month));
+const LOGIN_MVP_LEFT = MVP_PORTRAITS.filter((mvp) => ['3월', '4월', '9월', NOVEMBER_2026_MVP.month].includes(mvp.month));
 const LOGIN_MVP_RIGHT = MVP_PORTRAITS.filter((mvp) => ['5월', '6월', '7월', '10월'].includes(mvp.month));
 
 function repeatPortraits(items: MvpPortrait[], minimumItems: number) {
@@ -395,7 +398,11 @@ function LoginMvpPortraitTile({ mvp, onSelect }: { mvp: MvpPortrait; onSelect: (
       </div>
       <div className="absolute inset-x-0 bottom-0 px-2.5 pb-4 pt-12 text-center">
         <div className="text-[15px] font-black text-white drop-shadow-lg">{mvp.name}</div>
-        <div className="mt-1 text-[8px] font-black tracking-[0.15em] text-white/65">MONTHLY MVP</div>
+        {mvp.title ? (
+          <div className="mt-1 text-[10px] font-bold text-amber-100">{mvp.title}</div>
+        ) : (
+          <div className="mt-1 text-[8px] font-black tracking-[0.15em] text-white/65">MONTHLY MVP</div>
+        )}
       </div>
     </button>
   );
@@ -445,7 +452,10 @@ export function LoginMvpMobileStrip({ position }: { position: 'top' | 'bottom' }
               <div className="absolute left-1.5 top-1.5 rounded-pill border border-white/15 bg-black/50 px-1.5 py-0.5 text-[7px] font-black text-white">
                 {mvp.month}
               </div>
-              <div className="absolute inset-x-0 bottom-0 px-1.5 pb-1.5 text-center text-[10px] font-black text-white">{mvp.name}</div>
+              <div className="absolute inset-x-0 bottom-0 px-1.5 pb-1.5 text-center text-[10px] font-black text-white">
+                {mvp.name}
+                {mvp.title && <div className="text-[8px] leading-tight text-amber-100">{mvp.title}</div>}
+              </div>
             </button>
           ))}
         </div>
@@ -492,6 +502,7 @@ function MvpLightbox({ mvp, onClose }: { mvp: MvpPortrait; onClose: () => void }
           <div>
             <div className="text-[9px] font-black tracking-[0.18em] text-bv-200/75">MONTHLY MVP · {mvp.month}</div>
             <div className="mt-0.5 text-base font-black text-white">{mvp.name}</div>
+            {mvp.title && <div className="mt-0.5 text-sm font-bold text-amber-100">{mvp.title}</div>}
           </div>
           <div className="text-2xl" aria-hidden="true">🏆</div>
         </div>
