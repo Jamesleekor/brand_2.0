@@ -23,6 +23,8 @@ export const INSCRIPTION_STAGE_STYLE = `
 
 function tileSize(count: number) {
   // INSCRIPTION_LEVELS_20261203: 20~40글자는 칸을 줄이고 두 줄로 나눈다(perRow = 한 줄 칸 수, rowRem = 칸+간격 폭)
+  // INSCRIPTION_STAGES_20261207: 커스텀 49~80글자는 칸을 더 줄이고 세 줄로 나눈다
+  if (count >= 49) return { box: 'h-8 w-7 text-lg md:h-9 md:w-8 md:text-xl', gap: 'gap-1', perRow: Math.ceil(count / 3), rowRem: 2.25 };
   if (count >= 33) return { box: 'h-9 w-8 text-xl md:h-10 md:w-9 md:text-2xl', gap: 'gap-1', perRow: Math.ceil(count / 2), rowRem: 2.5 };
   if (count >= 17) return { box: 'h-10 w-9 text-2xl md:h-11 md:w-10 md:text-[28px]', gap: 'gap-1.5', perRow: Math.ceil(count / 2), rowRem: 2.9 };
   if (count >= 15) return { box: 'h-11 w-10 text-2xl md:h-12 md:w-11 md:text-3xl', gap: 'gap-1.5' };

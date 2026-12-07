@@ -46,6 +46,10 @@ export const INSCRIPTION_DEFAULTS = {
  *  INSCRIPTION_LEVELS_20261203: 실전 시간은 선생님이 설정에서 정한다(10~60초). 난이도는 글자 수·키 종류로만 올라간다. */
 export const INSCRIPTION_TIME_LIMIT_MS = 20000;
 
+/** INSCRIPTION_STAGES_20261207: 커스텀 난이도 글자 수 범위(서버와 같음) */
+export const INSCRIPTION_MIN_LETTERS = 8;
+export const INSCRIPTION_MAX_LETTERS = 80;
+
 export interface InscriptionPreset {
   /** 'L1' ~ 'L10' (연습 기록 저장 키) */
   key: string;
@@ -101,9 +105,10 @@ export function inscriptionDifficultyLabel(difficulty: RaidInscriptionDifficulty
  * 연습용 문자열 하나. 서버와 같은 규칙: 같은 글자가 세 번 연속으로 나오지 않는다.
  */
 export function makeInscriptionSequence(letterCount: number, keys: boolean | RaidInscriptionKeySet): string {
-  // INSCRIPTION_LEVELS_20261203: 키 종류(BASE/GH/FULL)도 받는다(예전처럼 true/false도 가능). 최대 40글자.
+  // INSCRIPTION_LEVELS_20261203: 키 종류(BASE/GH/FULL)도 받는다(예전처럼 true/false도 가능).
+  // INSCRIPTION_STAGES_20261207: 커스텀 난이도를 위해 최대 40 → 80글자.
   const keyList = typeof keys === 'boolean' ? inscriptionKeys(keys) : inscriptionKeysForSet(keys);
-  const length = Math.max(1, Math.min(40, Math.round(letterCount)));
+  const length = Math.max(1, Math.min(INSCRIPTION_MAX_LETTERS, Math.round(letterCount)));
   let out = '';
   for (let i = 0; i < length; i += 1) {
     let next = keyList[Math.floor(Math.random() * keyList.length)];

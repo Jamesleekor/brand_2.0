@@ -386,7 +386,7 @@ export default function RaidInscriptionLivePanel({ raidId, raidStatus }: { raidI
           </div>
           {latest.outcome === 'SUCCESS' && (
             <div className="mt-1 text-xs">
-              보스 피해 {Number(latest.boss_damage ?? 0).toLocaleString('ko-KR')}{latest.boss_damage_capped ? ' (격돌 50% 선을 넘지 않게 줄임)' : ''} · 공명방벽 회복 {Number(latest.barrier_heal ?? 0).toLocaleString('ko-KR')}
+              보스 피해 {Number(latest.boss_damage ?? 0).toLocaleString('ko-KR')}{latest.boss_damage_capped ? ' (격돌 발동 선을 넘지 않게 줄임)' : ''} · 공명방벽 회복 {Number(latest.barrier_heal ?? 0).toLocaleString('ko-KR')}
             </div>
           )}
           {latest.corruptions.length > 0 && (

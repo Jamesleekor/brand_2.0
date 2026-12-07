@@ -1,5 +1,6 @@
 // RAID_INSCRIPTION_V1_20261118 — 레이드 구성 패널의 「✒ 주문 각인」 탭
-// ON/OFF · 난이도(1~10 단계, INSCRIPTION_LEVELS_20261203) · 제한 시간 · 각인 인원 · 자동 발동 지점(최대 3개) · 성공 보상 · 실패(타락) · 선발 방식
+// ON/OFF · 난이도(1~10 단계, INSCRIPTION_LEVELS_20261203 + 커스텀, INSCRIPTION_STAGES_20261207) · 제한 시간 · 각인 인원
+// · 자동 발동 지점(최대 3개, 지점마다 난이도를 따로 정할 수 있음) · 성공 보상 · 실패(타락) · 선발 방식
 // 아래에는 진행 패널(발동·지목), 지난 기록, 리허설, 연습 모드가 이어진다.
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,12 +14,17 @@ import {
   type RaidInscriptionLevelProfile,
   type RaidInscriptionSelectionMode,
   type RaidInscriptionTeacherConfig,
+  type RaidInscriptionTriggerStage,
+  type RaidInscriptionTriggerStagePayload,
 } from '@/lib/rpc/raid_inscription_admin_rpc';
+import { raidV15AdminRpc } from '@/lib/rpc/raid_v15_admin_rpc';
 import { supabase } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils/cn';
 import InscriptionPractice from '@/features/raid/inscription/InscriptionPractice';
 import {
   INSCRIPTION_LEVEL_TABLE,
+  INSCRIPTION_MAX_LETTERS,
+  INSCRIPTION_MIN_LETTERS,
   INSCRIPTION_PRESETS,
   INSCRIPTION_TIME_LIMIT_MS,
   formatSeconds,
@@ -58,6 +64,37 @@ function levelRow(data: RaidInscriptionTeacherConfig, level: number): RaidInscri
 /** 처음 켤 때 권하는 자동 발동 지점(격돌 50%와 겹치지 않게) */
 const SUGGESTED_TRIGGERS = [70, 30];
 
+// INSCRIPTION_STAGES_20261207 — 자동 발동 지점마다 고르는 난이도
+type StageMode = 'BASE' | 'LEVEL' | 'CUSTOM';
+const KEY_SET_OPTIONS: RaidInscriptionKeySet[] = ['BASE', 'GH', 'FULL'];
+
+interface StageForm {
+  /** BASE = 위의 기본 난이도를 따름 */
+  mode: StageMode;
+  level: number;
+  letterCount: number;
+  keySet: RaidInscriptionKeySet;
+  timeLimitSeconds: number;
+}
+
+function baseStage(level: number, timeLimitSeconds: number): StageForm {
+  const table = INSCRIPTION_LEVEL_TABLE[Math.max(1, Math.min(10, level)) - 1];
+  return { mode: 'BASE', level: table.level, letterCount: table.letterCount, keySet: table.keySet, timeLimitSeconds };
+}
+
+function stageFromServer(stage: RaidInscriptionTriggerStage, fallback: StageForm): StageForm {
+  const isLevel = stage.difficulty === 'LEVEL';
+  const level = isLevel ? Math.max(1, Math.min(10, Number(stage.level) || 1)) : fallback.level;
+  const table = INSCRIPTION_LEVEL_TABLE[level - 1];
+  return {
+    mode: isLevel ? 'LEVEL' : 'CUSTOM',
+    level,
+    letterCount: isLevel ? table.letterCount : Number(stage.letter_count) || fallback.letterCount,
+    keySet: isLevel ? table.keySet : (stage.key_set ?? fallback.keySet),
+    timeLimitSeconds: Number(stage.time_limit_seconds) || fallback.timeLimitSeconds,
+  };
+}
+
 /** 화면에서 고치는 값(숫자는 % · 초 단위) */
 interface FormState {
   enabled: boolean;
@@ -70,6 +107,8 @@ interface FormState {
   timeLimitSeconds: number;
   playerCount: number;
   autoTriggers: string[];
+  /** INSCRIPTION_STAGES_20261207: autoTriggers와 같은 순서의 지점별 난이도 */
+  triggerStages: StageForm[];
   bossDamagePercent: string;
   barrierHealPercent: string;
   corruptionCount: number;
@@ -82,17 +121,27 @@ function formFromConfig(data: RaidInscriptionTeacherConfig): FormState {
   const level = legacyLevel(data);
   const table = INSCRIPTION_LEVEL_TABLE[level - 1];
   const isLevel = data.difficulty === 'LEVEL';
+  // INSCRIPTION_STAGES_20261207: 커스텀(직접 정한 글자 수·키)은 그대로 보여 준다
+  const isCustom = data.difficulty === 'CUSTOM';
+  const keepSaved = isLevel || isCustom;
+  const timeLimitSeconds = Number(data.time_limit_seconds) || INSCRIPTION_TIME_LIMIT_MS / 1000;
+  const triggers = data.configured ? data.auto_trigger_percents : SUGGESTED_TRIGGERS;
+  const fallbackStage = baseStage(level, timeLimitSeconds);
   return {
     enabled: data.enabled,
-    difficulty: 'LEVEL',
+    difficulty: isCustom ? 'CUSTOM' : 'LEVEL',
     level,
     // 예전 방식 설정이면 화면에는 가까운 단계의 글자 수·키를 보여 준다(저장하면 이 단계로 바뀜)
-    letterCount: isLevel ? Number(data.letter_count) : table.letterCount,
-    useGh: isLevel ? Boolean(data.use_gh) : table.keySet !== 'BASE',
-    keySet: isLevel ? (data.key_set ?? table.keySet) : table.keySet,
-    timeLimitSeconds: Number(data.time_limit_seconds) || INSCRIPTION_TIME_LIMIT_MS / 1000,
+    letterCount: keepSaved ? Number(data.letter_count) : table.letterCount,
+    useGh: keepSaved ? Boolean(data.use_gh) : table.keySet !== 'BASE',
+    keySet: keepSaved ? (data.key_set ?? (data.use_gh ? 'GH' : table.keySet)) : table.keySet,
+    timeLimitSeconds,
     playerCount: Number(data.player_count),
-    autoTriggers: (data.configured ? data.auto_trigger_percents : SUGGESTED_TRIGGERS).map(String),
+    autoTriggers: triggers.map(String),
+    triggerStages: triggers.map((percent) => {
+      const saved = (data.trigger_stages ?? []).find((stage) => Number(stage.percent) === Number(percent));
+      return saved ? stageFromServer(saved, fallbackStage) : { ...fallbackStage };
+    }),
     bossDamagePercent: String(data.boss_damage_percent),
     barrierHealPercent: String(data.barrier_heal_percent),
     corruptionCount: Number(data.corruption_count),
@@ -118,7 +167,20 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
     staleTime: 5_000,
     retry: false,
   });
+  // INSCRIPTION_STAGES_20261207: 격돌 발동 HP(격돌 탭과 같은 자료)를 받아 겹침 경고에 쓴다
+  const clashQuery = useQuery({
+    queryKey: ['teacher-raid-clash-config', raidId],
+    queryFn: async () => {
+      const result = await raidV15AdminRpc.clashConfig(supabase, raidId);
+      if (result.success === false) throw new Error(result.error);
+      return result.data;
+    },
+    staleTime: 5_000,
+    retry: false,
+  });
   const [form, setForm] = useState<FormState | null>(null);
+  /** INSCRIPTION_STAGES_20261207: 리허설에 쓸 난이도(null = 기본 설정, 숫자 = 그 자동 발동 지점) */
+  const [rehearsalTarget, setRehearsalTarget] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
@@ -128,14 +190,18 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
 
   const rehearsalSettings = useMemo<InscriptionRehearsalSettings>(() => {
     const f = form;
+    // INSCRIPTION_STAGES_20261207: 자동 발동 지점을 고르면 그 지점의 난이도로 리허설한다
+    const stage = f && rehearsalTarget != null ? f.triggerStages[rehearsalTarget] : undefined;
+    const useStage = stage != null && stage.mode !== 'BASE';
+    const keySet: RaidInscriptionKeySet = useStage ? stage.keySet : (f?.keySet ?? 'BASE');
     return {
-      difficulty: 'LEVEL',
-      level: f?.level ?? 1,
-      letterCount: f?.letterCount ?? 8,
-      useGh: f?.useGh ?? false,
-      keySet: f?.keySet ?? 'BASE',
+      difficulty: useStage ? (stage.mode === 'LEVEL' ? 'LEVEL' : 'CUSTOM') : (f?.difficulty ?? 'LEVEL'),
+      level: useStage ? stage.level : (f?.level ?? 1),
+      letterCount: useStage ? stage.letterCount : (f?.letterCount ?? 8),
+      useGh: keySet !== 'BASE',
+      keySet,
       // INSCRIPTION_LEVELS_20261203: 리허설도 선생님이 정한 시간으로
-      timeLimitMs: Math.round((f?.timeLimitSeconds ?? INSCRIPTION_TIME_LIMIT_MS / 1000) * 1000),
+      timeLimitMs: Math.round((useStage ? stage.timeLimitSeconds : (f?.timeLimitSeconds ?? INSCRIPTION_TIME_LIMIT_MS / 1000)) * 1000),
       playerCount: f?.playerCount ?? 8,
       bossDamagePercent: Number(f?.bossDamagePercent ?? 3) || 0,
       barrierHealPercent: Number(f?.barrierHealPercent ?? 15) || 0,
@@ -143,7 +209,7 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
       corruptionSeconds: f?.corruptionSeconds ?? 10,
       corruptionLabel: f?.corruptionLabel || '타락',
     };
-  }, [form]);
+  }, [form, rehearsalTarget]);
 
   if (query.isLoading) {
     return <div className="flex justify-center py-10"><LoadingSpinner /></div>;
@@ -164,7 +230,10 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
 
   const data = query.data;
   const editable = data.editable && (raidStatus === 'DRAFT' || raidStatus === 'LOBBY_OPEN');
-  const dirty = !sameForm(form, formFromConfig(data)) || !data.configured || data.difficulty !== 'LEVEL';
+  const dirty = !sameForm(form, formFromConfig(data)) || !data.configured || (data.difficulty !== 'LEVEL' && data.difficulty !== 'CUSTOM');
+  // INSCRIPTION_STAGES_20261207: 서버가 지점별 난이도·커스텀 80글자를 지원하는지
+  const supportsStages = Array.isArray(data.trigger_stages);
+  const maxLetters = Math.max(INSCRIPTION_MIN_LETTERS, Number(data.max_letter_count ?? 40));
   const update = (patch: Partial<FormState>) => setForm((current) => (current ? { ...current, ...patch } : current));
 
   // INSCRIPTION_LEVELS_20261203: 단계를 고르면 글자 수·키와 그 단계의 기본 보상·타락 값으로 채운다
@@ -189,9 +258,36 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
     });
   };
   const timeOk = Number.isInteger(form.timeLimitSeconds) && form.timeLimitSeconds >= TIME_MIN_SECONDS && form.timeLimitSeconds <= TIME_MAX_SECONDS;
+  // INSCRIPTION_STAGES_20261207: 커스텀 = 글자 수·키 종류를 직접 정함(지금 고른 단계의 값에서 시작)
+  const chooseCustom = () => update({ difficulty: 'CUSTOM' });
+  const lettersOk = (value: number) => Number.isInteger(value) && value >= INSCRIPTION_MIN_LETTERS && value <= maxLetters;
+  const secondsOk = (value: number) => Number.isInteger(value) && value >= TIME_MIN_SECONDS && value <= TIME_MAX_SECONDS;
+  const customOk = form.difficulty !== 'CUSTOM' || lettersOk(form.letterCount);
+  const stageOk = (stage: StageForm) => stage.mode === 'BASE' || (secondsOk(stage.timeLimitSeconds) && (stage.mode !== 'CUSTOM' || lettersOk(stage.letterCount)));
+  const stagesOk = !supportsStages || form.triggerStages.every(stageOk);
+  const updateStage = (index: number, patch: Partial<StageForm>) =>
+    update({ triggerStages: form.triggerStages.map((stage, i) => (i === index ? { ...stage, ...patch } : stage)) });
+  /** 기본 난이도 따름 / 커스텀(지금 값에서 시작) */
+  const chooseStageMode = (index: number, mode: 'BASE' | 'CUSTOM') => updateStage(index, { mode });
+  /** 난이도 1~10: 글자 수·키는 단계표 값 */
+  const chooseStageLevel = (index: number, level: number) => {
+    const table = INSCRIPTION_LEVEL_TABLE[Math.max(1, Math.min(10, level)) - 1];
+    updateStage(index, { mode: 'LEVEL', level: table.level, letterCount: table.letterCount, keySet: table.keySet });
+  };
+  const stageSummary = (stage: StageForm) => {
+    const letters = stage.mode === 'BASE' ? form.letterCount : stage.letterCount;
+    const keySet = stage.mode === 'BASE' ? form.keySet : stage.keySet;
+    const seconds = stage.mode === 'BASE' ? form.timeLimitSeconds : stage.timeLimitSeconds;
+    return `${letters}글자 · ${inscriptionKeySetLabel(keySet)} · ${seconds || '?'}초${seconds > 0 ? ` (1글자당 약 ${formatSeconds((seconds * 1000) / Math.max(1, letters), 2)}초)` : ''}`;
+  };
+  const stageLabel = (stage: StageForm) => (stage.mode === 'BASE' ? '기본 난이도' : stage.mode === 'LEVEL' ? `난이도 ${stage.level}` : `커스텀 ${stage.letterCount}글자`);
 
   const triggerNumbers = form.autoTriggers.map((value) => Number(value)).filter((value) => Number.isFinite(value) && value > 0);
-  const nearClash = triggerNumbers.filter((value) => value >= 45 && value <= 55);
+  // INSCRIPTION_STAGES_20261207: 격돌 발동 HP(격돌이 꺼져 있으면 경고 없음, 못 읽으면 예전처럼 50%)
+  const clashPercent: number | null = clashQuery.data
+    ? (clashQuery.data.enabled ? Number(clashQuery.data.trigger_percent ?? 50) : null)
+    : 50;
+  const nearClash = clashPercent == null ? [] : triggerNumbers.filter((value) => Math.abs(value - clashPercent) <= 5);
   const badTrigger = form.autoTriggers.some((value) => {
     const n = Number(value);
     return value.trim() === '' || !Number.isInteger(n) || n < 1 || n > 99;
@@ -211,16 +307,34 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
       setMessage({ tone: 'error', text: `제한 시간은 ${TIME_MIN_SECONDS}~${TIME_MAX_SECONDS}초 사이의 정수로 입력해 주세요.` });
       return;
     }
+    if (!customOk) {
+      setMessage({ tone: 'error', text: `커스텀 글자 수는 ${INSCRIPTION_MIN_LETTERS}~${maxLetters} 사이의 정수로 입력해 주세요.` });
+      return;
+    }
+    if (!stagesOk) {
+      setMessage({ tone: 'error', text: `지점별 난이도를 확인해 주세요 (글자 수 ${INSCRIPTION_MIN_LETTERS}~${maxLetters} · 제한 시간 ${TIME_MIN_SECONDS}~${TIME_MAX_SECONDS}초).` });
+      return;
+    }
+    // INSCRIPTION_STAGES_20261207: 기본 난이도를 따르는 지점은 보내지 않는다
+    const stagePayload: RaidInscriptionTriggerStagePayload[] = form.autoTriggers
+      .map((value, index) => ({ percent: Number(value), stage: form.triggerStages[index] }))
+      .filter((item): item is { percent: number; stage: StageForm } => item.stage != null && item.stage.mode !== 'BASE')
+      .map(({ percent, stage }) => (stage.mode === 'LEVEL'
+        ? { percent, difficulty: 'LEVEL' as const, level: stage.level, time_limit_seconds: stage.timeLimitSeconds }
+        : { percent, difficulty: 'CUSTOM' as const, letter_count: stage.letterCount, key_set: stage.keySet, time_limit_seconds: stage.timeLimitSeconds }));
     setSaving(true);
     setMessage(null);
     const payload: RaidInscriptionConfigPayload = {
       enabled: form.enabled,
       // INSCRIPTION_LEVELS_20261203: 난이도 단계 + 선생님이 정한 제한 시간
-      difficulty: 'LEVEL',
-      level: form.level,
+      // INSCRIPTION_STAGES_20261207: 커스텀이면 글자 수·키 종류를 직접 보낸다
+      ...(form.difficulty === 'CUSTOM'
+        ? { difficulty: 'CUSTOM' as const, letter_count: form.letterCount, key_set: form.keySet, use_gh: form.keySet !== 'BASE' }
+        : { difficulty: 'LEVEL' as const, level: form.level }),
       time_limit_seconds: form.timeLimitSeconds,
       player_count: form.playerCount,
       auto_trigger_percents: triggerNumbers,
+      ...(supportsStages ? { trigger_stages: stagePayload } : {}),
       boss_damage_percent: Number(form.bossDamagePercent),
       barrier_heal_percent: Number(form.barrierHealPercent),
       corruption_count: form.corruptionCount,
@@ -236,7 +350,9 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
     }
     queryClient.setQueryData(['teacher-raid-inscription-config', raidId], result.data);
     void queryClient.invalidateQueries({ queryKey: ['teacher-raid-inscription-pick', raidId] });
-    setMessage({ tone: 'ok', text: form.enabled ? `주문 각인을 켰습니다 (난이도 ${form.level} · ${form.timeLimitSeconds}초 · 각인자 ${form.playerCount}명).` : '설정을 저장했습니다 (주문 각인 꺼짐).' });
+    const baseLabel = form.difficulty === 'CUSTOM' ? `커스텀 ${form.letterCount}글자` : `난이도 ${form.level}`;
+    const stageNote = stagePayload.length > 0 ? ` · 지점별 난이도 ${stagePayload.length}곳` : '';
+    setMessage({ tone: 'ok', text: form.enabled ? `주문 각인을 켰습니다 (${baseLabel} · ${form.timeLimitSeconds}초 · 각인자 ${form.playerCount}명${stageNote}).` : '설정을 저장했습니다 (주문 각인 꺼짐).' });
   };
 
   const fieldCls = 'h-9 rounded-card-md border border-white/15 bg-black/40 px-2 text-sm font-black text-white disabled:opacity-60';
@@ -266,12 +382,12 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
         {/* 난이도 — INSCRIPTION_LEVELS_20261203: 1~10 단계(예전 「어려움」 = 난이도 4) */}
         <div className="mt-4">
           <div className="text-sm font-black text-violet-100">
-            난이도 <span className="ml-1 rounded-full border border-violet-200/50 bg-violet-500/20 px-2 py-0.5 text-white">{form.level}단계</span>
-            <span className="ml-2 text-xs font-bold text-violet-200">글자 수와 키 종류로만 어려워집니다 · 예전 「어려움」 = 난이도 4 · 7단계부터 알파벳 26자 전체</span>
+            {supportsStages ? '기본 난이도' : '난이도'} <span className="ml-1 rounded-full border border-violet-200/50 bg-violet-500/20 px-2 py-0.5 text-white">{form.difficulty === 'CUSTOM' ? '커스텀' : `${form.level}단계`}</span>
+            <span className="ml-2 text-xs font-bold text-violet-200">글자 수와 키 종류로만 어려워집니다 · 예전 「어려움」 = 난이도 4 · 7단계부터 알파벳 26자 전체{supportsStages ? ' · 아래 자동 발동 지점마다 따로 정할 수도 있어요' : ''}</span>
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <div className={cn('mt-2 grid grid-cols-2 gap-2', supportsStages ? 'sm:grid-cols-4 lg:grid-cols-6' : 'sm:grid-cols-5')}>
             {INSCRIPTION_LEVEL_TABLE.map((row) => {
-              const selected = form.level === row.level;
+              const selected = form.difficulty !== 'CUSTOM' && form.level === row.level;
               const full = row.keySet === 'FULL';
               return (
                 <button
@@ -292,8 +408,41 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
                 </button>
               );
             })}
+            {/* INSCRIPTION_STAGES_20261207: 난이도 10 옆의 커스텀(글자 수·키 종류 직접) */}
+            {supportsStages && (
+              <button
+                type="button"
+                disabled={!editable}
+                onClick={chooseCustom}
+                aria-pressed={form.difficulty === 'CUSTOM'}
+                className={cn(
+                  'rounded-card-md border border-dashed p-2.5 text-left transition',
+                  form.difficulty === 'CUSTOM' ? 'border-amber-200 bg-amber-500/20' : 'border-amber-300/40 bg-amber-950/20 hover:bg-white/5',
+                  !editable && 'cursor-not-allowed',
+                )}
+              >
+                <div className={cn('text-base font-black', form.difficulty === 'CUSTOM' ? 'text-yellow-100' : 'text-amber-100')}>커스텀</div>
+                <div className="mt-0.5 text-xs font-bold text-amber-100">{form.difficulty === 'CUSTOM' ? `${form.letterCount}글자` : '직접 정하기'}</div>
+                <div className="text-[11px] font-bold text-amber-200/80">{form.difficulty === 'CUSTOM' ? inscriptionKeySetLabel(form.keySet) : `최대 ${maxLetters}글자`}</div>
+              </button>
+            )}
           </div>
-          {data.configured && data.difficulty !== 'LEVEL' && (
+          {form.difficulty === 'CUSTOM' && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-card-md border border-amber-300/30 bg-amber-950/25 px-3 py-2 text-sm font-black text-amber-50">
+              <label className="flex items-center gap-1.5">글자 수
+                <input type="number" min={INSCRIPTION_MIN_LETTERS} max={maxLetters} step={1} className={cn(fieldCls, 'w-20', !customOk && 'border-red-300/70')} disabled={!editable}
+                  value={form.letterCount} onChange={(event) => update({ letterCount: Number(event.target.value) })} />
+              </label>
+              <label className="flex items-center gap-1.5">키 종류
+                <select className={fieldCls} disabled={!editable} value={form.keySet}
+                  onChange={(event) => { const keySet = event.target.value as RaidInscriptionKeySet; update({ keySet, useGh: keySet !== 'BASE' }); }}>
+                  {KEY_SET_OPTIONS.map((keySet) => <option key={keySet} value={keySet}>{inscriptionKeySetLabel(keySet)}</option>)}
+                </select>
+              </label>
+              <span className="text-xs font-bold text-amber-200">{INSCRIPTION_MIN_LETTERS}~{maxLetters}글자 · 제한 시간은 아래에서 정해요</span>
+            </div>
+          )}
+          {data.configured && data.difficulty !== 'LEVEL' && data.difficulty !== 'CUSTOM' && (
             <div className="mt-2 rounded-card-md border border-amber-300/30 bg-amber-500/10 px-3 py-2 text-xs font-black text-amber-100">
               이 레이드는 예전 방식({inscriptionDifficultyLabel(data.difficulty)} · {data.letter_count}글자)으로 저장돼 있어요. 가장 가까운 난이도 {form.level}로 보여 주고 있으며, 저장하면 이 단계로 바뀝니다.
             </div>
@@ -367,29 +516,78 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
             자동 발동 지점 (보스 HP %, 최대 3개)
             <span className="ml-2 text-xs font-bold text-violet-200">HP가 이 값 아래로 내려가면 한 번씩 발동 · 비워 두면 선생님 버튼으로만 발동</span>
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            {form.autoTriggers.map((value, index) => (
-              <span key={index} className="flex items-center gap-1 rounded-card-md border border-white/15 bg-black/30 px-2 py-1">
-                <span className="text-xs font-black text-violet-200">HP</span>
-                <input type="number" min={1} max={99} className={cn(fieldCls, 'h-8 w-16')} disabled={!editable} value={value}
-                  onChange={(event) => update({ autoTriggers: form.autoTriggers.map((item, i) => (i === index ? event.target.value : item)) })} />
-                <span className="text-xs font-black text-violet-200">%</span>
-                {editable && (
-                  <button type="button" className="ml-1 text-xs font-black text-red-200" onClick={() => update({ autoTriggers: form.autoTriggers.filter((_, i) => i !== index) })}>삭제</button>
-                )}
-              </span>
-            ))}
+          {/* INSCRIPTION_STAGES_20261207: 지점마다 난이도(기본 난이도 / 난이도 1~10 / 커스텀)를 따로 정할 수 있다 */}
+          <div className={cn('mt-2 flex gap-2', supportsStages ? 'flex-col items-stretch' : 'flex-wrap items-center')}>
+            {form.autoTriggers.map((value, index) => {
+              const stage = form.triggerStages[index] ?? baseStage(form.level, form.timeLimitSeconds);
+              const ok = stageOk(stage);
+              return (
+                <div key={index} className={cn('flex flex-wrap items-center gap-2 rounded-card-md border bg-black/30 px-2 py-1.5', ok ? 'border-white/15' : 'border-red-300/60')}>
+                  <span className="flex items-center gap-1">
+                    <span className="text-xs font-black text-violet-200">HP</span>
+                    <input type="number" min={1} max={99} className={cn(fieldCls, 'h-8 w-16')} disabled={!editable} value={value}
+                      onChange={(event) => update({ autoTriggers: form.autoTriggers.map((item, i) => (i === index ? event.target.value : item)) })} />
+                    <span className="text-xs font-black text-violet-200">%</span>
+                  </span>
+                  {supportsStages && (
+                    <>
+                      <select className={cn(fieldCls, 'h-8')} disabled={!editable} value={stage.mode === 'LEVEL' ? `L${stage.level}` : stage.mode}
+                        onChange={(event) => {
+                          const next = event.target.value;
+                          if (next === 'BASE' || next === 'CUSTOM') chooseStageMode(index, next);
+                          else chooseStageLevel(index, Number(next.slice(1)));
+                        }}>
+                        <option value="BASE">기본 난이도 따름</option>
+                        {INSCRIPTION_LEVEL_TABLE.map((row) => <option key={row.level} value={`L${row.level}`}>난이도 {row.level} ({row.letterCount}글자)</option>)}
+                        <option value="CUSTOM">커스텀</option>
+                      </select>
+                      {stage.mode === 'CUSTOM' && (
+                        <>
+                          <label className="flex items-center gap-1 text-xs font-black text-amber-100">글자
+                            <input type="number" min={INSCRIPTION_MIN_LETTERS} max={maxLetters} step={1} className={cn(fieldCls, 'h-8 w-16', !lettersOk(stage.letterCount) && 'border-red-300/70')} disabled={!editable}
+                              value={stage.letterCount} onChange={(event) => updateStage(index, { letterCount: Number(event.target.value) })} />
+                          </label>
+                          <select className={cn(fieldCls, 'h-8')} disabled={!editable} value={stage.keySet}
+                            onChange={(event) => updateStage(index, { keySet: event.target.value as RaidInscriptionKeySet })}>
+                            {KEY_SET_OPTIONS.map((keySet) => <option key={keySet} value={keySet}>{inscriptionKeySetLabel(keySet)}</option>)}
+                          </select>
+                        </>
+                      )}
+                      {stage.mode !== 'BASE' && (
+                        <label className="flex items-center gap-1 text-xs font-black text-violet-100">시간
+                          <input type="number" min={TIME_MIN_SECONDS} max={TIME_MAX_SECONDS} step={1} className={cn(fieldCls, 'h-8 w-16', !secondsOk(stage.timeLimitSeconds) && 'border-red-300/70')} disabled={!editable}
+                            value={stage.timeLimitSeconds} onChange={(event) => updateStage(index, { timeLimitSeconds: Number(event.target.value) })} />초
+                        </label>
+                      )}
+                      <span className={cn('text-[11px] font-bold', stage.mode === 'BASE' ? 'text-violet-200/80' : 'text-yellow-100')}>{stageSummary(stage)}</span>
+                    </>
+                  )}
+                  {editable && (
+                    <button type="button" className="ml-auto text-xs font-black text-red-200"
+                      onClick={() => {
+                        update({ autoTriggers: form.autoTriggers.filter((_, i) => i !== index), triggerStages: form.triggerStages.filter((_, i) => i !== index) });
+                        setRehearsalTarget(null);
+                      }}>삭제</button>
+                  )}
+                </div>
+              );
+            })}
             {editable && form.autoTriggers.length < 3 && (
-              <button type="button" className="rounded-card-md border border-violet-300/40 bg-violet-500/15 px-3 py-1.5 text-xs font-black text-violet-50"
-                onClick={() => update({ autoTriggers: [...form.autoTriggers, ''] })}>
+              <button type="button" className="self-start rounded-card-md border border-violet-300/40 bg-violet-500/15 px-3 py-1.5 text-xs font-black text-violet-50"
+                onClick={() => update({ autoTriggers: [...form.autoTriggers, ''], triggerStages: [...form.triggerStages, baseStage(form.level, form.timeLimitSeconds)] })}>
                 + 지점 추가
               </button>
             )}
             {form.autoTriggers.length === 0 && <span className="text-xs font-bold text-violet-200">자동 발동 없음</span>}
           </div>
+          {supportsStages && form.autoTriggers.length > 0 && (
+            <div className="mt-1 text-[11px] font-bold text-violet-200">
+              지점별 난이도는 그 지점에서 자동으로 발동할 때만 쓰여요. 선생님 버튼으로 발동하면 위의 기본 난이도로 진행합니다. 보상·타락 값은 모든 지점이 같아요.
+            </div>
+          )}
           {nearClash.length > 0 && (
             <div className="mt-2 rounded-card-md border border-amber-300/50 bg-amber-950/55 px-3 py-2 text-xs font-black text-amber-100">
-              ⚠ 격돌(HP 50%)과 가까운 지점이 있습니다({nearClash.map((v) => `${v}%`).join(', ')}). 겹치면 격돌이 끝난 뒤에 주문 각인이 시작돼요. 조금 떨어뜨리는 것을 권장합니다.
+              ⚠ 격돌(HP {clashPercent}%)과 가까운 지점이 있습니다({nearClash.map((v) => `${v}%`).join(', ')}). 겹치면 격돌이 끝난 뒤에 주문 각인이 시작돼요. 조금 떨어뜨리는 것을 권장합니다.
             </div>
           )}
           {!data.configured && <div className="mt-1 text-[11px] font-bold text-violet-200">처음이라 권장 지점(70%, 30%)을 미리 넣어 두었어요. 저장해야 적용됩니다.</div>}
@@ -405,7 +603,7 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
               <label className="flex items-center gap-1.5">공명방벽 회복 <input type="number" min={0} max={50} step={1} className={cn(fieldCls, 'w-20')} disabled={!editable}
                 value={form.barrierHealPercent} onChange={(event) => update({ barrierHealPercent: event.target.value })} />% <span className="text-[11px] text-yellow-100/80">(0~50)</span></label>
             </div>
-            <div className="mt-1 text-[11px] font-bold text-yellow-100/80">보스 피해는 각인자들의 누적 대미지에 똑같이 나눠 들어갑니다. 격돌 50% 선을 넘지 않게 자동으로 줄여요.</div>
+            <div className="mt-1 text-[11px] font-bold text-yellow-100/80">보스 피해는 각인자들의 누적 대미지에 똑같이 나눠 들어갑니다. 격돌 발동 선(HP {clashPercent ?? 50}%)을 넘지 않게 자동으로 줄여요.</div>
           </div>
           <div className="rounded-card-md border border-violet-300/40 bg-violet-500/10 p-3">
             <div className="text-sm font-black text-violet-50">실패 시 「{form.corruptionLabel || '타락'}」</div>
@@ -460,6 +658,27 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
       <RaidInscriptionLivePanel raidId={raidId} raidStatus={raidStatus} />
 
       <RaidInscriptionHistory raidId={raidId} />
+
+      {/* INSCRIPTION_STAGES_20261207: 리허설할 난이도 고르기(지점별 난이도가 있을 때) */}
+      {supportsStages && form.triggerStages.some((stage) => stage.mode !== 'BASE') && (
+        <div className="flex flex-wrap items-center gap-2 rounded-card-md border border-violet-300/25 bg-black/25 px-3 py-2 text-xs font-black text-violet-100">
+          리허설 난이도
+          <button type="button" onClick={() => setRehearsalTarget(null)} aria-pressed={rehearsalTarget == null}
+            className={cn('rounded-card-md border px-2.5 py-1', rehearsalTarget == null ? 'border-violet-200 bg-violet-500/30 text-white' : 'border-white/15 bg-black/25')}>
+            기본 난이도
+          </button>
+          {form.autoTriggers.map((value, index) => {
+            const stage = form.triggerStages[index];
+            if (!stage || stage.mode === 'BASE') return null;
+            return (
+              <button key={index} type="button" onClick={() => setRehearsalTarget(index)} aria-pressed={rehearsalTarget === index}
+                className={cn('rounded-card-md border px-2.5 py-1', rehearsalTarget === index ? 'border-violet-200 bg-violet-500/30 text-white' : 'border-white/15 bg-black/25')}>
+                HP {value || '?'}% · {stageLabel(stage)}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <RaidInscriptionRehearsal settings={rehearsalSettings} />
 

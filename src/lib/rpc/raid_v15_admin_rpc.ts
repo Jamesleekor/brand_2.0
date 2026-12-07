@@ -103,6 +103,10 @@ export interface RaidClashTeacherConfig {
   max_player_count?: number;
   /** CLASH_V4_20261109: 격돌잡이 선택 방식(교사 전용). V4 서버 적용 전에는 없음 → RANDOM */
   selection_mode?: RaidClashSelectionMode;
+  /** CLASH_TRIGGER_RATIO_20261207: 격돌이 일어나는 보스 HP(%). 서버 적용 전에는 없음 → 50 */
+  trigger_percent?: number;
+  min_trigger_percent?: number;
+  max_trigger_percent?: number;
 }
 
 // CLASH_V4_20261109 — 선생님이 격돌잡이 선택
@@ -177,7 +181,7 @@ export const raidV15AdminRpc = {
   clashConfig: (supabase: SupabaseClient, raidId: number) =>
     callRpc<RaidClashTeacherConfig>(supabase, 'teacher_get_raid_clash_config', { p_raid_id: raidId }),
 
-  saveClashConfig: (supabase: SupabaseClient, raidId: number, payload: { enabled: boolean; difficulty: RaidClashDifficulty; player_count?: number }) =>
+  saveClashConfig: (supabase: SupabaseClient, raidId: number, payload: { enabled: boolean; difficulty: RaidClashDifficulty; player_count?: number; trigger_percent?: number }) =>
     callRpc<RaidClashTeacherConfig>(supabase, 'teacher_save_raid_clash_config', { p_raid_id: raidId, p_payload: payload }),
 
   forceFinishClash: (supabase: SupabaseClient, raidId: number, reason?: string) =>

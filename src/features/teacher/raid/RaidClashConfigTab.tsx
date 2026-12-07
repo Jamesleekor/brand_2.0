@@ -1,5 +1,5 @@
 // RAID_CLASH_V1_20261028 — 레이드 구성 패널의 「⚔ 격돌 설정」 탭
-// ON/OFF, 난이도(EASY/NORMAL/HARD), HP 45~55% 패턴 경고, 결과 효과(읽기 전용), 연습 모드(서버 호출 없음).
+// ON/OFF, 난이도(EASY/NORMAL/HARD), 발동 HP(CLASH_TRIGGER_RATIO_20261207, 기본 50%), 발동 HP ±5% 패턴 경고, 결과 효과(읽기 전용), 연습 모드(서버 호출 없음).
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -30,6 +30,9 @@ import RaidClashPickPanel from './RaidClashPickPanel'; // CLASH_V4_20261109
 const DIFFICULTIES: RaidClashDifficulty[] = ['EASY', 'NORMAL', 'HARD'];
 // RAID_CLASH_V3_20261104: 레이드마다 정하는 대표 인원(서버 V3 적용 전에는 3명 고정)
 const CLASH_DEFAULT_PLAYERS = 3;
+// CLASH_TRIGGER_RATIO_20261207: 격돌이 일어나는 보스 HP(%) — 레이드마다 정함(서버 적용 전에는 50% 고정)
+const CLASH_DEFAULT_TRIGGER_PERCENT = 50;
+const CLASH_TRIGGER_QUICK = [70, 60, 50, 40, 30];
 
 export default function RaidClashConfigTab({ raidId, raidStatus }: { raidId: number; raidStatus: RaidStatus }) {
   const queryClient = useQueryClient();
@@ -47,6 +50,7 @@ export default function RaidClashConfigTab({ raidId, raidStatus }: { raidId: num
   const [enabled, setEnabled] = useState(false);
   const [difficulty, setDifficulty] = useState<RaidClashDifficulty>('EASY');
   const [playerCount, setPlayerCount] = useState(CLASH_DEFAULT_PLAYERS);
+  const [triggerPercent, setTriggerPercent] = useState(String(CLASH_DEFAULT_TRIGGER_PERCENT));
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [practiceDifficulty, setPracticeDifficulty] = useState<RaidClashDifficulty>('EASY');
@@ -56,6 +60,7 @@ export default function RaidClashConfigTab({ raidId, raidStatus }: { raidId: num
     setEnabled(query.data.enabled);
     setDifficulty(query.data.difficulty);
     setPlayerCount(Math.max(1, Number(query.data.player_count ?? CLASH_DEFAULT_PLAYERS)));
+    setTriggerPercent(String(query.data.trigger_percent ?? CLASH_DEFAULT_TRIGGER_PERCENT));
     setPracticeDifficulty(query.data.difficulty);
   }, [query.data]);
 
@@ -82,7 +87,16 @@ export default function RaidClashConfigTab({ raidId, raidStatus }: { raidId: num
   const maxPlayers = Math.max(1, Number(data.max_player_count ?? 0));
   const canPickPlayers = data.max_player_count != null;
   const savedPlayers = Math.max(1, Number(data.player_count ?? CLASH_DEFAULT_PLAYERS));
-  const dirty = enabled !== data.enabled || difficulty !== data.difficulty || (canPickPlayers && playerCount !== savedPlayers);
+  // CLASH_TRIGGER_RATIO_20261207: 서버가 trigger_percent를 주면 발동 HP를 고를 수 있다
+  const canPickTrigger = data.trigger_percent != null;
+  const minTrigger = Number(data.min_trigger_percent ?? 5);
+  const maxTrigger = Number(data.max_trigger_percent ?? 95);
+  const savedTrigger = Number(data.trigger_percent ?? CLASH_DEFAULT_TRIGGER_PERCENT);
+  const triggerNumber = Number(triggerPercent);
+  const triggerOk = triggerPercent.trim() !== '' && Number.isInteger(triggerNumber) && triggerNumber >= minTrigger && triggerNumber <= maxTrigger;
+  const shownTrigger = canPickTrigger && triggerOk ? triggerNumber : savedTrigger;
+  const dirty = enabled !== data.enabled || difficulty !== data.difficulty || (canPickPlayers && playerCount !== savedPlayers)
+    || (canPickTrigger && triggerNumber !== savedTrigger);
   const profile = data.profiles?.[difficulty] ?? localClashProfile(difficulty);
   // RAID_CLASH_V2_20261029: 대표 인원과 팀 기준 점수(1인 기준 × 인원)
   const teamSize = canPickPlayers ? playerCount : Math.max(1, Number(profile.player_count ?? 1));
@@ -90,16 +104,25 @@ export default function RaidClashConfigTab({ raidId, raidStatus }: { raidId: num
   const perGreat = profile.great_score;
 
   const save = async () => {
+    if (canPickTrigger && !triggerOk) {
+      setMessage({ tone: 'error', text: `격돌 발동 지점은 보스 HP ${minTrigger}~${maxTrigger}% 사이의 정수로 입력해 주세요.` });
+      return;
+    }
     setSaving(true);
     setMessage(null);
-    const result = await raidV15AdminRpc.saveClashConfig(supabase, raidId, canPickPlayers ? { enabled, difficulty, player_count: playerCount } : { enabled, difficulty });
+    const result = await raidV15AdminRpc.saveClashConfig(supabase, raidId, {
+      enabled,
+      difficulty,
+      ...(canPickPlayers ? { player_count: playerCount } : {}),
+      ...(canPickTrigger ? { trigger_percent: triggerNumber } : {}),
+    });
     setSaving(false);
     if (result.success === false) {
       setMessage({ tone: 'error', text: result.error });
       return;
     }
     queryClient.setQueryData(['teacher-raid-clash-config', raidId], result.data);
-    setMessage({ tone: 'ok', text: enabled ? `격돌을 켰습니다 (${CLASH_DIFFICULTY_LABEL[difficulty]} · 대표 ${teamSize}명).` : '격돌을 껐습니다.' });
+    setMessage({ tone: 'ok', text: enabled ? `격돌을 켰습니다 (HP ${shownTrigger}% · ${CLASH_DIFFICULTY_LABEL[difficulty]} · 대표 ${teamSize}명).` : '격돌을 껐습니다.' });
   };
 
   return (
@@ -109,7 +132,7 @@ export default function RaidClashConfigTab({ raidId, raidStatus }: { raidId: num
           <div>
             <div className="text-base font-black text-sky-100">⚔ 격돌(CLASH)</div>
             <p className="mt-1 text-sm font-bold leading-6 text-white">
-              보스 HP가 처음 50%가 되면 전투가 멈추고, 5초 동안 지원한 학생 중 {teamSize}명이 함께 Q·W·E·R 고리 8개에 도전합니다.
+              보스 HP가 처음 {shownTrigger}%가 되면 전투가 멈추고, 5초 동안 지원한 학생 중 {teamSize}명이 함께 Q·W·E·R 고리 8개에 도전합니다.
               {teamSize > 1 ? '대표들이 같은 고리를 동시에 치고, 점수를 합쳐 결과가 정해집니다. ' : ''}학생 기기는 PC·크롬북 키보드를 사용합니다.
             </p>
           </div>
@@ -154,6 +177,51 @@ export default function RaidClashConfigTab({ raidId, raidStatus }: { raidId: num
         </div>
         <div className="mt-2 text-xs font-bold text-amber-100">🧪 판정 폭은 플레이 테스트용 초기값입니다. 점수·성공 기준·효과는 난이도와 관계없이 같습니다.</div>
 
+        {/* CLASH_TRIGGER_RATIO_20261207: 격돌이 일어나는 보스 HP(레이드마다 한 번, 전투 시작 전에만) */}
+        <div className="mt-4">
+          <div className="text-sm font-black text-sky-100">
+            발동 지점 <span className="ml-1 rounded-full border border-sky-200/50 bg-sky-500/20 px-2 py-0.5 text-white">보스 HP {shownTrigger}%</span>
+            <span className="ml-2 text-xs font-bold text-sky-200">HP가 이 값 아래로 처음 내려가는 순간 한 번 발동합니다</span>
+          </div>
+          {canPickTrigger ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm font-black text-sky-50">
+              <span className="text-xs text-sky-200">HP</span>
+              <input
+                type="number"
+                min={minTrigger}
+                max={maxTrigger}
+                step={1}
+                className={cn('h-9 w-20 rounded-card-md border border-white/15 bg-black/40 px-2 text-sm font-black text-white disabled:opacity-60', !triggerOk && 'border-red-300/70')}
+                disabled={!editable}
+                value={triggerPercent}
+                onChange={(event) => setTriggerPercent(event.target.value)}
+              />
+              %
+              {CLASH_TRIGGER_QUICK.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  disabled={!editable}
+                  onClick={() => setTriggerPercent(String(value))}
+                  aria-pressed={triggerNumber === value}
+                  className={cn(
+                    'h-8 rounded-card-md border px-2 text-xs font-black transition',
+                    triggerNumber === value ? 'border-sky-300 bg-sky-500/30 text-white' : 'border-white/15 bg-black/30 text-sky-100 hover:bg-white/5',
+                    !editable && 'cursor-not-allowed opacity-70',
+                  )}
+                >
+                  {value}%
+                </button>
+              ))}
+              <span className="text-xs font-bold text-sky-200">{minTrigger}~{maxTrigger}% · 기본 50%</span>
+            </div>
+          ) : (
+            <div className="mt-2 rounded-card-md border border-amber-300/40 bg-amber-950/50 px-3 py-2 text-xs font-black text-amber-100">
+              서버 업데이트(격돌 발동 HP) 적용 전이라 HP 50%로 고정입니다.
+            </div>
+          )}
+        </div>
+
         {/* RAID_CLASH_V3_20261104: 대표 인원(레이드마다 한 번, 전투 시작 전에만) */}
         <div className="mt-4">
           <div className="text-sm font-black text-sky-100">
@@ -187,7 +255,7 @@ export default function RaidClashConfigTab({ raidId, raidStatus }: { raidId: num
 
         {data.hp_ratio_warnings.length > 0 && (
           <div className="mt-3 rounded-card-md border border-amber-300/50 bg-amber-950/55 px-3 py-2 text-sm font-black text-amber-100">
-            ⚠ 보스 HP 45~55%에 발동하는 패턴이 있습니다. 격돌과 겹치지 않게 조정하는 것을 권장합니다:
+            ⚠ 보스 HP {Math.max(0, savedTrigger - 5)}~{Math.min(100, savedTrigger + 5)}%에 발동하는 패턴이 있습니다. 격돌과 겹치지 않게 조정하는 것을 권장합니다:
             {' '}{data.hp_ratio_warnings.map((item) => `#${item.seq} ${item.name}(${Math.round(Number(item.trigger_value) * 100)}%)`).join(', ')}
           </div>
         )}
@@ -222,7 +290,7 @@ export default function RaidClashConfigTab({ raidId, raidStatus }: { raidId: num
 
       <RaidClashPickPanel raidId={raidId} raidStatus={raidStatus} />
 
-      <ClashLiveTrigger raidId={raidId} raidStatus={raidStatus} enabled={data.enabled} session={data.clash?.session ?? null}
+      <ClashLiveTrigger raidId={raidId} raidStatus={raidStatus} enabled={data.enabled} triggerPercent={savedTrigger} session={data.clash?.session ?? null}
         onChanged={() => void queryClient.invalidateQueries({ queryKey: ['teacher-raid-clash-config', raidId] })} />
 
       <RaidClashRehearsal raidId={raidId} defaultDifficulty={data.difficulty} teamSize={teamSize} />
@@ -245,12 +313,15 @@ function ClashLiveTrigger({
   raidId,
   raidStatus,
   enabled,
+  triggerPercent,
   session,
   onChanged,
 }: {
   raidId: number;
   raidStatus: RaidStatus;
   enabled: boolean;
+  /** CLASH_TRIGGER_RATIO_20261207: 저장된 격돌 발동 HP(%) */
+  triggerPercent: number;
   session: RaidClashSession | null;
   onChanged: () => void;
 }) {
@@ -262,7 +333,7 @@ function ClashLiveTrigger({
       '지금 이 레이드에서 격돌을 발동할까요?\n\n'
       + '· 실제 상황입니다. 학생 화면과 중계 화면에 격돌이 뜨고 전투가 멈춥니다.\n'
       + '· 실패하면 남은 공명방벽의 20%가 실제로 깎이고, 성공하면 실제 버프가 걸립니다.\n'
-      + '· 이 레이드에서 격돌은 한 번만 일어나므로, 발동 후에는 HP 50%에서 다시 일어나지 않습니다.\n\n'
+      + `· 이 레이드에서 격돌은 한 번만 일어나므로, 발동 후에는 HP ${triggerPercent}%에서 다시 일어나지 않습니다.\n\n`
       + '테스트용 레이드에서 사용하는 것을 권장합니다.',
     );
     if (!ok) return;
@@ -292,7 +363,7 @@ function ClashLiveTrigger({
         <div>
           <div className="text-base font-black text-orange-100">🧪 실전 테스트: 지금 격돌 발동</div>
           <p className="mt-1 text-sm font-bold leading-6 text-white">
-            보스 HP 50%를 기다리지 않고 바로 격돌을 일으킵니다. 학생 계정(크롬북)으로 접속해 지원·QTE·결과까지 실제 서버로 확인할 때 쓰세요.
+            보스 HP {triggerPercent}%를 기다리지 않고 바로 격돌을 일으킵니다. 학생 계정(크롬북)으로 접속해 지원·QTE·결과까지 실제 서버로 확인할 때 쓰세요.
           </p>
         </div>
         <button

@@ -37,6 +37,27 @@ export interface RaidInscriptionLevelProfile {
   [key: string]: unknown;
 }
 
+/** INSCRIPTION_STAGES_20261207 — 자동 발동 지점 하나의 난이도(없으면 그 지점은 기본 설정을 따른다) */
+export interface RaidInscriptionTriggerStage {
+  percent: number;
+  difficulty: 'LEVEL' | 'CUSTOM';
+  /** difficulty가 'LEVEL'일 때 1~10 */
+  level: number | null;
+  letter_count: number;
+  key_set: RaidInscriptionKeySet;
+  time_limit_seconds: number;
+}
+
+/** 저장할 때 보내는 지점별 난이도(LEVEL이면 글자 수·키는 서버가 단계표에서 채운다) */
+export interface RaidInscriptionTriggerStagePayload {
+  percent: number;
+  difficulty: 'LEVEL' | 'CUSTOM';
+  level?: number;
+  letter_count?: number;
+  key_set?: RaidInscriptionKeySet;
+  time_limit_seconds: number;
+}
+
 export interface RaidInscriptionTeacherConfig {
   raid_id: number;
   raid_status: string;
@@ -53,6 +74,10 @@ export interface RaidInscriptionTeacherConfig {
   time_limit_seconds: number;
   player_count: number;
   auto_trigger_percents: number[];
+  /** INSCRIPTION_STAGES_20261207: 지점별 난이도(서버 적용 전에는 없음) */
+  trigger_stages?: RaidInscriptionTriggerStage[] | null;
+  /** INSCRIPTION_STAGES_20261207: 커스텀 글자 수 상한(서버 적용 전에는 없음 → 40) */
+  max_letter_count?: number | null;
   boss_damage_percent: number;
   barrier_heal_percent: number;
   corruption_count: number;
@@ -74,6 +99,8 @@ export interface RaidInscriptionConfigPayload {
   time_limit_seconds?: number;
   player_count: number;
   auto_trigger_percents: number[];
+  /** INSCRIPTION_STAGES_20261207: 지점별 난이도. 보내지 않으면 서버가 저장된 값을 그대로 둔다 */
+  trigger_stages?: RaidInscriptionTriggerStagePayload[];
   boss_damage_percent: number;
   barrier_heal_percent: number;
   corruption_count: number;
