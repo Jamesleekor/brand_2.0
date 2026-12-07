@@ -32,6 +32,7 @@ import { NameplateEffect } from '@/components/shared/NameplateEffect';
 import { useEquippedNameplateEffects, type OwnedNameplateEffect } from '@/hooks/useNameplateEffects';
 import { RankingV2Showcase, type RankingV2VisualEntry } from '@/features/social/RankingV2Showcase';
 import { RankingCollectionDetailModal } from '@/features/social/RankingCollectionDetailModal';
+import { grandmasterTrialRpc } from '@/lib/rpc/grandmaster_trial_rpc';
 import {
   getClassroomRankingV2,
   type RankingV2AssetDistributionBucket,
@@ -301,6 +302,16 @@ function RankingList({ type, collectionMode }: { type: RankingType; collectionMo
     staleTime: 15_000,
     queryFn: () => getClassroomRankingV2(supabase),
   });
+  // 그랜드마스터의 시련 진행 중인 학생 표시 (2026-12-07)
+  const gmBadgeQuery = useQuery({
+    queryKey: ['gm-trial-badges', classroomId],
+    enabled: classroomId !== null && type === 'BV',
+    staleTime: 60_000,
+    queryFn: () => grandmasterTrialRpc.getBadges(supabase),
+  });
+  const gmTrialStudentIds = new Set(
+    (gmBadgeQuery.data ?? []).filter((b) => b.status === 'IN_PROGRESS').map((b) => Number(b.student_id)),
+  );
   const prestigeStudentIds = boardQuery.data ? [
     ...boardQuery.data.bv_ranks,
     ...boardQuery.data.asset_ranks,
@@ -374,6 +385,9 @@ function RankingList({ type, collectionMode }: { type: RankingType; collectionMo
         ...visualIdentity(row),
         metric: <span className={row.weekly_delta >= 0 ? 'text-bv-100' : 'text-danger'}><span className="block whitespace-nowrap sm:inline">최근 7일</span>{' '}<span className="inline-block whitespace-nowrap">{signedNumber(row.weekly_delta)} BV</span></span>,
         groupBanner: startingGroup ? battleLabel(startingGroup) : undefined,
+        detail: gmTrialStudentIds.has(Number(row.student_id))
+          ? <span className="inline-block rounded-pill border border-gold/70 bg-gold/15 px-1.5 font-black text-gold">⚔️ 그랜드마스터의 시련 중</span>
+          : undefined,
         privateDetail: row.exact_bv === null ? undefined : <>내 BV {formatNumber(row.exact_bv)}</>,
       };
     });

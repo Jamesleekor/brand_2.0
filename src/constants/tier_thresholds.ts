@@ -90,6 +90,15 @@ export function calculateTierFromBv(bv: number): Tier {
 }
 
 /**
+ * 그랜드마스터의 시련 보정 (2026-12-07)
+ * BV 100,000 이상이어도 시련을 통과(PASSED)하지 않았으면 천상의 마스터.
+ * DB의 effective_tier()와 같은 규칙. 22티어 기준값은 그대로 둔다.
+ */
+export function capTierForTrial(tier: Tier, grandmasterPassed: boolean): Tier {
+  return tier === '그랜드마스터' && !grandmasterPassed ? '천상의 마스터' : tier;
+}
+
+/**
  * 다음 티어 정보 (그랜드마스터면 null)
  */
 export function getNextTier(currentTier: Tier): TierThreshold | null {

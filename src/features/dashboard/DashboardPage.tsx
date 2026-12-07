@@ -25,7 +25,8 @@ import {
   AssignmentNoticeBanner,
 } from '@/features/dashboard/components';
 
-import { calculateTierFromBv, getNextTier } from '@/constants/tier_thresholds';
+import { calculateTierFromBv, getNextTier, capTierForTrial } from '@/constants/tier_thresholds';
+import { useGrandmasterTrial } from '@/hooks/useGrandmasterTrial';
 import { AttendanceModal } from '@/features/attendance/AttendanceModal';
 import { feature4Rpc } from '@/lib/rpc/feature4_rpc';
 import { useRpcCall } from '@/components/shared/components';
@@ -61,7 +62,8 @@ export default function DashboardPage() {
   const { call: callFeature4, isLoading: feature4Loading } = useRpcCall();
   const { emergencies } = useActiveEmergencies();
   const showToast = useToastStore(s=>s.show);
-  const liveTier = calculateTierFromBv(wallet?.bv ?? 0);
+  const gmTrialQuery = useGrandmasterTrial(wallet?.bv);
+  const liveTier = capTierForTrial(calculateTierFromBv(wallet?.bv ?? 0), gmTrialQuery.data?.status === 'PASSED');
   const liveNextTier = getNextTier(liveTier);
   const equippedCharacterQuery = useMyEquippedCharacter();
   const worldMarkerAvatarUrl = getEquippedCharacterImageUrl(equippedCharacterQuery.character, 'avatar');

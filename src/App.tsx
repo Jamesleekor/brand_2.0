@@ -78,6 +78,7 @@ import RecordsAdmin from '@/features/feature4/RecordsAdmin';
 import TestClassroomFixturePage from '@/features/teacher/TestClassroomFixturePage';
 import NewbieSupportPage from '@/features/newbie/NewbieSupportPage';
 import NewbieSupportAdmin from '@/features/teacher/NewbieSupportAdmin';
+import GrandmasterTrialAdmin from '@/features/teacher/GrandmasterTrialAdmin';
 import { ProtectedRoute, AppShell } from '@/components/layout/AppShell';
 import { Suspense } from 'react';
 import {
@@ -263,6 +264,7 @@ export default function App() {
         <Route path="/teacher/daily-quests" element={<DailyQuestSettlementAdmin />} />
         <Route path="/teacher/homework" element={<TeacherShell><HomeworkManagerPage /></TeacherShell>} />
         <Route path="/teacher/newbie-support" element={<NewbieSupportAdmin />} />
+        <Route path="/teacher/grandmaster-trials" element={<GrandmasterTrialAdmin />} />
         <Route path="/teacher/secondary-jobs" element={<SecondaryJobAdmin />} />
         <Route path="/teacher/secondary-jobs/public-requests" element={<SecondaryJobPublicRequestAdmin />} />
         <Route path="/teacher/secondary-jobs/services" element={<SecondaryJobServiceAdmin />} />

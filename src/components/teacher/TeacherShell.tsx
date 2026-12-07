@@ -45,6 +45,7 @@ const NAV_GROUPS: readonly TeacherNavGroup[] = [
       { to: '/teacher/daily-quests', icon: '✅', label: '일일퀘스트' },
       { to: '/teacher/homework', icon: '📜', label: '과제 검수대' },
       { to: '/teacher/newbie-support', icon: '🌱', label: '뉴비 정착 지원' },
+      { to: '/teacher/grandmaster-trials', icon: '🌌', label: '그랜드마스터의 시련' },
     ],
   },
   {

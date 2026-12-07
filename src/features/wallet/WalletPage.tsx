@@ -24,7 +24,8 @@ import {
   formatRelativeTime,
 } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
-import { calculateTierFromBv } from "@/constants/tier_thresholds";
+import { calculateTierFromBv, capTierForTrial } from "@/constants/tier_thresholds";
+import { useGrandmasterTrial } from "@/hooks/useGrandmasterTrial";
 
 // =====================================================================
 // 타입
@@ -167,6 +168,7 @@ function WalletSummary({
   taxPaid: number | null;
   taxStatus?: string;
 }) {
+  const gmTrialQuery = useGrandmasterTrial(wallet?.bv);
   if (isLoading || !wallet) {
     return (
       <div className="py-6 flex justify-center">
@@ -190,7 +192,7 @@ function WalletSummary({
         amount={wallet.bv}
         colorClass="text-bv"
         borderClass="border-bv/40"
-        subtext={calculateTierFromBv(wallet.bv)}
+        subtext={capTierForTrial(calculateTierFromBv(wallet.bv), gmTrialQuery.data?.status === 'PASSED')}
       />
       <AssetCard
         label="크리스탈"

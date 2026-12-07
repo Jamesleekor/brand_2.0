@@ -28,7 +28,10 @@ import {
   getBvUntilNextTier,
   getTierProgress,
   getNextTier,
+  capTierForTrial,
 } from "@/constants/tier_thresholds";
+import { useGrandmasterTrial, GRANDMASTER_BV } from "@/hooks/useGrandmasterTrial";
+import { GrandmasterTrialCard } from "@/features/profile/GrandmasterTrialCard";
 import { cn } from "@/lib/utils/cn";
 import { useMyAchievementTitle } from "@/hooks/useAchievementTitles";
 import { AchievementTitleBadge } from "@/components/shared/AchievementTitleBadge";
@@ -52,10 +55,12 @@ export default function ProfilePage() {
   const logout = useAuthStore((s) => s.logout);
 
   const { data: detail } = useProfileDetail(studentId);
+  const gmTrialQuery = useGrandmasterTrial(wallet?.bv);
 
   if (!student) return null;
 
-  const tier = calculateTierFromBv(wallet?.bv ?? 0);
+  const tier = capTierForTrial(calculateTierFromBv(wallet?.bv ?? 0), gmTrialQuery.data?.status === "PASSED");
+  const awaitingGrandmasterTrial = tier === "천상의 마스터" && (wallet?.bv ?? 0) >= GRANDMASTER_BV;
   const tierProgress = getTierProgress(tier, wallet?.bv ?? 0);
   const nextTier = getNextTier(tier);
   const bvUntilNext = getBvUntilNextTier(tier, wallet?.bv ?? 0);
@@ -132,13 +137,18 @@ export default function ProfilePage() {
             <span className="text-bv">
               현재 ⭐ {formatNumber(wallet?.bv ?? 0)} BV
             </span>
-            {nextTier && (
+            {nextTier && !awaitingGrandmasterTrial && (
               <span className="text-gold">
                 다음까지 +{formatNumber(bvUntilNext)} BV
               </span>
             )}
+            {awaitingGrandmasterTrial && (
+              <span className="text-gold">그랜드마스터의 시련을 통과하면 전직</span>
+            )}
           </div>
         </div>
+
+        {gmTrialQuery.data && <GrandmasterTrialCard trial={gmTrialQuery.data} />}
 
         {/* 통계 */}
         {detail && <StatsGrid detail={detail} onCreditDetailOpen={() => setCreditDetailOpen(true)} />}
