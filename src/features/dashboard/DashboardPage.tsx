@@ -9,6 +9,8 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
+import { useRaidTeaserState } from '@/features/raid/teaser/RaidTeaserHost'; // RAID_TEASER_20261207
+import { TeaserRoseIcon, TeaserStyles } from '@/features/raid/teaser/TeaserVisuals';
 import { useCurrentStudent, useStudentId, useClassroomId } from '@/stores/auth_store';
 import { useWallet } from '@/hooks/useWallet';
 
@@ -451,6 +453,9 @@ export default function DashboardPage() {
 
 function FutureHomeShortcuts() {
   const navigate = useNavigate();
+  // RAID_TEASER_20261207: 특별 보스 예고 중에는 레이드관문 아이콘이 닫힌 장미(결전의 날에는 피어난 장미)
+  const teaserQuery = useRaidTeaserState();
+  const teaserRose = teaserQuery.data?.active ? teaserQuery.data.rose ?? null : null;
   const expeditionBoardQuery = useQuery({
     queryKey: ['expedition-board'],
     queryFn: async () => {
@@ -489,6 +494,7 @@ function FutureHomeShortcuts() {
       aria-label="B.R.A.N.D 콘텐츠 관문"
       className="relative z-10 mx-4 mb-1 grid grid-cols-3 gap-2 lg:mx-0"
     >
+      {teaserRose && <TeaserStyles />}
       {shortcuts.map((shortcut) => {
         return (
           <button
@@ -503,7 +509,9 @@ function FutureHomeShortcuts() {
                 : 'flex h-10 min-w-0 cursor-not-allowed items-center justify-center gap-1 rounded-pill border border-cyan-300/20 bg-bg-card/65 px-1.5 text-[11px] font-black text-cyan-100/55 backdrop-blur-card sm:gap-1.5 sm:px-3 sm:text-xs'
             }
           >
-            <span aria-hidden="true" className="flex-none">{shortcut.emoji}</span>
+            <span aria-hidden="true" className="flex flex-none items-center">
+              {shortcut.to === '/raid' && teaserRose ? <TeaserRoseIcon state={teaserRose} size={16} /> : shortcut.emoji}
+            </span>
             <span className="whitespace-nowrap">{shortcut.label}</span>
           </button>
         );

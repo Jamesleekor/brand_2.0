@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { useStudentId } from '@/stores/auth_store';
 import { statusText, useServiceActivity, type ServiceActivity } from './useServiceActivity';
+import { RaidTeaserHost } from '@/features/raid/teaser/RaidTeaserHost'; // RAID_TEASER_20261207
 const reviewUrl=(o:ServiceActivity)=>`/market/services?view=orders&review=${o.id}`;
 const signature=(o:ServiceActivity)=>`${o.status}:${o.revision}:${o.updated_at}`;
 export function ServiceActivityNotifier() {
@@ -62,4 +63,5 @@ export function ServiceActivityNotifier() {
  </>;
 }
 
-export function ServiceActivityLayout(){return <><ServiceActivityNotifier /><Outlet /></>;}
+// RAID_TEASER_20261207: 특별 보스 예고(꽃잎·예고 카드·Step4 순간)를 모든 학생 화면에서 받는다
+export function ServiceActivityLayout(){return <><ServiceActivityNotifier /><RaidTeaserHost /><Outlet /></>;}

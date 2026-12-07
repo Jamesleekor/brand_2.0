@@ -32,6 +32,7 @@ import RaidInscriptionBroadcastOverlay from './RaidInscriptionBroadcastOverlay';
 import { multiCoreWarningLeftSeconds } from '@/features/raid/targeting/multiCoreSafety';
 // RAID_SCENE_CINEMATICS_V1_20261205
 import { RaidSceneCinematicLayer } from '@/features/raid/scene/RaidSceneCinematicLayer';
+import { RaidTeaserBroadcastMoment } from '@/features/raid/teaser/RaidTeaserBroadcastMoment'; // RAID_TEASER_20261207
 import { readRaidSceneCinematics } from '@/features/raid/scene/raidSceneCinematics';
 import type { RaidSceneSnapshotInput } from '@/features/raid/scene/useRaidSceneTriggers';
 
@@ -658,6 +659,12 @@ export default function RaidBroadcastPage() {
             onPlayingChange={handleScenePlaying}
           />
         )}
+        {/* RAID_TEASER_20261207: 교사가 예고 MOMENT(Step4 등)를 활성화하면 전체 화면으로 한 번 */}
+        <RaidTeaserBroadcastMoment
+          raidId={raidId}
+          voiceVolume={audioEnabled && !audioMuted ? audioEngineRef.current?.voiceVolume() ?? 0 : 0}
+          onPlayingChange={(playing) => handleScenePlaying({ playing })}
+        />
       </main>
     </div>
   );

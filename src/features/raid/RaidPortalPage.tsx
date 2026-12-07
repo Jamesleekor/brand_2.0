@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase/client';
 import { useStudentId } from '@/stores/auth_store';
 import { cn } from '@/lib/utils/cn';
 import { RaidResultModal } from '@/features/raid/RaidResultModal';
+import { RaidTeaserArchiveButton } from '@/features/raid/teaser/RaidTeaserHost'; // RAID_TEASER_20261207
 
 export default function RaidPortalPage() {
   const studentId = useStudentId();
@@ -93,6 +94,8 @@ export default function RaidPortalPage() {
             <div className="mt-1 text-sm font-black text-white">
               {active ? statusLabel(active.status) : '현재 개방된 레이드 없음'}
             </div>
+            {/* RAID_TEASER_20261207: 다시 볼 수 있는 예고 카드 */}
+            <RaidTeaserArchiveButton className="mt-2 ml-auto" />
           </div>
         </header>
 

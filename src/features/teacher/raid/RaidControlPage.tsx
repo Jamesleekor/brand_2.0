@@ -18,6 +18,7 @@ import RaidTargetingEditor from '@/features/teacher/raid/RaidTargetingEditor';
 // RAID_HUD_V3_20261106
 import RaidHudLayoutEditor from '@/features/teacher/raid/RaidHudLayoutEditor';
 import RaidSceneCinematicEditor from '@/features/teacher/raid/RaidSceneCinematicEditor'; // RAID_SCENE_CINEMATICS_V1_20261205
+import RaidTeaserPanel from '@/features/teacher/raid/RaidTeaserPanel'; // RAID_TEASER_20261207
 // RAID_BOSS_TYPE_V2_20261104
 import type { RaidTargetingMode } from '@/features/raid/targeting/raidTargeting';
 // RAID_TARGETING_V1_20261103
@@ -113,7 +114,7 @@ type RaidForm = {
 
 // RAID_ADMIN_LAYOUT_TABS_20261023: 레이드 통제실을 탭으로 나눠 스크롤 이동을 줄인다.
 // BASIC/VISUAL/RULES = 보스 설정 폼(설정 저장 1개), COMBAT/PATTERNS/AUDIO/LOOT = 레이드 구성 패널, LIVE = 실시간 현황.
-type RaidPageTab = 'BASIC' | 'VISUAL' | 'RULES' | 'COMBAT' | 'PATTERNS' | 'AUDIO' | 'LOOT' | 'CLASH' | 'INSCRIPTION' | 'SCENES' | 'LIVE'; // RAID_INSCRIPTION_V1_20261118: INSCRIPTION 추가 · RAID_SCENE_CINEMATICS_V1_20261205: SCENES 추가
+type RaidPageTab = 'BASIC' | 'VISUAL' | 'RULES' | 'COMBAT' | 'PATTERNS' | 'AUDIO' | 'LOOT' | 'CLASH' | 'INSCRIPTION' | 'SCENES' | 'LIVE' | 'TEASER'; // RAID_INSCRIPTION_V1_20261118: INSCRIPTION 추가 · RAID_SCENE_CINEMATICS_V1_20261205: SCENES 추가 · RAID_TEASER_20261207: TEASER 추가
 type RaidEditorSection = 'BASIC' | 'VISUAL' | 'RULES';
 
 const EDITOR_SECTION_TABS: readonly RaidPageTab[] = ['BASIC', 'VISUAL', 'RULES'];
@@ -953,6 +954,9 @@ export default function RaidControlPage() {
                       onSaved={() => void detailQuery.refetch()}
                     />
                   ) : null}
+
+                  {/* RAID_TEASER_20261207: 특별 보스 예고(학급 단위, 스텝별 활성화) */}
+                  {pageTab === 'TEASER' ? <RaidTeaserPanel /> : null}
 
                   {/* 레이드 구성 패널은 저장 전 편집 내용을 잃지 않도록 항상 켜 두고, 다른 탭에서는 숨기기만 한다. */}
                   <div className={cn(!CONFIG_PANEL_TABS.includes(pageTab) && 'hidden')}>
@@ -2164,6 +2168,7 @@ function RaidPageTabs({
     { key: 'INSCRIPTION', label: '✒ 주문 각인', group: 'config' }, // RAID_INSCRIPTION_V1_20261118
     { key: 'SCENES', label: '🎞 시네마틱', group: 'config' }, // RAID_SCENE_CINEMATICS_V1_20261205
     { key: 'LIVE', label: '📡 실시간 운영', group: 'live' },
+    { key: 'TEASER', label: '📜 예고', group: 'live' }, // RAID_TEASER_20261207
   ];
   const visible = creating ? tabs.filter((tab) => tab.group === 'editor') : tabs;
 
