@@ -320,7 +320,6 @@ function CompactMonthRelic({ entry }: { entry: HallOfGloryEntry }) {
 }
 
 function FieldHonors({ rows }: { rows: HallOfGloryEntry[] }) {
-  const featuredRows = rows.slice(0, 2);
   return (
     <div className="space-y-5">
       <SectionHeading
@@ -329,8 +328,8 @@ function FieldHonors({ rows }: { rows: HallOfGloryEntry[] }) {
         description="전장에서 가장 화려하게 공훈을 세운 장수들의 이름과 전공을 따로 기립니다."
       />
       <div className="grid gap-4 md:grid-cols-2">
-        {featuredRows.map((entry, index) => (
-          <CommanderRelic key={entry.id} entry={entry} featured={index === 0} />
+        {rows.map((entry) => (
+          <CommanderRelic key={entry.id} entry={entry} featured={entry.record_type === 'BEST_MONTHLY_CONTRIBUTION_RATE'} />
         ))}
       </div>
     </div>
@@ -344,9 +343,11 @@ function CommanderRelic({ entry, featured = false }: { entry: HallOfGloryEntry; 
       ? '역대 최고 시즌 개인 기여도'
       : entry.title;
   const unit = entry.unit?.trim() || '점';
+  const rawScore = entry.value_primary ?? 0;
+  const displayScore = entry.record_type === 'BEST_SEASON_CONTRIBUTION_RATE' ? Math.round(rawScore) : rawScore;
   const score = unit === '점'
-    ? `${formatNumber(entry.value_primary ?? 0)}점`
-    : `${formatNumber(entry.value_primary ?? 0)} ${unit}`;
+    ? `${formatNumber(displayScore)}점`
+    : `${formatNumber(displayScore)} ${unit}`;
 
   return (
     <article className={`relative overflow-hidden rounded-[26px] border px-5 py-5 text-center ${featured ? 'border-amber-100/26 bg-[radial-gradient(circle_at_50%_0%,rgba(255,214,135,0.16),transparent_34%),linear-gradient(180deg,rgba(84,35,24,0.84),rgba(18,10,11,0.97))] shadow-[0_0_32px_rgba(255,193,94,0.11)]' : 'border-red-100/18 bg-[radial-gradient(circle_at_50%_0%,rgba(236,116,81,0.12),transparent_34%),linear-gradient(180deg,rgba(53,20,20,0.82),rgba(14,10,11,0.96))] shadow-[0_0_24px_rgba(171,62,42,0.09)]'}`}>
