@@ -119,23 +119,24 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
         p_plan_ms: Math.max(0, Math.min(15000, Math.round(pending.finish.planMs))),
         p_input_events: pending.finish.events.slice(0, 3000),
       });
-      if (rpc.success) {
-        pendingSubmitRef.current = null;
-        setOutcome({ finish: pending.finish, server: rpc.data, floor: pending.floor });
-        setStage('result');
-        setGuard(true);
-        setTimeout(() => setGuard(false), 800);
-        refreshAll();
-        return;
+      if (rpc.success === false) {
+        if (rpc.type === 'SERVER' && rpc.code && rpc.code.startsWith('P0')) {
+          pendingSubmitRef.current = null;
+          setMessage(cheongongErrorMessage(rpc));
+          setStage('error');
+          refreshAll();
+          return;
+        }
+        await sleep(800 * (attempt + 1));
+        continue;
       }
-      if (rpc.type === 'SERVER' && rpc.code && rpc.code.startsWith('P0')) {
-        pendingSubmitRef.current = null;
-        setMessage(cheongongErrorMessage(rpc));
-        setStage('error');
-        refreshAll();
-        return;
-      }
-      await sleep(800 * (attempt + 1));
+      pendingSubmitRef.current = null;
+      setOutcome({ finish: pending.finish, server: rpc.data, floor: pending.floor });
+      setStage('result');
+      setGuard(true);
+      setTimeout(() => setGuard(false), 800);
+      refreshAll();
+      return;
     }
     setMessage('기록을 보내지 못했어요. 인터넷 연결을 확인하고 [다시 보내기]를 눌러 주세요.');
     setStage('error');
