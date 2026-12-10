@@ -33,11 +33,11 @@ import { multiCoreWarningLeftSeconds } from '@/features/raid/targeting/multiCore
 // RAID_SCENE_CINEMATICS_V1_20261205
 import { RaidSceneCinematicLayer } from '@/features/raid/scene/RaidSceneCinematicLayer';
 import { RaidTeaserBroadcastMoment } from '@/features/raid/teaser/RaidTeaserBroadcastMoment'; // RAID_TEASER_20261207
-import { readRaidSceneCinematics } from '@/features/raid/scene/raidSceneCinematics';
+import { findRaidSceneCue, readRaidSceneCinematics, resolveRaidSceneMediaUrl } from '@/features/raid/scene/raidSceneCinematics';
 import type { RaidSceneSnapshotInput } from '@/features/raid/scene/useRaidSceneTriggers';
 // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스(엘리제아) 남은 시간·가호·실패 후 전리품
-import { publicRaidSpecialBoss, raidSpecialStage, type RaidSpecialBossConfig } from '@/features/raid/special/specialBoss';
-import { SpecialBossWardChip, useHeldValue } from '@/features/raid/special/SpecialBossHud';
+import { formatRaidSpecialClock, publicRaidSpecialBoss, raidSpecialStage, raidSpecialStageIdleVideo, type RaidSpecialBossConfig } from '@/features/raid/special/specialBoss';
+import { SpecialBossWardChip, SpecialEndingStill, raidSpecialRemainingMs, useHeldValue } from '@/features/raid/special/SpecialBossHud';
 
 
 type FeedbackTier = 'NORMAL' | 'CRIT' | 'POWERFUL' | 'DEVASTATING';
@@ -164,6 +164,17 @@ export default function RaidBroadcastPage() {
     refetchOnWindowFocus: true,
   });
   const sceneConfig = sceneConfigQuery.data ?? null;
+  // RAID_SPECIAL_BOSS_V2_20261210: 실패 엔딩 연출의 마지막 영상 (엔딩이 끝난 뒤 그 마지막 장면에 멈춰 둔다)
+  const specialEndingStillUrl = useMemo(() => {
+    if (!sceneConfig) return null;
+    const cue = findRaidSceneCue(sceneConfig, { event: 'BATTLE_END_FAILURE', phase_no: null, pattern_type: null });
+    const steps = cue?.steps ?? [];
+    for (let index = steps.length - 1; index >= 0; index -= 1) {
+      const url = resolveRaidSceneMediaUrl(steps[index].video_url, 'video');
+      if (url) return url;
+    }
+    return null;
+  }, [sceneConfig]);
   // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스는 HP 단계(1·2·3)를 페이즈로 본다 → 「페이즈 진입」 연출이 단계마다 한 번씩 나온다.
   // (회복 패턴으로 HP가 잠깐 올라갔다 내려와도 같은 연출이 두 번 나오지 않게, 이번 전투에서 도달한 가장 높은 단계를 쓴다)
   const specialSceneStageRef = useRef<{ raidId: number; stage: number }>({ raidId, stage: 1 });
@@ -394,9 +405,16 @@ export default function RaidBroadcastPage() {
   const specialRunning = state?.raid.status === 'ACTIVE' || state?.raid.status === 'PAUSED';
   const specialFrozen = state?.raid.status === 'ACTIVE'
     && (Boolean(state?.clash?.session?.frozen) || Boolean(state?.inscription?.frozen));
-  const heldTimer = useHeldValue(timer, Boolean(specialBoss) && specialFrozen);
+  // RAID_SPECIAL_BOSS_V2_20261210: 등장 연출 동안에는 제한 시간(예: 10:00)에서 멈춰 보인다.
+  const specialClockMs = specialBoss
+    ? raidSpecialRemainingMs(state?.raid.ends_at, correctedNow, null, specialBoss.time_limit_seconds)
+    : null;
+  const heldSpecialClock = useHeldValue(
+    specialClockMs == null ? '--:--' : formatRaidSpecialClock(specialClockMs),
+    Boolean(specialBoss) && specialFrozen,
+  );
   const shownTimer = specialBoss && specialRunning
-    ? { label: `${specialBoss.ending_title}까지`, value: heldTimer.value }
+    ? { label: `${specialBoss.ending_title}까지`, value: heldSpecialClock }
     : timer;
   // 학생 화면이 모두 닫혀 있어도 시간이 끝나면 선생님 화면이 끝낸다 (서버가 시간을 다시 확인한다).
   const specialEndsAtMs = state?.raid.ends_at ? Date.parse(state.raid.ends_at) : Number.NaN;
@@ -516,6 +534,8 @@ export default function RaidBroadcastPage() {
           @keyframes raidBroadcastTeamPulse { 0%,100% { filter: brightness(1); } 45% { filter: brightness(1.65) saturate(1.25); } }
         `}</style>
         <BroadcastBossMedia state={state} />
+        {/* RAID_SPECIAL_BOSS_V2_20261210: 실패 엔딩이 끝나면 대기 영상으로 돌아가지 않고 엔딩 마지막 장면에 멈춘다 */}
+        {specialBoss && raid.status === 'FAILED' && specialEndingStillUrl ? <SpecialEndingStill videoUrl={specialEndingStillUrl} /> : null}
         <BroadcastTargetingGuide
           targeting={broadcastTargeting}
           visible={clockNow < targetingIntroUntil}
@@ -758,6 +778,12 @@ function BroadcastTargetingGuide({
 
 function BroadcastBossMedia({ state }: { state: TeacherRaidBroadcastState }) {
   const phase = state.raid.phase;
+  // RAID_SPECIAL_BOSS_V2_20261210: 스페셜 보스는 단계마다 대기 영상이 바뀐다 (없으면 기본 대기 영상)
+  const specialForIdle = publicRaidSpecialBoss(state.raid.special_v1);
+  const specialIdleVideoUrl = raidSpecialStageIdleVideo(
+    specialForIdle,
+    raidSpecialStage(specialForIdle, Number(state.raid.hp_ratio), phase?.phase_no ?? null),
+  );
   const bossAttack = state.combat.boss_attack;
   const bossAttackTelegraph =
     state.raid.status === 'ACTIVE' &&
@@ -776,7 +802,7 @@ function BroadcastBossMedia({ state }: { state: TeacherRaidBroadcastState }) {
     <RaidBossVisualStage
       bossName={state.raid.boss_name}
       imageUrl={phase?.image_url}
-      idleVideoUrl={phase?.loop_video_url}
+      idleVideoUrl={specialIdleVideoUrl ?? phase?.loop_video_url}
       visual={phase?.visual ?? null}
       playbackState={playbackState}
       cameraActive={state.raid.status === 'ACTIVE'}

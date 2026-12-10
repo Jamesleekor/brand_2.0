@@ -23,13 +23,16 @@ export function raidSpecialRemainingMs(
   endsAt: string | null | undefined,
   nowMs: number,
   pausedAt?: string | null,
+  limitSeconds?: number,
 ): number | null {
   if (!endsAt) return null;
   const end = Date.parse(endsAt);
   if (!Number.isFinite(end)) return null;
   const pause = pausedAt ? Date.parse(pausedAt) : Number.NaN;
   const reference = Number.isFinite(pause) ? pause : nowMs;
-  return Math.max(0, end - reference);
+  const remaining = Math.max(0, end - reference);
+  // RAID_SPECIAL_BOSS_V2_20261210: 등장 연출 동안에는 제한 시간(예: 10:00)에서 멈춰 보인다.
+  return limitSeconds && limitSeconds > 0 ? Math.min(remaining, limitSeconds * 1000) : remaining;
 }
 
 export function SpecialBossWardChip({
@@ -88,6 +91,60 @@ export function SpecialBossBattleBadge({
         </div>
       )}
       <SpecialBossWardChip config={config} stage={stage} />
+    </div>
+  );
+}
+
+/**
+ * RAID_SPECIAL_BOSS_V2_20261210
+ * 학생 화면 전체를 덮는 안내: 등장·단계 전환 연출이 중계 화면에서 나오는 동안 「중계 화면을 바라봐 주세요」.
+ * 화면 전체를 덮어서 이 동안은 공격 터치가 들어가지 않는다.
+ */
+export function SpecialBossWatchOverlay({
+  kicker,
+  title,
+  remainingMs,
+}: {
+  kicker: string;
+  title: string;
+  remainingMs: number | null;
+}) {
+  const seconds = remainingMs == null ? null : Math.max(0, Math.ceil(remainingMs / 1000));
+  return (
+    <div
+      className="absolute inset-0 z-[60] flex flex-col items-center justify-center bg-black/95 px-6 text-center"
+      onPointerDown={(event) => event.stopPropagation()}
+      role="status"
+    >
+      <div className="text-[11px] font-black uppercase tracking-[0.32em] text-rose-200">{kicker}</div>
+      <div className="mt-3 text-2xl font-black text-rose-50 md:text-3xl">🌹 {title}</div>
+      <div className="mt-4 text-base font-black text-amber-100 md:text-lg">고개를 들어 중계 화면을 바라봐 주세요.</div>
+      {seconds != null && seconds > 0 ? (
+        <div className="mt-6 font-mono text-4xl font-black tabular-nums text-rose-100">{seconds}</div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * RAID_SPECIAL_BOSS_V2_20261210
+ * 중계 화면: 실패 엔딩 영상이 끝난 뒤 다시 대기 영상으로 돌아가지 않도록, 엔딩 마지막 영상의 마지막 장면에 멈춰 둔다.
+ */
+export function SpecialEndingStill({ videoUrl }: { videoUrl: string }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[5] bg-black">
+      <video
+        key={videoUrl}
+        src={videoUrl}
+        muted
+        playsInline
+        preload="auto"
+        className="h-full w-full object-cover"
+        onLoadedMetadata={(event) => {
+          const video = event.currentTarget;
+          if (Number.isFinite(video.duration) && video.duration > 0.2) video.currentTime = video.duration - 0.1;
+        }}
+      />
     </div>
   );
 }

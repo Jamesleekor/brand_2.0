@@ -28,12 +28,18 @@ interface FormState {
   lootOnFailure: boolean;
   endingTitle: string;
   wardName: string;
+  // RAID_SPECIAL_BOSS_V2_20261210
+  introSeconds: string;
+  watchSeconds: string;
+  stageVideos: Record<string, string>;
 }
 
 function toForm(config: RaidSpecialBossConfig): FormState {
   const wards: Record<string, string> = {};
   const stageHp: Record<string, string> = {};
+  const stageVideos: Record<string, string> = {};
   for (const stage of STAGES) {
+    if (stage > 1) stageVideos[String(stage)] = config.stage_idle_videos[String(stage)] ?? '';
     wards[String(stage)] = String(Math.round((config.phase_wards[String(stage)] ?? 0) * 100));
     if (stage > 1) {
       const ratio = config.phase_hp_ratios[String(stage)];
@@ -49,6 +55,9 @@ function toForm(config: RaidSpecialBossConfig): FormState {
     lootOnFailure: config.loot_on_failure,
     endingTitle: config.ending_title,
     wardName: config.ward_name,
+    introSeconds: String(config.intro_hold_seconds),
+    watchSeconds: String(config.stage_watch_seconds),
+    stageVideos,
   };
 }
 
@@ -73,6 +82,11 @@ function fromForm(form: FormState): RaidSpecialBossConfig {
     loot_on_failure: form.lootOnFailure,
     ending_title: form.endingTitle,
     ward_name: form.wardName,
+    intro_hold_seconds: Number(form.introSeconds) || 0,
+    stage_watch_seconds: Number(form.watchSeconds) || 0,
+    stage_idle_videos: Object.fromEntries(
+      Object.entries(form.stageVideos).map(([stage, url]) => [stage, url.trim()]).filter(([, url]) => url !== ''),
+    ),
   });
 }
 
@@ -277,6 +291,33 @@ export default function RaidSpecialRulesCard({
         </div>
         <div className="mt-2 text-[10px] font-bold text-amber-100">
           시작 HP를 모두 비우면 레이드의 실제 페이즈 번호를 단계로 씁니다. 단계가 바뀌면 「🎞 시네마틱」의 「페이즈 진입」 연출(2·3페이즈)이 중계 화면에 나옵니다.
+        </div>
+      </div>
+
+      {/* RAID_SPECIAL_BOSS_V2_20261210: 등장 연출 · 단계 전환 안내 · 단계별 대기 영상 */}
+      <div className={cn('rounded-card-md border border-line bg-bg-deep/40 p-3', !form.enabled && 'opacity-60')}>
+        <div className="text-[11px] font-black text-yellow-100">🎬 중계 화면 연출과 맞추기</div>
+        <div className="mt-2 grid gap-2 md:grid-cols-2">
+          <label className="space-y-1">
+            <span className="text-[10px] font-black text-cyan-100">등장 연출 시간(초) — 이 동안 공격이 막히고 학생 화면에 「중계 화면을 바라봐 주세요」가 떠요. 제한 시간은 그 뒤부터 흘러요. (0~60)</span>
+            <input className={inputClass()} type="number" min={0} max={60} step={1} value={form.introSeconds} disabled={!editable} onChange={(e) => patch({ introSeconds: e.target.value })} />
+          </label>
+          <label className="space-y-1">
+            <span className="text-[10px] font-black text-cyan-100">단계 전환 안내 시간(초) — 2·3단계에 들어설 때 학생 화면을 덮는 시간 (0~30, 0이면 안 띄움)</span>
+            <input className={inputClass()} type="number" min={0} max={30} step={1} value={form.watchSeconds} disabled={!editable} onChange={(e) => patch({ watchSeconds: e.target.value })} />
+          </label>
+          {STAGES.filter((stage) => stage > 1).map((stage) => (
+            <label key={stage} className="space-y-1">
+              <span className="text-[10px] font-black text-cyan-100">{stage}단계 대기 영상 주소 — 비우면 기본 대기 영상</span>
+              <input
+                className={inputClass()}
+                value={form.stageVideos[String(stage)] ?? ''}
+                placeholder="https://cdn.jsdelivr.net/gh/Jamesleekor/brand-assets@main/Raid/Elisea/V02.mp4"
+                disabled={!editable}
+                onChange={(e) => patch({ stageVideos: { ...form.stageVideos, [String(stage)]: e.target.value } })}
+              />
+            </label>
+          ))}
         </div>
       </div>
 

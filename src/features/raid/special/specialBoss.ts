@@ -24,6 +24,12 @@ export interface RaidSpecialBossConfig {
   ending_title: string;
   /** 가호 이름 (예: 매혹의 가호) */
   ward_name: string;
+  /** RAID_SPECIAL_BOSS_V2_20261210: 전투 시작 후 등장 연출 동안 공격을 막는 시간(초) 0~60. 이만큼 제한 시간도 늦게 시작한다. */
+  intro_hold_seconds: number;
+  /** RAID_SPECIAL_BOSS_V2_20261210: 단계가 바뀔 때 학생 화면에 「중계 화면을 바라봐 주세요」를 띄우는 시간(초) 0~30 */
+  stage_watch_seconds: number;
+  /** RAID_SPECIAL_BOSS_V2_20261210: 단계 번호(2~10) → 그 단계의 대기(IDLE) 영상 주소. 없으면 기본 대기 영상. */
+  stage_idle_videos: Record<string, string>;
 }
 
 export const RAID_SPECIAL_BOSS_DEFAULT: RaidSpecialBossConfig = {
@@ -35,7 +41,12 @@ export const RAID_SPECIAL_BOSS_DEFAULT: RaidSpecialBossConfig = {
   loot_on_failure: true,
   ending_title: '매혹',
   ward_name: '매혹의 가호',
+  intro_hold_seconds: 0,
+  stage_watch_seconds: 0,
+  stage_idle_videos: {},
 };
+
+const ELYSIA_ASSET_BASE = 'https://cdn.jsdelivr.net/gh/Jamesleekor/brand-assets@main/Raid/Elisea/';
 
 /** 엘리제아 기본값: 10분 · HP 1% 하한 · HP 70%부터 2단계(−50%) · 40%부터 3단계(−70%) · 실패 후 전리품 */
 export const ELYSIA_SPECIAL_BOSS_PRESET: RaidSpecialBossConfig = {
@@ -47,6 +58,9 @@ export const ELYSIA_SPECIAL_BOSS_PRESET: RaidSpecialBossConfig = {
   loot_on_failure: true,
   ending_title: '매혹',
   ward_name: '매혹의 가호',
+  intro_hold_seconds: 20,
+  stage_watch_seconds: 8,
+  stage_idle_videos: { '2': `${ELYSIA_ASSET_BASE}V02.mp4`, '3': `${ELYSIA_ASSET_BASE}V03.mp4` },
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -75,6 +89,14 @@ export function normalizeRaidSpecialBoss(raw: unknown): RaidSpecialBossConfig {
       wards[key] = Math.round(Math.min(0.95, Math.max(0, value)) * 10000) / 10000;
     }
   }
+  const videos: Record<string, string> = {};
+  if (isRecord(root.stage_idle_videos)) {
+    for (const [key, value] of Object.entries(root.stage_idle_videos)) {
+      if (!/^([2-9]|10)$/.test(key) || typeof value !== 'string') continue;
+      const url = value.trim();
+      if (/^https?:\/\//i.test(url) && url.length <= 600) videos[key] = url;
+    }
+  }
   const ratios: Record<string, number> = {};
   if (isRecord(root.phase_hp_ratios)) {
     for (const [key, value] of Object.entries(root.phase_hp_ratios)) {
@@ -91,6 +113,9 @@ export function normalizeRaidSpecialBoss(raw: unknown): RaidSpecialBossConfig {
     loot_on_failure: typeof root.loot_on_failure === 'boolean' ? root.loot_on_failure : true,
     ending_title: cleanLabel(root.ending_title, '매혹'),
     ward_name: cleanLabel(root.ward_name, '매혹의 가호'),
+    intro_hold_seconds: Math.round(clampNumber(root.intro_hold_seconds, 0, 60, 0)),
+    stage_watch_seconds: Math.round(clampNumber(root.stage_watch_seconds, 0, 30, 0)),
+    stage_idle_videos: videos,
   };
 }
 
@@ -134,6 +159,16 @@ export function raidSpecialStage(
 export function raidSpecialWardFor(config: RaidSpecialBossConfig | null, stage: number | null | undefined): number {
   if (!config || stage == null) return 0;
   return config.phase_wards[String(stage)] ?? 0;
+}
+
+/** RAID_SPECIAL_BOSS_V2_20261210: 지금 단계의 대기 영상 (없으면 null → 기본 대기 영상) */
+export function raidSpecialStageIdleVideo(config: RaidSpecialBossConfig | null, stage: number | null | undefined): string | null {
+  if (!config || stage == null) return null;
+  for (let s = stage; s >= 2; s -= 1) {
+    const url = config.stage_idle_videos[String(s)];
+    if (url) return url;
+  }
+  return null;
 }
 
 const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ'];

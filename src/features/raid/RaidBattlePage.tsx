@@ -46,8 +46,8 @@ import RaidInscriptionOverlay from '@/features/raid/inscription/RaidInscriptionO
 import CorruptionBadge, { isMyCorruptionActive } from '@/features/raid/inscription/CorruptionBadge';
 import type { RaidInscriptionPublicState } from '@/lib/rpc/raid_student_rpc';
 // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스(엘리제아) 남은 시간·가호 표시
-import { publicRaidSpecialBoss, raidSpecialStage } from '@/features/raid/special/specialBoss';
-import { SpecialBossBattleBadge, raidSpecialRemainingMs } from '@/features/raid/special/SpecialBossHud';
+import { publicRaidSpecialBoss, raidSpecialStage, raidSpecialStageIdleVideo, raidSpecialWardFor } from '@/features/raid/special/specialBoss';
+import { SpecialBossBattleBadge, SpecialBossWatchOverlay, raidSpecialRemainingMs } from '@/features/raid/special/SpecialBossHud';
 
 // RAID_V15_E15_BOSS_ATTACK_RUNTIME
 // RAID_V15_E2_WEAK_BREAK_GROGGY_ENRAGE
@@ -587,6 +587,26 @@ export default function RaidBattlePage() {
   // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스가 실패로 끝나면 결과 창을 바로 띄우지 않는다 (중계 화면 엔딩을 먼저 본다)
   const specialFailure = state?.raid.status === 'FAILED' && publicRaidSpecialBoss(state?.raid.special_v1) != null;
 
+  // RAID_SPECIAL_BOSS_V2_20261210: 단계가 올라가는 순간, 학생 화면에 잠깐 「중계 화면을 바라봐 주세요」를 띄운다.
+  const specialForWatch = publicRaidSpecialBoss(state?.raid.special_v1);
+  const specialStageNow = specialForWatch && state
+    ? raidSpecialStage(specialForWatch, Number(state.raid.hp_ratio), state.raid.phase?.phase_no ?? null)
+    : null;
+  const specialWatchSeconds = specialForWatch?.stage_watch_seconds ?? 0;
+  const specialStageSeenRef = useRef<number | null>(null);
+  const [specialWatchUntil, setSpecialWatchUntil] = useState(0);
+  useEffect(() => {
+    if (specialStageNow == null) {
+      specialStageSeenRef.current = null;
+      return;
+    }
+    const previous = specialStageSeenRef.current;
+    specialStageSeenRef.current = previous == null ? specialStageNow : Math.max(previous, specialStageNow);
+    if (previous != null && specialStageNow > previous && specialWatchSeconds > 0 && state?.raid.status === 'ACTIVE') {
+      setSpecialWatchUntil(Date.now() + specialWatchSeconds * 1000);
+    }
+  }, [specialStageNow, specialWatchSeconds, state?.raid.status]);
+
   useEffect(() => {
     if (!state) return;
     setDisplayHp(Number(state.raid.current_hp));
@@ -666,9 +686,17 @@ export default function RaidBattlePage() {
       const hitFactor = clashHitFactor(clashCtx, x, y, patternMultiplier, groggyMultiplier);
       if (clashCtx.buffActive && insideClashWeakZone(clashCtx.weakZone, x, y)) zoneKey = 'WEAK_POINT';
 
+      // RAID_SPECIAL_BOSS_V2_20261210: 매혹의 가호(받는 피해 감소)도 예상 피해 숫자에 똑같이 반영한다.
+      const specialForDamage = publicRaidSpecialBoss(state.raid.special_v1);
+      const specialWardFactor = 1 - raidSpecialWardFor(
+        specialForDamage,
+        raidSpecialStage(specialForDamage, Number(state.raid.hp_ratio), state.raid.phase?.phase_no ?? null),
+      );
+
       const estimatedDamage = Math.max(
         1,
         Math.round(
+          specialWardFactor *
           raidPower *
             coefficient *
             variance *
@@ -1038,8 +1066,14 @@ export default function RaidBattlePage() {
         state.raid.ends_at,
         clockNowMs + serverClockOffsetMs,
         state.raid.status === 'PAUSED' ? state.raid.pause_started_at : null,
+        specialBoss.time_limit_seconds,
       )
     : null;
+  // RAID_SPECIAL_BOSS_V2_20261210: 등장 연출이 끝나 공격이 시작되기까지 남은 시간 (서버도 이 동안 공격을 받지 않는다)
+  const specialStartsAtMs = state.raid.starts_at ? Date.parse(state.raid.starts_at) : Number.NaN;
+  const specialIntroMs = specialBoss && state.raid.status === 'ACTIVE' && Number.isFinite(specialStartsAtMs)
+    ? Math.max(0, specialStartsAtMs - (clockNowMs + serverClockOffsetMs))
+    : 0;
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-black text-white">
@@ -1066,8 +1100,16 @@ export default function RaidBattlePage() {
             config={specialBoss}
             stage={raidSpecialStage(specialBoss, hpRatio, state.raid.phase?.phase_no ?? null)}
             remainingMs={specialRemainingMs}
-            frozen={state.raid.status === 'PAUSED' || clashFrozen || inscriptionFrozen}
+            frozen={state.raid.status === 'PAUSED' || clashFrozen || inscriptionFrozen || specialIntroMs > 0}
           />
+        )}
+
+        {/* RAID_SPECIAL_BOSS_V2_20261210: 등장·단계 전환 연출 동안 학생 화면을 덮고 중계 화면을 보게 한다 */}
+        {specialBoss && specialIntroMs > 0 && (
+          <SpecialBossWatchOverlay kicker="SPECIAL BOSS" title="그녀가 깨어나고 있어요" remainingMs={specialIntroMs} />
+        )}
+        {specialBoss && specialIntroMs <= 0 && state.raid.status === 'ACTIVE' && specialWatchUntil > clockNowMs && (
+          <SpecialBossWatchOverlay kicker="SPECIAL BOSS" title="그녀의 매혹이 짙어지고 있어요" remainingMs={specialWatchUntil - clockNowMs} />
         )}
 
         {!hudV3Enabled && (
@@ -1393,6 +1435,12 @@ function BossViewport({
   bossAttackTelegraph: boolean;
 }) {
   const phase = state.raid.phase;
+  // RAID_SPECIAL_BOSS_V2_20261210: 스페셜 보스는 단계마다 대기 영상이 바뀐다 (없으면 기본 대기 영상)
+  const specialForIdle = publicRaidSpecialBoss(state.raid.special_v1);
+  const specialIdleVideoUrl = raidSpecialStageIdleVideo(
+    specialForIdle,
+    raidSpecialStage(specialForIdle, Number(state.raid.hp_ratio), phase?.phase_no ?? null),
+  );
   const playbackState = useRaidVisualState({
     visual: phase?.visual ?? null,
     groggyActive,
@@ -1416,7 +1464,7 @@ function BossViewport({
       <RaidBossVisualStage
         bossName={state.raid.boss_name}
         imageUrl={phase?.image_url}
-        idleVideoUrl={phase?.loop_video_url}
+        idleVideoUrl={specialIdleVideoUrl ?? phase?.loop_video_url}
         visual={phase?.visual ?? null}
         playbackState={playbackState}
         cameraActive={state.raid.status === 'ACTIVE' && !state.clash?.session?.frozen /* RAID_CLASH_V1_20261028: 격돌 중 화면 흔들림 정지 */ && !state.inscription?.frozen /* RAID_INSCRIPTION_V1_20261118 */}

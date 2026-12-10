@@ -475,6 +475,7 @@ export interface RaidBattleState {
     end_reason: string | null;
     // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스 규칙(꺼져 있으면 null) · 끝나는 시각 · 일시정지 시작 시각
     ends_at?: string | null;
+    starts_at?: string | null; // RAID_SPECIAL_BOSS_V2_20261210: 등장 연출이 끝나고 공격이 시작되는 시각
     pause_started_at?: string | null;
     special_v1?: Record<string, unknown> | null;
     phase: {
@@ -598,6 +599,8 @@ export interface RaidTapBatchResult {
   inscription_active?: boolean;
   // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스 제한 시간이 끝나 모두 거절됐는지
   time_up?: boolean;
+  // RAID_SPECIAL_BOSS_V2_20261210: 등장 연출 중이라 모두 거절됐는지
+  intro_active?: boolean;
   pattern?: RaidTapBatchPatternResult | null;
 }
 
