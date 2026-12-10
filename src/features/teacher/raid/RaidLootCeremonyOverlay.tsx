@@ -880,14 +880,17 @@ export function RaidLootBroadcastLayer({
   raidId,
   raidStatus,
   onCue,
+  allowFailed = false,
 }: {
   raidId: number;
   raidStatus: RaidStatus;
   onCue?: (cue: RaidLootCue) => void;
+  /** RAID_SPECIAL_BOSS_V1_20261208: 「실패 후 전리품」을 켠 스페셜 보스는 실패(FAILED)해도 획득식을 연다 */
+  allowFailed?: boolean;
 }) {
   const queryClient = useQueryClient();
   const reduced = usePrefersReducedMotion();
-  const enabled = raidStatus === 'COMPLETED' || raidStatus === 'ARCHIVED';
+  const enabled = raidStatus === 'COMPLETED' || raidStatus === 'ARCHIVED' || (allowFailed && raidStatus === 'FAILED');
   const queryKey = useMemo(() => ['teacher-raid-loot-ceremony', raidId] as const, [raidId]);
 
   const ceremonyQuery = useQuery({
@@ -1004,7 +1007,7 @@ export function RaidLootBroadcastLayer({
               {busy ? '준비 중…' : '전리품 획득식 시작 ▶'}
             </button>
           ) : null}
-          {hasConfig && raidStatus === 'COMPLETED' ? (
+          {hasConfig && (raidStatus === 'COMPLETED' || (allowFailed && raidStatus === 'FAILED')) ? (
             <button type="button" onClick={() => void loadRehearsal()} className="rounded-xl border border-cyan-300/50 bg-cyan-500/15 px-5 py-3 text-base font-black text-cyan-50 hover:bg-cyan-500/25">
               🎬 리허설
             </button>

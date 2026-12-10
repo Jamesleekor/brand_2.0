@@ -473,6 +473,10 @@ export interface RaidBattleState {
     tap_rate_limit_per_second: number;
     crit_multiplier: number;
     end_reason: string | null;
+    // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스 규칙(꺼져 있으면 null) · 끝나는 시각 · 일시정지 시작 시각
+    ends_at?: string | null;
+    pause_started_at?: string | null;
+    special_v1?: Record<string, unknown> | null;
     phase: {
       id: number;
       phase_no: number;
@@ -526,6 +530,8 @@ export interface RaidCombatTickResult {
   boss_attack_seq?: number;
   pattern?: RaidCombatTickPatternResult | null;
   pattern_event?: string;
+  // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스 제한 시간이 끝나 토벌 실패로 끝났는지
+  time_up?: boolean;
   server_now: string;
 }
 
@@ -590,6 +596,8 @@ export interface RaidTapBatchResult {
   clash_active?: boolean;
   // RAID_INSCRIPTION_V1_20261118: 주문 각인 중이라 모두 거절됐는지
   inscription_active?: boolean;
+  // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스 제한 시간이 끝나 모두 거절됐는지
+  time_up?: boolean;
   pattern?: RaidTapBatchPatternResult | null;
 }
 

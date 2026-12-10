@@ -19,6 +19,7 @@ import RaidTargetingEditor from '@/features/teacher/raid/RaidTargetingEditor';
 import RaidHudLayoutEditor from '@/features/teacher/raid/RaidHudLayoutEditor';
 import RaidSceneCinematicEditor from '@/features/teacher/raid/RaidSceneCinematicEditor'; // RAID_SCENE_CINEMATICS_V1_20261205
 import RaidTeaserPanel from '@/features/teacher/raid/RaidTeaserPanel'; // RAID_TEASER_20261207
+import RaidSpecialRulesCard from '@/features/teacher/raid/RaidSpecialRulesCard'; // RAID_SPECIAL_BOSS_V1_20261208
 // RAID_BOSS_TYPE_V2_20261104
 import type { RaidTargetingMode } from '@/features/raid/targeting/raidTargeting';
 // RAID_TARGETING_V1_20261103
@@ -939,6 +940,18 @@ export default function RaidControlPage() {
                       raidId={detail.raid.id}
                       raidStatus={detail.raid.status}
                       phase={detail.phases.find((phase) => phase.phase_no === 1) ?? null}
+                      onSaved={() => void detailQuery.refetch()}
+                    />
+                  ) : null}
+
+                  {/* RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스 규칙 (고정 시간 · 단계별 가호 · HP 하한 · 실패 후 전리품) */}
+                  {pageTab === 'RULES' ? (
+                    <RaidSpecialRulesCard
+                      key={`raid-special-${detail.raid.id}`}
+                      raidId={detail.raid.id}
+                      raidStatus={detail.raid.status}
+                      raidMetadata={detail.raid.metadata ?? {}}
+                      raidMaxHp={detail.raid.max_hp}
                       onSaved={() => void detailQuery.refetch()}
                     />
                   ) : null}

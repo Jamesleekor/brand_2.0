@@ -45,6 +45,9 @@ import { HudV3Overlay, useHudRaidWarning, useHudV3Enabled } from '@/features/rai
 import RaidInscriptionOverlay from '@/features/raid/inscription/RaidInscriptionOverlay';
 import CorruptionBadge, { isMyCorruptionActive } from '@/features/raid/inscription/CorruptionBadge';
 import type { RaidInscriptionPublicState } from '@/lib/rpc/raid_student_rpc';
+// RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스(엘리제아) 남은 시간·가호 표시
+import { publicRaidSpecialBoss, raidSpecialStage } from '@/features/raid/special/specialBoss';
+import { SpecialBossBattleBadge, raidSpecialRemainingMs } from '@/features/raid/special/SpecialBossHud';
 
 // RAID_V15_E15_BOSS_ATTACK_RUNTIME
 // RAID_V15_E2_WEAK_BREAK_GROGGY_ENRAGE
@@ -506,7 +509,7 @@ export default function RaidBattlePage() {
         if (result.data.attack_applied || patternChanged) {
           void queryClient.invalidateQueries({ queryKey: ['raid-battle-state', raidId] });
         }
-        if (result.data.collapsed) {
+        if (result.data.collapsed || result.data.time_up) {
           void queryClient.invalidateQueries({ queryKey: ['raid-battle-state', raidId] });
           void queryClient.invalidateQueries({ queryKey: ['raid-portal'] });
           void queryClient.invalidateQueries({ queryKey: ['raid-portal-home'] });
@@ -581,6 +584,9 @@ export default function RaidBattlePage() {
     [],
   );
 
+  // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스가 실패로 끝나면 결과 창을 바로 띄우지 않는다 (중계 화면 엔딩을 먼저 본다)
+  const specialFailure = state?.raid.status === 'FAILED' && publicRaidSpecialBoss(state?.raid.special_v1) != null;
+
   useEffect(() => {
     if (!state) return;
     setDisplayHp(Number(state.raid.current_hp));
@@ -590,7 +596,8 @@ export default function RaidBattlePage() {
       (state.raid.status === 'COMPLETED' ||
         state.raid.status === 'FAILED' ||
         state.raid.status === 'ARCHIVED') &&
-      state.raid.end_reason !== 'BARRIER_COLLAPSE'
+      state.raid.end_reason !== 'BARRIER_COLLAPSE' &&
+      !specialFailure
     ) {
       setResultOpen(true);
     }
@@ -600,6 +607,7 @@ export default function RaidBattlePage() {
     state?.raid.status,
     state?.raid.end_reason,
     state?.me.total_damage,
+    specialFailure,
   ]);
 
   useEffect(
@@ -1022,6 +1030,16 @@ export default function RaidBattlePage() {
     : 0;
   const groggyActive =
     state.raid.status === 'ACTIVE' && secondsToGroggyEnd > 0;
+  // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스 남은 시간 (일시정지·격돌·주문 각인 중에는 멈춤)
+  const specialBoss = publicRaidSpecialBoss(state.raid.special_v1);
+  const specialRunning = state.raid.status === 'ACTIVE' || state.raid.status === 'PAUSED';
+  const specialRemainingMs = specialBoss && specialRunning
+    ? raidSpecialRemainingMs(
+        state.raid.ends_at,
+        clockNowMs + serverClockOffsetMs,
+        state.raid.status === 'PAUSED' ? state.raid.pause_started_at : null,
+      )
+    : null;
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-black text-white">
@@ -1041,6 +1059,16 @@ export default function RaidBattlePage() {
         />
 
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.34),transparent_23%,transparent_70%,rgba(0,0,0,0.52))]" />
+
+        {/* RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스 남은 시간 · 지금 페이즈의 가호 */}
+        {specialBoss && specialRunning && (
+          <SpecialBossBattleBadge
+            config={specialBoss}
+            stage={raidSpecialStage(specialBoss, hpRatio, state.raid.phase?.phase_no ?? null)}
+            remainingMs={specialRemainingMs}
+            frozen={state.raid.status === 'PAUSED' || clashFrozen || inscriptionFrozen}
+          />
+        )}
 
         {!hudV3Enabled && (
           <BossHud state={state} hp={hp} hpRatio={hpRatio} placement={targetAwareHudLayout.boss} />
@@ -1231,6 +1259,8 @@ export default function RaidBattlePage() {
             icon={
               state.raid.status === 'COMPLETED'
                 ? '🏆'
+                : specialFailure
+                  ? '🌹'
                 : state.raid.end_reason === 'BARRIER_COLLAPSE'
                   ? '💥'
                   : '🏁'
@@ -1238,18 +1268,24 @@ export default function RaidBattlePage() {
             title={
               state.raid.status === 'COMPLETED'
                 ? '보스 토벌 완료'
+                : specialFailure
+                  ? `「${publicRaidSpecialBoss(state.raid.special_v1)?.ending_title ?? '매혹'}」`
                 : state.raid.end_reason === 'BARRIER_COLLAPSE'
                   ? '공명방벽 붕괴'
                   : '레이드 종료'
             }
             description={
-              state.raid.end_reason === 'BARRIER_COLLAPSE'
+              specialFailure
+                ? state.raid.end_reason === 'TIME_UP'
+                  ? '시간이 다 되었습니다. 이제 중계 화면을 바라봐 주세요.'
+                  : '공명방벽이 무너졌습니다. 이제 중계 화면을 바라봐 주세요.'
+                : state.raid.end_reason === 'BARRIER_COLLAPSE'
                 ? '보스의 공격을 버티지 못해 공명방벽이 완전히 붕괴했습니다.'
                 : '전투 결과가 확정되었습니다.'
             }
             buttonLabel="결과 확인"
             onButton={() => setResultOpen(true)}
-            strongBackdrop={state.raid.end_reason === 'BARRIER_COLLAPSE'}
+            strongBackdrop={state.raid.end_reason === 'BARRIER_COLLAPSE' || specialFailure}
           />
         )}
 

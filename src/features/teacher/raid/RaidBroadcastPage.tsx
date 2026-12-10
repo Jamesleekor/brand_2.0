@@ -35,6 +35,9 @@ import { RaidSceneCinematicLayer } from '@/features/raid/scene/RaidSceneCinemati
 import { RaidTeaserBroadcastMoment } from '@/features/raid/teaser/RaidTeaserBroadcastMoment'; // RAID_TEASER_20261207
 import { readRaidSceneCinematics } from '@/features/raid/scene/raidSceneCinematics';
 import type { RaidSceneSnapshotInput } from '@/features/raid/scene/useRaidSceneTriggers';
+// RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스(엘리제아) 남은 시간·가호·실패 후 전리품
+import { publicRaidSpecialBoss, raidSpecialStage, type RaidSpecialBossConfig } from '@/features/raid/special/specialBoss';
+import { SpecialBossWardChip, useHeldValue } from '@/features/raid/special/SpecialBossHud';
 
 
 type FeedbackTier = 'NORMAL' | 'CRIT' | 'POWERFUL' | 'DEVASTATING';
@@ -161,11 +164,22 @@ export default function RaidBroadcastPage() {
     refetchOnWindowFocus: true,
   });
   const sceneConfig = sceneConfigQuery.data ?? null;
+  // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스는 HP 단계(1·2·3)를 페이즈로 본다 → 「페이즈 진입」 연출이 단계마다 한 번씩 나온다.
+  // (회복 패턴으로 HP가 잠깐 올라갔다 내려와도 같은 연출이 두 번 나오지 않게, 이번 전투에서 도달한 가장 높은 단계를 쓴다)
+  const specialSceneStageRef = useRef<{ raidId: number; stage: number }>({ raidId, stage: 1 });
   const sceneSnapshot = useMemo<RaidSceneSnapshotInput | null>(() => {
     if (!state) return null;
+    const sceneSpecial = publicRaidSpecialBoss(state.raid.special_v1);
+    let scenePhaseNo = state.raid.phase?.phase_no ?? null;
+    if (sceneSpecial) {
+      const stage = raidSpecialStage(sceneSpecial, Number(state.raid.hp_ratio), scenePhaseNo);
+      const held = specialSceneStageRef.current.raidId === raidId ? specialSceneStageRef.current.stage : 1;
+      specialSceneStageRef.current = { raidId, stage: Math.max(held, stage) };
+      scenePhaseNo = specialSceneStageRef.current.stage;
+    }
     return {
       status: state.raid.status,
-      phaseNo: state.raid.phase?.phase_no ?? null,
+      phaseNo: scenePhaseNo,
       patternRunId: state.combat.active_pattern?.run_id ?? null,
       patternType: state.combat.active_pattern?.pattern_type ?? null,
       inscriptionId: state.inscription?.id ?? null,
@@ -176,7 +190,7 @@ export default function RaidBroadcastPage() {
       groggyActive: Boolean(state.combat.groggy_active),
       enrageActive: Boolean(state.combat.enrage_active),
     };
-  }, [state]);
+  }, [state, raidId]);
   const handleScenePlaying = useCallback((scene: { playing: boolean }) => {
     audioEngineRef.current?.setDucked(scene.playing);
   }, []);
@@ -375,6 +389,39 @@ export default function RaidBroadcastPage() {
     [state, correctedNow],
   );
 
+  // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스는 「매혹까지 MM:SS」로 보여 주고, 격돌·주문 각인 중에는 시간을 멈춰 보인다.
+  const specialBoss = publicRaidSpecialBoss(state?.raid.special_v1);
+  const specialRunning = state?.raid.status === 'ACTIVE' || state?.raid.status === 'PAUSED';
+  const specialFrozen = state?.raid.status === 'ACTIVE'
+    && (Boolean(state?.clash?.session?.frozen) || Boolean(state?.inscription?.frozen));
+  const heldTimer = useHeldValue(timer, Boolean(specialBoss) && specialFrozen);
+  const shownTimer = specialBoss && specialRunning
+    ? { label: `${specialBoss.ending_title}까지`, value: heldTimer.value }
+    : timer;
+  // 학생 화면이 모두 닫혀 있어도 시간이 끝나면 선생님 화면이 끝낸다 (서버가 시간을 다시 확인한다).
+  const specialEndsAtMs = state?.raid.ends_at ? Date.parse(state.raid.ends_at) : Number.NaN;
+  const specialExpired = Boolean(specialBoss)
+    && state?.raid.status === 'ACTIVE'
+    && !specialFrozen
+    && Number.isFinite(specialEndsAtMs)
+    && specialEndsAtMs <= correctedNow;
+  useEffect(() => {
+    if (!specialExpired) return;
+    let cancelled = false;
+    const check = async () => {
+      const result = await raidAdminRpc.checkSpecialTimeout(supabase, raidId);
+      if (!cancelled && result.success !== false && result.data.ended) void broadcastQuery.refetch();
+    };
+    void check();
+    const timerId = window.setInterval(() => void check(), 3000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timerId);
+    };
+    // broadcastQuery.refetch 는 바뀌지 않는 함수라 의존성에서 뺀다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [specialExpired, raidId]);
+
   const toggleFullscreen = async () => {
     try {
       if (document.fullscreenElement) {
@@ -532,8 +579,8 @@ export default function RaidBroadcastPage() {
           </div>
 
           <div className="mx-auto w-[160px] rounded-card-lg border border-cyan-300/25 bg-[#06111e]/82 px-5 py-4 text-center shadow-[0_0_30px_rgba(34,211,238,0.08)] backdrop-blur-md">
-            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-100">{timer.label}</div>
-            <div className="mt-1 font-mono text-3xl font-black tabular-nums text-white lg:text-4xl">{timer.value}</div>
+            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-100">{shownTimer.label}</div>
+            <div className="mt-1 font-mono text-3xl font-black tabular-nums text-white lg:text-4xl">{shownTimer.value}</div>
           </div>
 
           <div className="absolute right-5 top-5 lg:right-7 lg:top-7">
@@ -552,6 +599,8 @@ export default function RaidBroadcastPage() {
             <div className="rounded-full border border-white/20 bg-black/55 px-3 py-1 text-xs font-black text-white backdrop-blur">
               PHASE {raid.phase?.phase_no ?? 1}
             </div>
+            {/* RAID_SPECIAL_BOSS_V1_20261208: 지금 페이즈의 가호 */}
+            <SpecialBossWardChip config={specialBoss} stage={raidSpecialStage(specialBoss, Number(raid.hp_ratio), raid.phase?.phase_no ?? null)} />
             {combat.enrage_active && (
               <div className="rounded-full border border-red-300/45 bg-red-600/25 px-3 py-1 text-xs font-black text-red-100 shadow-[0_0_22px_rgba(239,68,68,0.25)]">
                 🔥 광폭화
@@ -641,12 +690,14 @@ export default function RaidBroadcastPage() {
           </button>
         </div>
 
-        {raid.status !== 'ACTIVE' && <BroadcastStatusOverlay status={raid.status} endReason={raid.end_reason} />}
+        {raid.status !== 'ACTIVE' && <BroadcastStatusOverlay status={raid.status} endReason={raid.end_reason} special={specialBoss} />}
         {/* RAID_LOOT_V1_2_BROADCAST_20261018: 토벌 성공 후 전리품 획득식 (완료 오버레이보다 위) */}
-        {(raid.status === 'COMPLETED' || raid.status === 'ARCHIVED') && (
+        {/* RAID_SPECIAL_BOSS_V1_20261208: 「실패 후 전리품」을 켠 스페셜 보스는 실패해도 획득식을 연다 */}
+        {(raid.status === 'COMPLETED' || raid.status === 'ARCHIVED' || (raid.status === 'FAILED' && specialBoss?.loot_on_failure === true)) && (
           <RaidLootBroadcastLayer
             raidId={raidId}
             raidStatus={raid.status}
+            allowFailed={specialBoss?.loot_on_failure === true}
             onCue={(cue) => { if (audioEnabled) audioEngineRef.current?.playLootCue(cue); }}
           />
         )}
@@ -1070,9 +1121,13 @@ function runtimeTargets(value: unknown): RuntimeTarget[] {
   return value.map(runtimeTarget).filter((item): item is RuntimeTarget => item !== null);
 }
 
-function BroadcastStatusOverlay({ status, endReason }: { status: RaidStatus; endReason: string | null }) {
+function BroadcastStatusOverlay({ status, endReason, special = null }: { status: RaidStatus; endReason: string | null; special?: RaidSpecialBossConfig | null }) {
   if (status === 'ACTIVE') return null;
-  const view = {
+  // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스 실패 = 엔딩 이름으로 보여 준다
+  const specialFailed = special && status === 'FAILED'
+    ? ['🌹', `「${special.ending_title}」`, endReason === 'TIME_UP' ? '시간이 다 되었습니다.' : failureDescription(endReason)]
+    : null;
+  const view = specialFailed ?? {
     DRAFT: ['🛠', '중계 준비 중', 'Raid 초안 상태입니다.'],
     LOBBY_OPEN: ['🚪', '모험가 집결 중', '로비가 열려 있습니다.'],
     PAUSED: ['⏸', '레이드 일시정지', '운영국에서 전투를 잠시 정지했습니다.'],
@@ -1141,7 +1196,7 @@ function patternIcon(type: string) {
 
 function failureDescription(reason: string | null) {
   if (reason === 'BARRIER_COLLAPSE') return '공명방벽이 완전히 붕괴했습니다.';
-  if (reason === 'TIME_EXPIRED') return '제한시간이 종료되었습니다.';
+  if (reason === 'TIME_EXPIRED' || reason === 'TIME_UP') return '제한시간이 종료되었습니다.';
   return 'Raid가 종료되었습니다.';
 }
 

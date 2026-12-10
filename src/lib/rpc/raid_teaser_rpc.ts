@@ -68,6 +68,8 @@ export interface RaidTeaserEvent {
   title: string;
   config: RaidTeaserConfig;
   step_states: Record<string, RaidTeaserStepState>;
+  /** RAID_TEASER_TEST_20261207: 테스트 활성화 기록(테스트 계정에게만 보임) */
+  test_step_states?: Record<string, RaidTeaserStepState>;
   current_step: number;
   ended_at: string | null;
   created_at: string;
@@ -77,9 +79,12 @@ export interface RaidTeaserEvent {
 export interface RaidTeaserTeacherList {
   classroom_id: number;
   student_count: number;
+  /** RAID_TEASER_TEST_20261207: 이 학급의 테스트 계정 수 */
+  test_student_count?: number;
   events: RaidTeaserEvent[];
   activated_step?: number;
   mail_sent?: number;
+  test?: boolean;
 }
 
 export interface RaidTeaserMomentState {
@@ -125,10 +130,13 @@ export const raidTeaserRpc = {
     callRpc<RaidTeaserTeacherList>(supabase, 'teacher_save_raid_teaser', {
       p_classroom_id: classroomId, p_event_key: eventKey, p_title: title, p_config: config,
     }),
-  activate: (supabase: SupabaseClient, eventId: number, step: number, force = false) =>
-    callRpc<RaidTeaserTeacherList>(supabase, 'teacher_activate_raid_teaser_step', { p_event_id: eventId, p_step: step, p_force: force }),
-  reset: (supabase: SupabaseClient, eventId: number, step: number) =>
-    callRpc<RaidTeaserTeacherList>(supabase, 'teacher_reset_raid_teaser_step', { p_event_id: eventId, p_step: step }),
+  /** test = true면 테스트 계정에게만(우편도 테스트 계정에게만) */
+  activate: (supabase: SupabaseClient, eventId: number, step: number, force = false, test = false) =>
+    callRpc<RaidTeaserTeacherList>(supabase, 'teacher_activate_raid_teaser_step_v2', { p_event_id: eventId, p_step: step, p_force: force, p_test: test }),
+  reset: (supabase: SupabaseClient, eventId: number, step: number, test = false) =>
+    callRpc<RaidTeaserTeacherList>(supabase, 'teacher_reset_raid_teaser_step_v2', { p_event_id: eventId, p_step: step, p_test: test }),
+  clearTests: (supabase: SupabaseClient, eventId: number) =>
+    callRpc<RaidTeaserTeacherList>(supabase, 'teacher_clear_raid_teaser_tests', { p_event_id: eventId }),
   setEnded: (supabase: SupabaseClient, eventId: number, ended: boolean) =>
     callRpc<RaidTeaserTeacherList>(supabase, 'teacher_set_raid_teaser_ended', { p_event_id: eventId, p_ended: ended }),
   moment: (supabase: SupabaseClient, raidId: number) =>

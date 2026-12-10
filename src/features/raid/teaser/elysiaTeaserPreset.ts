@@ -30,7 +30,7 @@ export const ELYSIA_TEASER_PRESET: RaidTeaserConfig = {
         kicker: '관측 기록 · 미확인',
         title: '이번에 찾아오는 것은, 짐승이 아니다.',
         body: '차원의 경계 너머, 달빛이 붉게 물들기 시작했다.\n누군가 아주 오랜 잠에서 깨어나고 있다.',
-        image_url: `${TEASER}T2_moon_halo.png`,
+        image_url: `${TEASER}T2_moon_halo.webp`,
       },
     },
     {
@@ -72,7 +72,7 @@ export const ELYSIA_TEASER_PRESET: RaidTeaserConfig = {
       note: '누르는 순간 중계 화면(이미지·목소리·자막)과 학생 화면(이미지·글)에 동시에 한 번 나옵니다. 다시 볼 수 없어요. 중계 화면이 열려 있고 「사운드 활성화」가 켜져 있는지 먼저 확인하세요.',
       moment: {
         kicker: '…어디선가 들려오는 목소리',
-        image_url: `${TEASER}T4_rose_hand.png`,
+        image_url: `${TEASER}T4_rose_hand.webp`,
         voice_url: `${ASSET}Voice_Elisea/S17-혼잣말.mp3`,
         subtitle: '아우렐칸, 그 아이가… 쓰러졌다고요?\n어떤 아이들일까… 오랜만에… 흥미가 생기네요.',
         text: '아우렐칸, 그 아이가… 쓰러졌다고요?\n어떤 아이들일까…\n오랜만에… 흥미가 생기네요.',
@@ -90,9 +90,9 @@ export const ELYSIA_TEASER_PRESET: RaidTeaserConfig = {
         body: [
           '{name} 님께.',
           '',
-          `${TEASER}T5_invitation.png`,
+          `${TEASER}T5_invitation.webp`,
           '',
-          `${TEASER}T5_letter.png`,
+          `${TEASER}T5_letter.webp`,
           '',
           `${TEASER}T6_darkness.png`,
           '',

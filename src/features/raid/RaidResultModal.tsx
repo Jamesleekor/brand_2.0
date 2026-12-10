@@ -102,7 +102,8 @@ export function RaidResultModal({
             <>
               <RaidFinisherCard result={result} />
               {/* RAID_LOOT_V1_2_RESULT_SECTION_20261018: 공개된 전리품만 표시 */}
-              {result.raid.status === 'COMPLETED' || result.raid.status === 'ARCHIVED' ? <RaidLootResultSection raidId={raidId} /> : null}
+              {/* RAID_SPECIAL_BOSS_V1_20261208: 실패한 레이드도 확인한다 — 획득식이 열린 경우(스페셜 보스)에만 보인다 */}
+              {result.raid.status === 'COMPLETED' || result.raid.status === 'ARCHIVED' || result.raid.status === 'FAILED' ? <RaidLootResultSection raidId={raidId} /> : null}
               {tab === 'ranking' ? <RankingTable result={result} /> : <MyBattleRecord result={result} />}
             </>
           )}

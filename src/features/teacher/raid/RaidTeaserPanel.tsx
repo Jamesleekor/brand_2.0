@@ -16,7 +16,8 @@ import {
   type RaidTeaserTeacherList,
 } from '@/lib/rpc/raid_teaser_rpc';
 import { ELYSIA_TEASER_KEY, ELYSIA_TEASER_PRESET, ELYSIA_TEASER_TITLE } from '@/features/raid/teaser/elysiaTeaserPreset';
-import { TeaserCardView, TeaserMomentScreen, TeaserRoseIcon, TeaserStyles } from '@/features/raid/teaser/TeaserVisuals';
+import { RosePetalsLayer, TeaserCardView, TeaserMomentScreen, TeaserRoseIcon, TeaserStyles } from '@/features/raid/teaser/TeaserVisuals';
+import { MailRichBody } from '@/features/mail/MailRichBody';
 
 const KIND_LABEL: Record<RaidTeaserStepKind, string> = {
   AMBIENT: '🌹 홈 꽃잎·닫힌 장미',
@@ -106,7 +107,8 @@ export default function RaidTeaserPanel() {
       </div>
 
       {events.map((event) => (
-        <TeaserEventCard key={event.id} event={event} studentCount={query.data.student_count} classroomId={classroomId} onData={apply} />
+        <TeaserEventCard key={event.id} event={event} studentCount={query.data.student_count} testStudentCount={query.data.test_student_count ?? null}
+          classroomId={classroomId} onData={apply} />
       ))}
     </div>
   );
@@ -115,15 +117,25 @@ export default function RaidTeaserPanel() {
 function TeaserEventCard({
   event,
   studentCount,
+  testStudentCount,
   classroomId,
   onData,
 }: {
   event: RaidTeaserEvent;
   studentCount: number;
+  /** RAID_TEASER_TEST_20261207: 서버가 테스트 모드를 지원하면 숫자(0일 수도 있음), 아니면 null */
+  testStudentCount: number | null;
   classroomId: number;
   onData: (data: RaidTeaserTeacherList) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  // RAID_TEASER_TEST_20261207: 테스트 모드 — 테스트 계정에게만 보이고, 우편도 테스트 계정에게만 간다
+  const testSupported = testStudentCount !== null;
+  // 실수로 학생 전원에게 보내지 않도록 처음에는 테스트 모드가 켜져 있다 (실제 활성화는 체크를 끈 뒤에만)
+  const [testMode, setTestMode] = useState(true);
+  const testing = testSupported && testMode;
+  const statesOf = (no: number) => (testing ? event.test_step_states ?? {} : event.step_states)[String(no)] ?? null;
+  const testCount = Object.keys(event.test_step_states ?? {}).length;
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const steps = useMemo(() => [...(event.config.steps ?? [])].sort((a, b) => a.no - b.no), [event.config.steps]);
   const ended = Boolean(event.ended_at);
@@ -143,7 +155,18 @@ function TeaserEventCard({
   };
 
   const activate = (step: RaidTeaserStep, force = false) => {
-    const state = event.step_states[String(step.no)];
+    const state = statesOf(step.no);
+    if (testing) {
+      const testText = `🧪 테스트: Step ${step.no} 「${step.label}」을(를) 테스트 계정 ${testStudentCount}명에게만 활성화할까요?\n\n`
+        + '· 실제 학생들에게는 보이지 않습니다.\n'
+        + (step.kind === 'MAIL' ? '· 우편은 테스트 계정에게만 갑니다.\n' : '')
+        + (step.kind === 'MOMENT' ? '· 열려 있는 중계 화면에서도 재생됩니다(리허설).\n' : '')
+        + '· 테스트가 끝나면 [테스트 기록 모두 지우기]를 눌러 주세요.';
+      if (!window.confirm(testText)) return;
+      void run(() => raidTeaserRpc.activate(supabase, event.id, step.no, false, true), (data) =>
+        step.kind === 'MAIL' ? `🧪 테스트 우편 ${data.mail_sent ?? 0}통을 테스트 계정에게 보냈습니다.` : `🧪 Step ${step.no}을(를) 테스트 계정에게만 활성화했습니다.`);
+      return;
+    }
     let confirmText = `Step ${step.no} 「${step.label}」을(를) 지금 활성화할까요?`;
     if (step.kind === 'MAIL') {
       confirmText += `\n\n· 학생 ${studentCount}명에게 「${step.mail?.title ?? ''}」 우편이 바로 발송됩니다.`;
@@ -163,11 +186,20 @@ function TeaserEventCard({
   };
 
   const reset = (step: RaidTeaserStep) => {
+    if (testing) {
+      void run(() => raidTeaserRpc.reset(supabase, event.id, step.no, true), () => `🧪 Step ${step.no}의 테스트 기록을 지웠습니다.`);
+      return;
+    }
     const text = step.kind === 'MAIL'
       ? `Step ${step.no}의 활성화 기록을 지울까요?\n(이미 보낸 우편은 회수되지 않습니다. 우편함 관리에서 따로 회수하세요.)`
       : `Step ${step.no}의 활성화를 되돌릴까요? 학생 화면에서 이 스텝의 효과·카드가 사라집니다.`;
     if (!window.confirm(text)) return;
     void run(() => raidTeaserRpc.reset(supabase, event.id, step.no), () => `Step ${step.no}을(를) 되돌렸습니다.`);
+  };
+
+  const clearTests = () => {
+    if (!window.confirm('테스트 기록을 모두 지울까요? 테스트 계정 화면의 효과·카드가 사라집니다. (테스트 우편은 우편함 관리에서 따로 회수하세요)')) return;
+    void run(() => raidTeaserRpc.clearTests(supabase, event.id), () => '🧪 테스트 기록을 모두 지웠습니다.');
   };
 
   const saveStep = async (next: RaidTeaserStep) => {
@@ -198,9 +230,11 @@ function TeaserEventCard({
         <div className="flex flex-wrap items-center gap-1.5">
           {steps.map((step) => {
             const on = Boolean(event.step_states[String(step.no)]);
+            const testOn = Boolean((event.test_step_states ?? {})[String(step.no)]);
             return (
-              <span key={step.no} className={cn('flex h-7 min-w-7 items-center justify-center rounded-full border px-2 text-xs font-black',
-                on ? 'border-rose-200 bg-rose-500/40 text-white' : 'border-white/15 bg-black/30 text-white/50')}>
+              <span key={step.no} title={testOn ? '테스트로 활성화됨' : undefined}
+                className={cn('flex h-7 min-w-7 items-center justify-center rounded-full border px-2 text-xs font-black',
+                  on ? 'border-rose-200 bg-rose-500/40 text-white' : testOn ? 'border-dashed border-amber-300 bg-amber-500/15 text-amber-100' : 'border-white/15 bg-black/30 text-white/50')}>
                 {step.no}
               </span>
             );
@@ -213,12 +247,35 @@ function TeaserEventCard({
       </div>
       {message && <div className={cn('mt-2 text-sm font-black', message.tone === 'ok' ? 'text-emerald-200' : 'text-red-200')}>{message.text}</div>}
 
+      {/* RAID_TEASER_TEST_20261207: 테스트 모드 */}
+      {testSupported && (
+        <div className={cn('mt-3 flex flex-wrap items-center gap-3 rounded-card-md border px-3 py-2',
+          testing ? 'border-amber-300/60 bg-amber-500/15' : 'border-white/12 bg-black/25')}>
+          <label className="flex items-center gap-2 text-sm font-black text-amber-100">
+            <input type="checkbox" className="h-4 w-4 accent-amber-400" checked={testMode} onChange={(e) => setTestMode(e.target.checked)} />
+            🧪 테스트 모드
+          </label>
+          <span className="text-xs font-bold text-amber-50/90">
+            {testing
+              ? `켜짐 — 활성화하면 테스트 계정 ${testStudentCount}명에게만 보이고, 우편도 테스트 계정에게만 갑니다. 실제 학생은 그대로예요.`
+              : `테스트 계정 ${testStudentCount}명으로 미리 확인할 때 켜세요.`}
+          </span>
+          {testCount > 0 && (
+            <button type="button" disabled={busy} onClick={clearTests}
+              className="ml-auto rounded-card-md border border-amber-300/50 px-3 py-1 text-xs font-black text-amber-100 disabled:opacity-50">
+              테스트 기록 모두 지우기 ({testCount})
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="mt-4 space-y-3">
         {steps.map((step) => (
           <TeaserStepRow
             key={step.no}
             step={step}
-            state={event.step_states[String(step.no)] ?? null}
+            state={statesOf(step.no)}
+            testing={testing}
             disabled={busy || ended}
             onActivate={(force) => activate(step, force)}
             onReset={() => reset(step)}
@@ -233,6 +290,7 @@ function TeaserEventCard({
 function TeaserStepRow({
   step,
   state,
+  testing,
   disabled,
   onActivate,
   onReset,
@@ -240,6 +298,8 @@ function TeaserStepRow({
 }: {
   step: RaidTeaserStep;
   state: RaidTeaserEvent['step_states'][string] | null;
+  /** RAID_TEASER_TEST_20261207: 테스트 모드면 버튼·상태를 테스트 기준으로 */
+  testing: boolean;
   disabled: boolean;
   onActivate: (force: boolean) => void;
   onReset: () => void;
@@ -248,7 +308,7 @@ function TeaserStepRow({
   const [editing, setEditing] = useState(false);
   const [preview, setPreview] = useState(false);
   const on = Boolean(state);
-  const mailSent = step.kind === 'MAIL' && on;
+  const mailSent = step.kind === 'MAIL' && on && !testing;
 
   return (
     <div className={cn('rounded-card-md border p-3', on ? 'border-rose-300/40 bg-rose-950/25' : 'border-white/12 bg-black/25')}>
@@ -261,16 +321,15 @@ function TeaserStepRow({
           </div>
           {step.when && <div className="mt-1 text-xs font-black text-amber-100">⏰ {step.when}</div>}
           {step.note && <div className="mt-1 text-xs font-bold leading-5 text-white/75">{step.note}</div>}
-          <div className={cn('mt-1 text-xs font-black', on ? 'text-emerald-200' : 'text-white/45')}>
+          <div className={cn('mt-1 text-xs font-black', on ? (testing ? 'text-amber-200' : 'text-emerald-200') : 'text-white/45')}>
+            {testing && <span className="mr-1">🧪 테스트:</span>}
             {on
               ? `✅ 활성화됨 · ${formatTime(state?.activated_at)}${(state?.count ?? 0) > 1 ? ` (${state?.count}번째)` : ''}${step.kind === 'MAIL' ? ` · 우편 ${state?.mail_sent ?? 0}통` : ''}`
               : '대기 중'}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {(step.kind === 'CARD' || step.kind === 'MOMENT') && (
-            <button type="button" onClick={() => setPreview(true)} className="rounded-card-md border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-black text-white">▶ 미리보기</button>
-          )}
+          <button type="button" onClick={() => setPreview(true)} className="rounded-card-md border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-black text-white">▶ 미리보기</button>
           <button type="button" onClick={() => setEditing((v) => !v)} className="rounded-card-md border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-black text-white">
             {editing ? '편집 닫기' : '✏ 내용 고치기'}
           </button>
@@ -279,8 +338,10 @@ function TeaserStepRow({
           ) : (
             <button type="button" disabled={disabled} onClick={() => onActivate(false)}
               className={cn('rounded-card-md border px-4 py-1.5 text-sm font-black disabled:cursor-not-allowed disabled:opacity-50',
-                on ? 'border-rose-200/40 bg-rose-500/15 text-rose-50' : 'border-rose-200/70 bg-rose-500/40 text-white shadow-[0_0_16px_rgba(244,63,94,0.35)]')}>
-              {on ? '다시 활성화' : '활성화'}
+                testing
+                  ? 'border-dashed border-amber-300/70 bg-amber-500/25 text-amber-50'
+                  : on ? 'border-rose-200/40 bg-rose-500/15 text-rose-50' : 'border-rose-200/70 bg-rose-500/40 text-white shadow-[0_0_16px_rgba(244,63,94,0.35)]')}>
+              {testing ? (on ? '🧪 테스트 다시' : '🧪 테스트 활성화') : on ? '다시 활성화' : '활성화'}
             </button>
           )}
           {on && <button type="button" disabled={disabled} onClick={onReset} className="text-xs font-black text-red-200 disabled:opacity-50">되돌리기</button>}
@@ -301,6 +362,13 @@ function TeaserStepRow({
       )}
       {preview && step.kind === 'MOMENT' && (
         <MomentPreview step={step} onClose={() => setPreview(false)} />
+      )}
+      {/* RAID_TEASER_TEST_20261207: 꽃잎·장미, 우편도 미리보기 */}
+      {preview && (step.kind === 'AMBIENT' || step.kind === 'GATE') && (
+        <AmbientPreview step={step} onClose={() => setPreview(false)} />
+      )}
+      {preview && step.kind === 'MAIL' && step.mail && (
+        <MailPreview mail={step.mail} onClose={() => setPreview(false)} />
       )}
     </div>
   );
@@ -458,6 +526,47 @@ function StepEditor({ step, onSave }: { step: RaidTeaserStep; onSave: (next: Rai
           {saving ? '저장 중…' : '이 스텝 저장'}
         </button>
         <button type="button" onClick={() => setDraft(step)} className="rounded-card-md border border-white/15 px-3 py-1.5 text-xs font-black text-white/80">되돌리기</button>
+      </div>
+    </div>
+  );
+}
+
+/** RAID_TEASER_TEST_20261207: 학생 홈 화면 미리보기(꽃잎 + 레이드관문 장미) */
+function AmbientPreview({ step, onClose }: { step: RaidTeaserStep; onClose: () => void }) {
+  const rose = step.kind === 'GATE' ? 'OPEN' : 'CLOSED';
+  return (
+    <div className="fixed inset-0 z-[120] bg-[radial-gradient(circle_at_50%_0%,#1d1530,#07060d_70%)]" onClick={onClose}>
+      <TeaserStyles />
+      <RosePetalsLayer className="z-[121]" />
+      <div className="relative z-[122] mx-auto mt-24 max-w-md px-4 text-center" onClick={(event) => event.stopPropagation()}>
+        <div className="text-xs font-black tracking-[0.3em] text-white/60">학생 홈 화면 미리보기</div>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {['🔮 차원관문', 'RAID', '🧭 편린 원정대'].map((label) => (
+            <span key={label} className="flex h-10 items-center justify-center gap-1 rounded-full border border-yellow-300/45 bg-yellow-400/10 text-xs font-black text-yellow-100">
+              {label === 'RAID' ? <><TeaserRoseIcon state={rose} size={16} /> 레이드관문</> : label}
+            </span>
+          ))}
+        </div>
+        <div className="mt-4 text-sm font-bold text-white/80">{step.gate_label}</div>
+        <button type="button" onClick={onClose} className="mt-8 rounded-full border border-white/30 px-6 py-2 text-sm font-black text-white">닫기</button>
+      </div>
+    </div>
+  );
+}
+
+/** RAID_TEASER_TEST_20261207: 우편 미리보기(학생 우편함과 같은 방식으로 이미지 표시, {name} = 테스트요원) */
+function MailPreview({ mail, onClose }: { mail: NonNullable<RaidTeaserStep['mail']>; onClose: () => void }) {
+  const fill = (text: string) => text.split('{name}').join('테스트요원');
+  return (
+    <div className="fixed inset-0 z-[120] overflow-y-auto bg-black/80 px-4 py-6" onClick={onClose}>
+      <div className="mx-auto w-full max-w-[560px] rounded-card-lg border border-white/15 bg-bg-card p-4 text-white" onClick={(event) => event.stopPropagation()}>
+        <div className="text-[11px] font-black tracking-[0.2em] text-white/50">우편 미리보기 · 받는 학생: 테스트요원</div>
+        <div className="mt-2 text-sm font-black text-amber-100">✉ {mail.sender_name}</div>
+        <div className="mt-1 text-lg font-black">{fill(mail.title)}</div>
+        <div className="mt-3 border-t border-white/10 pt-3 text-sm leading-7">
+          <MailRichBody text={fill(mail.body)} allowImagePreviews />
+        </div>
+        <div className="mt-4 text-center"><button type="button" onClick={onClose} className="rounded-full border border-white/30 px-6 py-2 text-sm font-black">닫기</button></div>
       </div>
     </div>
   );

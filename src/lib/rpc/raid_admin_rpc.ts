@@ -182,6 +182,8 @@ export interface TeacherRaidBroadcastState {
     id: number; title: string; boss_name: string; boss_element: RaidElement; status: RaidStatus;
     max_hp: number; current_hp: number; hp_ratio: number; damage_coefficient: number;
     lobby_open_at: string | null; starts_at: string | null; ends_at: string | null; completed_at: string | null; end_reason: string | null;
+    // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스 규칙(꺼져 있으면 null)
+    special_v1?: Record<string, unknown> | null;
     phase: { id: number; phase_no: number; image_url: string | null; loop_video_url: string | null; visual: RaidVisualConfigV1 | null; targeting?: RaidTargetingPublicConfig | null } | null;
   };
   combat: {
@@ -363,6 +365,12 @@ export const raidAdminRpc = {
 
   broadcastState: (supabase: SupabaseClient, raidId: number) =>
     callRpc<TeacherRaidBroadcastState>(supabase, 'teacher_get_raid_broadcast_state', {
+      p_raid_id: raidId,
+    }),
+
+  // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스 제한 시간이 끝났으면 토벌 실패로 끝낸다 (학생 화면이 모두 닫혀 있을 때 대비)
+  checkSpecialTimeout: (supabase: SupabaseClient, raidId: number) =>
+    callRpc<{ raid_id: number; ended: boolean; busy?: boolean; status?: RaidStatus }>(supabase, 'teacher_check_raid_special_timeout', {
       p_raid_id: raidId,
     }),
 
