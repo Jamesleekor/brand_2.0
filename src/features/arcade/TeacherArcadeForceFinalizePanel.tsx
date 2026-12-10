@@ -135,5 +135,6 @@ function gameLabel(code: string, fallback: string) {
   if (code === 'focus_reaction_01') return 'Game #01 · 집중 반응';
   if (code === 'pure_reaction_02') return 'Game #02 · 순수 반응속도';
   if (code === 'starlink_04') return 'Game #04 · 스타링크';
+  if (code === 'cheongong_05') return 'Game #05 · 천공 미궁';
   return fallback;
 }

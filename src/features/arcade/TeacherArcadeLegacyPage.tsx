@@ -387,7 +387,7 @@ function AuditTable({ periodStatus, rows, invalidateTarget, invalidationReason, 
 }
 
 function StatusPill({ status }: { status: string }) { const label: Record<string, string> = { DRAFT: '초안', ACTIVE: '진행 중', VERIFICATION: '인증 중', READY_TO_FINALIZE: '확정 대기', FINALIZED: '확정', VERIFIED: '인정됨', REJECTED: '거절됨', PLAYING: '진행 중', COUNTDOWN: '준비 중', SUBMITTING: '검증 중' }; const color = status === 'FINALIZED' || status === 'VERIFIED' ? 'bg-success/15 text-success' : status === 'REJECTED' ? 'bg-warning/15 text-warning' : status === 'DRAFT' ? 'bg-bg-card text-text-secondary' : 'bg-brand-primary/15 text-brand-primary'; return <span className={`rounded-pill px-2 py-0.5 text-[10px] font-black ${color}`}>{label[status] ?? status}</span>; }
-function arcadeGameLabel(code: string) { return code === 'starlink_04' ? 'Game #04 · 스타링크' : code === 'pure_reaction_02' ? 'Game #02 · 순수 반응속도' : 'Game #01 · 집중 반응'; }
+function arcadeGameLabel(code: string) { return code === 'cheongong_05' ? 'Game #05 · 천공 미궁' : code === 'starlink_04' ? 'Game #04 · 스타링크' : code === 'pure_reaction_02' ? 'Game #02 · 순수 반응속도' : 'Game #01 · 집중 반응'; }
 
 function koreaDateString() { const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()); const value = (type: string) => parts.find((part) => part.type === type)?.value ?? ''; return `${value('year')}-${value('month')}-${value('day')}`; }
 function nextMonthStart(yearMonth: string) { const [year, month] = yearMonth.split('-').map(Number); const date = new Date(Date.UTC(year, month, 1)); return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-01`; }
