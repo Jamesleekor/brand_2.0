@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 
 import type { RaidBattleState } from '@/lib/rpc/raid_student_rpc';
 import { cn } from '@/lib/utils/cn';
+import { squadHudElementBp, squadHudResonance } from '@/features/raid/squad/raidSquadHud'; // RAID_SQUAD_V1_20261211
 import { describeHudPattern, type HudBox, type HudPatternInfo, type HudTone, type HudV3Layout } from '@/features/raid/hud/hudLayout';
 
 const HUD_STORAGE_KEY = 'brand.raidHud';
@@ -344,7 +345,7 @@ function HudPlayerFrame({ box, resonance, elementBp, critBp, totalDamage }: {
         </div>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 11, color: C.muted, whiteSpace: 'nowrap' }}>
-            공명력 <b style={{ color: '#fff' }}>{formatNumber(resonance)}</b> · 속성 <b style={{ color: C.team }}>×{(elementBp / 10000).toFixed(2)}</b> · 치명 <b style={{ color: '#ffe08a' }}>{(critBp / 100).toFixed(0)}%</b>
+            공명력 <b style={{ color: '#fff' }}>{formatNumber(resonance)}</b>{elementBp > 0 ? <> · 속성 <b style={{ color: C.team }}>×{(elementBp / 10000).toFixed(2)}</b></> : <> · 스쿼드</>} · 치명 <b style={{ color: '#ffe08a' }}>{(critBp / 100).toFixed(0)}%</b>
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 1 }}>
             <div style={{ fontSize: 11, color: C.muted }}>누적 피해</div>
@@ -512,8 +513,8 @@ export function HudV3Overlay({
 
       <HudPlayerFrame
         box={layout.player}
-        resonance={Number(state.me.raid_power)}
-        elementBp={Number(state.me.element_multiplier_bp ?? 10000)}
+        resonance={squadHudResonance(state.me)}
+        elementBp={squadHudElementBp(state.me)}
         critBp={Number(state.me.final_crit_bp)}
         totalDamage={totalDamage}
       />

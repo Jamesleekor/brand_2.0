@@ -19,6 +19,7 @@ import RaidTargetingEditor from '@/features/teacher/raid/RaidTargetingEditor';
 import RaidHudLayoutEditor from '@/features/teacher/raid/RaidHudLayoutEditor';
 import RaidSceneCinematicEditor from '@/features/teacher/raid/RaidSceneCinematicEditor'; // RAID_SCENE_CINEMATICS_V1_20261205
 import RaidTeaserPanel from '@/features/teacher/raid/RaidTeaserPanel'; // RAID_TEASER_20261207
+import RaidSquadRuleToggle from '@/features/teacher/raid/RaidSquadRuleToggle'; // RAID_SQUAD_V1_20261211
 import RaidSpecialRulesCard from '@/features/teacher/raid/RaidSpecialRulesCard'; // RAID_SPECIAL_BOSS_V1_20261208
 // RAID_BOSS_TYPE_V2_20261104
 import type { RaidTargetingMode } from '@/features/raid/targeting/raidTargeting';
@@ -952,6 +953,16 @@ export default function RaidControlPage() {
                       raidStatus={detail.raid.status}
                       raidMetadata={detail.raid.metadata ?? {}}
                       raidMaxHp={detail.raid.max_hp}
+                      onSaved={() => void detailQuery.refetch()}
+                    />
+                  ) : null}
+
+                  {/* RAID_SQUAD_V1_20261211: 스쿼드 규칙 켜기/끄기 */}
+                  {pageTab === 'RULES' ? (
+                    <RaidSquadRuleToggle
+                      raidId={detail.raid.id}
+                      raidStatus={detail.raid.status}
+                      metadata={detail.raid.metadata as Record<string, unknown> | null | undefined}
                       onSaved={() => void detailQuery.refetch()}
                     />
                   ) : null}

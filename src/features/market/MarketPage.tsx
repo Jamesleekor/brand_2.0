@@ -14,6 +14,7 @@ import SecondaryJobsPanel from '@/features/market/SecondaryJobsPanel';
 import PublicJobRequestsPanel from '@/features/market/PublicJobRequestsPanel';
 import SecondaryJobServicesPanel from '@/features/market/SecondaryJobServicesPanel';
 import { StudentInventoryPanel, StudentMarketStorePanel } from '@/features/market/StudentInventoryMarketPanel';
+import { RaidSquadShopCard } from '@/features/raid/squad/RaidSquadUnlockCard'; // RAID_SQUAD_V1_20261211
 import StudentItemHistoryPanel from '@/features/market/StudentItemHistoryPanel';
 import CosmeticPage from '@/features/cosmetic/CosmeticPage';
 
@@ -90,7 +91,7 @@ export default function MarketPage() {
       )}
 
       <div className="px-4 pt-4">
-        {currentTab === 'store' && <StudentMarketStorePanel />}
+        {currentTab === 'store' && <><RaidSquadShopCard /><StudentMarketStorePanel /></>}
         {currentTab === 'cosmetics' && <CosmeticPage embedded />}
         {currentTab === 'inventory' && <StudentInventoryPanel />}
         {currentTab === 'history' && <StudentItemHistoryPanel />}

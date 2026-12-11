@@ -24,7 +24,7 @@ import {
 import { cn } from '@/lib/utils/cn';
 import { useRaidLobbyRealtime } from '@/features/raid/hooks/useRaidLobbyRealtime';
 // RAID_ELEMENT_V1_20261017
-import RaidElementLobbyCard from '@/features/raid/RaidElementLobbyCard';
+import RaidSquadLobbyGate from '@/features/raid/squad/RaidSquadLobbyGate'; // RAID_SQUAD_V1_20261211
 // RAID_INSCRIPTION_LOBBY_PRACTICE_20261119: 로비가 열렸을 때만 주문 각인 연습
 import LobbyInscriptionPractice from '@/features/raid/inscription/LobbyInscriptionPractice';
 
@@ -399,7 +399,7 @@ export default function RaidLobbyPage() {
         </main>
 
         <aside className="relative z-20 flex min-h-[520px] flex-col border-l border-cyan-300/20 bg-[#07111f]/92 backdrop-blur xl:min-h-0">
-          <RaidElementLobbyCard raidId={raidId} status={snapshot.raid.status} bossElement={snapshot.raid.boss_element} />
+          <RaidSquadLobbyGate raidId={raidId} status={snapshot.raid.status} bossElement={snapshot.raid.boss_element} />
           <div className="border-b border-cyan-300/20 p-4">
             <div className="text-xs font-black uppercase tracking-[0.16em] text-cyan-100">
               관문 대화

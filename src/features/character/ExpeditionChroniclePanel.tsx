@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { LoadingSpinner } from '@/components/shared/components';
 import { LuxuryShopSectionV2 } from './expedition/LuxuryShopSectionV2';
+import { RaidSquadLuxuryCard } from '@/features/raid/squad/RaidSquadUnlockCard'; // RAID_SQUAD_V1_20261211
 import { CompactChronicleSection } from './expedition/CompactChronicleSection';
 import { getExpeditionCounterElement } from './expedition/expeditionFit';
 import { ExpeditionPartySlots } from './expedition/ExpeditionPartySlots';
@@ -635,6 +636,8 @@ export default function ExpeditionChroniclePanel() {
         onClaim={claimReward}
         busyAction={busyAction}
       />
+
+      <RaidSquadLuxuryCard />
 
       <LuxuryShopSectionV2
         shop={luxuryQuery.data ?? null}

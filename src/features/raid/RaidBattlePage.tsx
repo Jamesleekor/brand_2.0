@@ -45,6 +45,7 @@ import { HudV3Overlay, useHudRaidWarning, useHudV3Enabled } from '@/features/rai
 import RaidInscriptionOverlay from '@/features/raid/inscription/RaidInscriptionOverlay';
 import CorruptionBadge, { isMyCorruptionActive } from '@/features/raid/inscription/CorruptionBadge';
 import type { RaidInscriptionPublicState } from '@/lib/rpc/raid_student_rpc';
+import { squadHudElementBp, squadHudResonance } from '@/features/raid/squad/raidSquadHud'; // RAID_SQUAD_V1_20261211
 // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스(엘리제아) 남은 시간·가호 표시
 import { publicRaidSpecialBoss, raidSpecialStage, raidSpecialStageIdleVideo, raidSpecialWardFor } from '@/features/raid/special/specialBoss';
 import { SpecialBossBattleBadge, SpecialBossWatchOverlay, raidSpecialRemainingMs } from '@/features/raid/special/SpecialBossHud';
@@ -1197,8 +1198,8 @@ export default function RaidBattlePage() {
 
         {!hudV3Enabled && (
           <PlayerHud
-            resonance={Number(state.me.raid_power)}
-            elementBp={Number(state.me.element_multiplier_bp ?? 10000)}
+            resonance={squadHudResonance(state.me)}
+            elementBp={squadHudElementBp(state.me)}
             critBp={Number(state.me.final_crit_bp)}
             totalDamage={totalDamage}
             placement={targetAwareHudLayout.player}
@@ -2335,8 +2336,8 @@ function PlayerHud({
       <div className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-xs font-black">
         <span className="text-white">공명력</span>
         <span className="font-mono text-cyan-100">{formatNumber(resonance)}</span>
-        <span className="text-white">장착 속성 배율</span>
-        <span className="font-mono text-emerald-200">{(elementBp / 100).toFixed(2)}%</span>
+        {elementBp > 0 && <span className="text-white">장착 속성 배율</span>}
+        {elementBp > 0 && <span className="font-mono text-emerald-200">{(elementBp / 100).toFixed(2)}%</span>}
         <span className="text-white">치명타율</span>
         <span className="font-mono text-yellow-100">
           {(critBp / 100).toFixed(2)}%
