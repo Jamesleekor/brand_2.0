@@ -16,7 +16,7 @@ import {
 /**
  * GAME 5 천공 미궁 — 학생 화면.
  * 탑 지도(1~30층)에서 층을 고르고, 3초 준비 → 작전 10초 → 미로 → 서버 채점 → 결과.
- * 층은 이번 Arcade 기간 안에서 1층부터 차례로 열린다(매달 1층부터). 하루 50회.
+ * 층은 이번 Arcade 기간 안에서 1층부터 차례로 열린다(매달 1층부터). 하루 횟수는 서버 규칙(dailyAttemptLimit, 현재 25회).
  * 공인도전은 아직 열지 않는다(일반 플레이와 일반 기록만).
  */
 
@@ -228,7 +228,7 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
           {bestByFloor.has(floor) && <span className="rounded-pill border border-gold/50 bg-gold/10 px-3 py-1">내 기록 <b style={{ color: GOLD }}>{formatCheongongSeconds(bestByFloor.get(floor)!)}</b></span>}
         </div>
         <button className="btn-primary mt-4 w-full text-lg" disabled={!canStart || stage !== 'idle'} onClick={() => void startRun(floor)}>
-          {!canPlayPeriod ? '지금은 플레이할 수 없는 기간이에요' : !st.can_start && st.mode !== 'CLOSED' ? '오늘 50회 도전 완료' : isTest ? `${floor}층 사전 테스트 시작` : `${floor}층 도전 시작`}
+          {!canPlayPeriod ? '지금은 플레이할 수 없는 기간이에요' : !st.can_start && st.mode !== 'CLOSED' ? `오늘 ${st.daily_attempt_limit ?? ''}회 도전 완료` : isTest ? `${floor}층 사전 테스트 시작` : `${floor}층 도전 시작`}
         </button>
         <p className="mt-2 text-sm font-bold" style={{ color: SOFT }}>
           {unlimited ? '테스트요원은 도전 횟수 제한이 없어요.' : remainingToday !== null && remainingToday <= 0 ? '내일 00:00(한국 시간)에 다시 열려요.' : `시작하면 도전 1회가 쓰여요. 중간에 그만둬도 1회로 세요. (오늘 남은 ${remainingToday ?? '—'}회)`}
