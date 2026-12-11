@@ -16,7 +16,8 @@ import {
 /**
  * GAME 5 천공 미궁 — 학생 화면.
  * 탑 지도(1~30층)에서 층을 고르고, 3초 준비 → 작전 10초 → 미로 → 서버 채점 → 결과.
- * 층은 이번 Arcade 기간 안에서 1층부터 차례로 열린다(매달 1층부터). 하루 횟수는 서버 규칙(dailyAttemptLimit, 현재 25회).
+ * 층은 이번 Arcade 기간 안에서 1층부터 차례로 열린다(매달 1층부터). 하루 횟수(현재 25회)는 아직 통과하지 못한 층 도전에만 센다.
+ * 이미 통과한 층 재도전(기록 줄이기)은 횟수 차감 없이 계속할 수 있다.
  * 공인도전은 아직 열지 않는다(일반 플레이와 일반 기록만).
  */
 
@@ -207,7 +208,10 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
     setStage('idle'); setOutcome(null); setMessage(null); setSelected(null); setRemaining(null);
   };
 
-  const canStart = Boolean(st?.can_start) && canPlayPeriod && !busyRef.current;
+  const maxCleared = st?.max_cleared_floor ?? 0;
+  const isReplay = floor <= maxCleared;            // 이미 통과한 층 → 횟수 차감 없음
+  const newFloorOk = st?.can_start_new_floor ?? st?.can_start ?? false;
+  const canStart = Boolean(st && st.mode !== 'CLOSED' && (isReplay || newFloorOk)) && canPlayPeriod && !busyRef.current;
   const band = MZ.bandOf(floor);
   const recipe = MZ.recipe(floor);
 
@@ -228,10 +232,10 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
           {bestByFloor.has(floor) && <span className="rounded-pill border border-gold/50 bg-gold/10 px-3 py-1">내 기록 <b style={{ color: GOLD }}>{formatCheongongSeconds(bestByFloor.get(floor)!)}</b></span>}
         </div>
         <button className="btn-primary mt-4 w-full text-lg" disabled={!canStart || stage !== 'idle'} onClick={() => void startRun(floor)}>
-          {!canPlayPeriod ? '지금은 플레이할 수 없는 기간이에요' : !st.can_start && st.mode !== 'CLOSED' ? `오늘 ${st.daily_attempt_limit ?? ''}회 도전 완료` : isTest ? `${floor}층 사전 테스트 시작` : `${floor}층 도전 시작`}
+          {!canPlayPeriod ? '지금은 플레이할 수 없는 기간이에요' : isTest ? `${floor}층 사전 테스트 시작` : isReplay ? `${floor}층 기록 줄이기 (횟수 차감 없음)` : !newFloorOk ? `오늘 새 층 도전 ${st.daily_attempt_limit ?? ''}회 완료` : `${floor}층 도전 시작`}
         </button>
         <p className="mt-2 text-sm font-bold" style={{ color: SOFT }}>
-          {unlimited ? '테스트요원은 도전 횟수 제한이 없어요.' : remainingToday !== null && remainingToday <= 0 ? '내일 00:00(한국 시간)에 다시 열려요.' : `시작하면 도전 1회가 쓰여요. 중간에 그만둬도 1회로 세요. (오늘 남은 ${remainingToday ?? '—'}회)`}
+          {unlimited ? '테스트요원은 도전 횟수 제한이 없어요.' : isReplay ? '이미 통과한 층이라 도전 횟수가 줄지 않아요. 기록을 줄여 보세요!' : remainingToday !== null && remainingToday <= 0 ? '오늘 새 층 도전을 모두 썼어요. 내일 00:00(한국 시간)에 다시 열려요. 이미 통과한 층은 계속 도전할 수 있어요.' : `새 층 도전은 하루 ${st.daily_attempt_limit ?? ''}회예요. 시작하면 1회가 쓰이고, 중간에 그만둬도 1회로 세요. (오늘 남은 ${remainingToday ?? '—'}회)`}
         </p>
       </div>
       <div className="rounded-card-md border border-line p-4" style={{ background: 'rgba(13,18,48,.6)' }}>
@@ -239,9 +243,9 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
         <div className="mt-2 grid grid-cols-3 gap-2 text-center">
           <Stat label="최고 층" value={st.max_cleared_floor ? `${st.max_cleared_floor}층` : '—'} />
           <Stat label="그 층 기록" value={st.max_cleared_floor && bestByFloor.has(st.max_cleared_floor) ? formatCheongongSeconds(bestByFloor.get(st.max_cleared_floor)!) : '—'} />
-          <Stat label="오늘 남은 도전" value={unlimited ? '제한 없음' : `${remainingToday ?? '—'}회`} />
+          <Stat label="오늘 남은 새 층 도전" value={unlimited ? '제한 없음' : `${remainingToday ?? '—'}회`} />
         </div>
-        <p className="mt-3 text-sm leading-6" style={{ color: IVORY }}>순위는 <b style={{ color: GOLD }}>높은 층이 먼저</b>, 같은 층이면 <b style={{ color: GOLD }}>그 층을 더 빨리 통과한 기록</b>이 앞서요. 탑은 <b style={{ color: GOLD }}>매달 1층부터</b> 다시 올라가요.</p>
+        <p className="mt-3 text-sm leading-6" style={{ color: IVORY }}>순위는 <b style={{ color: GOLD }}>높은 층이 먼저</b>, 같은 층이면 <b style={{ color: GOLD }}>그 층을 더 빨리 통과한 기록</b>이 앞서요. 탑은 <b style={{ color: GOLD }}>매달 1층부터</b> 다시 올라가요. 이미 통과한 층 재도전은 <b style={{ color: GOLD }}>횟수 차감 없이</b> 할 수 있어요.</p>
         <div className="mt-3 text-sm font-black" style={{ color: IVORY }}>정복 훈장 · 5층마다 하나</div>
         <div className="mt-2 flex flex-wrap gap-1.5">{[5, 10, 15, 20, 25, 30].map((f) => { const onBadge = bestByFloor.has(f); return <div key={f} title={`${f}층 정복`} className="grid h-10 w-10 place-items-center rounded-lg font-display text-sm" style={onBadge ? { background: 'radial-gradient(circle at 50% 30%,#fff1b8,#e0a32a)', color: '#3a2300', border: '1px solid #ffc94a' } : { border: '1px dashed rgba(255,255,255,.35)', color: SOFT }}>{f}</div>; })}</div>
       </div>
@@ -288,6 +292,7 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
       </Sheet>}
       {stage === 'result' && outcome && <ResultSheet outcome={outcome} guard={guard} maxOpen={maxOpen} isTest={isTest}
         remaining={unlimited ? null : remaining}
+        maxClearedBefore={maxCleared}
         onNext={() => { const next = Math.min(maxOpen, outcome.floor + 1); setSelected(next); void startRun(next); }}
         onRetry={() => void startRun(outcome.floor)}
         onLobby={close} />}
@@ -305,14 +310,17 @@ function Sheet({ children }: { children: ReactNode }) {
   return <div role="dialog" aria-modal="true" className="w-full max-w-[520px] rounded-[22px] border p-5 shadow-2xl" style={{ background: 'linear-gradient(180deg,#2b3578,#1a2156)', borderColor: 'rgba(143,156,232,.45)' }}>{children}</div>;
 }
 
-function ResultSheet({ outcome, guard, maxOpen, isTest, remaining, onNext, onRetry, onLobby }: {
+function ResultSheet({ outcome, guard, maxOpen, isTest, remaining, maxClearedBefore, onNext, onRetry, onLobby }: {
   outcome: { finish: FinishPayload; server: CheongongSubmitResult | null; floor: number };
-  guard: boolean; maxOpen: number; isTest: boolean; remaining: number | null;
+  guard: boolean; maxOpen: number; isTest: boolean; remaining: number | null; maxClearedBefore: number;
   onNext: () => void; onRetry: () => void; onLobby: () => void;
 }) {
   const { finish, server, floor } = outcome;
   const accepted = Boolean(server?.accepted);
-  const canPlayMore = remaining === null || remaining > 0;
+  const canPlayMore = remaining === null || remaining > 0;          // 새 층 도전 가능
+  const replayFree = accepted || floor <= maxClearedBefore;          // 이 층은 이미 통과 → 재도전 무료
+  const canRetry = replayFree || canPlayMore;
+  const retryNote = replayFree && remaining !== null ? ' (횟수 차감 없음)' : remaining !== null ? ` (남은 ${remaining}회)` : '';
   const clearMs = Number(server?.official_duration_ms ?? finish.clearMs ?? 0);
   const steps = Number((server?.stats as Record<string, unknown> | null | undefined)?.steps ?? finish.used);
   const par = Number((server?.stats as Record<string, unknown> | null | undefined)?.par ?? finish.par);
@@ -336,13 +344,14 @@ function ResultSheet({ outcome, guard, maxOpen, isTest, remaining, onNext, onRet
       <p className="mt-2 text-base" style={{ color: IVORY }}>
         {finish.result === 'STEPS' ? `정해진 ${finish.steps}걸음 안에 계단에 닿지 못했어요. 작전 시간에 길을 끝까지 따라가 보고 출발해 보세요. ` : ''}
         {finish.result === 'CLEAR' ? `${server?.message ?? '이동 기록을 확인하지 못했어요.'} ` : ''}
-        {floor}층은 이번 도전에서 통과하지 못했어요.{remaining !== null ? ` 오늘 남은 도전은 ${remaining}회예요.` : ''}
+        {floor}층은 이번 도전에서 통과하지 못했어요.{remaining !== null && !replayFree ? ` 오늘 남은 새 층 도전은 ${remaining}회예요.` : ''}
       </p>
     </>}
     <div className="mt-4 flex flex-wrap gap-2">
       {accepted && floor < maxOpen && canPlayMore && <button disabled={disabled} className="btn-primary flex-[1_1_220px] text-lg" onClick={onNext}>{floor + 1}층 도전{remaining !== null ? ` (남은 ${remaining}회)` : ''}</button>}
-      {canPlayMore && (!accepted || floor >= maxOpen) && <button disabled={disabled} className="btn-primary flex-[1_1_220px] text-lg" onClick={onRetry}>{floor}층 다시 도전{remaining !== null ? ` (남은 ${remaining}회)` : ''}</button>}
-      {accepted && floor < maxOpen && canPlayMore && <button disabled={disabled} className="btn-secondary flex-[1_1_120px]" onClick={onRetry}>{floor}층 기록 줄이기</button>}
+      {canRetry && (!accepted || floor >= maxOpen || !canPlayMore) && <button disabled={disabled} className="btn-primary flex-[1_1_220px] text-lg" onClick={onRetry}>{accepted ? `${floor}층 기록 줄이기` : `${floor}층 다시 도전`}{retryNote}</button>}
+      {accepted && floor < maxOpen && canPlayMore && <button disabled={disabled} className="btn-secondary flex-[1_1_120px]" onClick={onRetry}>{floor}층 기록 줄이기 (횟수 차감 없음)</button>}
+      {accepted && floor < maxOpen && !canPlayMore && !isTest && <p className="w-full text-sm font-bold" style={{ color: SOFT }}>오늘 새 층 도전은 모두 썼어요. {floor + 1}층은 내일 도전할 수 있어요. 통과한 층은 계속 도전할 수 있어요.</p>}
       <button disabled={disabled} className="btn-secondary flex-[1_1_120px]" onClick={onLobby}>탑으로 돌아가기</button>
     </div>
   </Sheet>;

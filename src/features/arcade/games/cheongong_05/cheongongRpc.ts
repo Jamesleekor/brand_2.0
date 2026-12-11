@@ -22,6 +22,9 @@ const SubmitSchema = z.object({
 export interface CheongongState {
   mode: 'CLOSED' | 'PUBLIC' | 'PRERELEASE_TEST';
   can_start: boolean;
+  /** 아직 통과하지 못한 층(새 층)에 도전할 수 있는가. 통과한 층 재도전은 하루 횟수와 무관. */
+  can_start_new_floor?: boolean;
+  replays_are_free?: boolean;
   available_from?: string;
   is_live_test_agent?: boolean;
   daily_attempt_limit?: number | null;
