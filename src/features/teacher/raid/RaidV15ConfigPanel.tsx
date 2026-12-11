@@ -556,6 +556,17 @@ function PatternEditorBody({ pattern, onChange, onDelete, disabled, common, canT
 function PatternConfigFields({ pattern, onChange, disabled, bossImageUrl, bossVideoUrl }: { pattern: RaidV15Pattern; onChange: (p: RaidV15Pattern) => void; disabled: boolean; bossImageUrl?: string | null; bossVideoUrl?: string | null }) {
   const type = pattern.pattern_type === 'BOSS_STRIKE' ? 'ULTIMATE' : pattern.pattern_type;
   const config = pattern.config ?? {};
+  // RAID_SPECIAL_PATTERNS_20261211: 스페셜 보스 전용 패턴(엘리제아 세트)은 반사 설정을 쓰지 않는다 → 안내만 보여 준다
+  const specialKind = typeof config.special_kind === 'string' ? config.special_kind.toUpperCase() : '';
+  if (['WALTZ', 'TEMPT', 'DECOY', 'FEAST'].includes(specialKind)) {
+    const specialName: Record<string, string> = { WALTZ: '달빛 왈츠', TEMPT: '유혹의 거래', DECOY: '환상의 장미', FEAST: '장미의 만찬' };
+    return (
+      <div className="mt-3 rounded-card-md border border-rose-300/40 bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-100">
+        🌹 스페셜 보스 전용 패턴 「{specialName[specialKind]}」({specialKind})입니다. 반사 설정은 쓰지 않고, 학생은 전용 화면으로 참여합니다.
+        세부 값은 「전투 규칙」 탭의 「엘리제아 패턴 세트 넣기」로 다시 넣을 수 있어요. 종류를 바꾸면 전용 패턴 설정이 사라집니다.
+      </div>
+    );
+  }
   const setConfig = (key: string, value: unknown) => onChange({ ...pattern, config: { ...config, [key]: value } });
   const direct = (key: string, fallback: number, label: string, step = 1, suffix?: string) => <NumberInput key={key} label={label} value={numberFrom(config[key], fallback)} onChange={(next) => setConfig(key, next)} disabled={disabled} step={step} suffix={suffix} />;
   const percent = (key: string, fallback: number, label: string, step = 1) => <NumberInput key={key} label={label} value={ratioToPercent(numberFrom(config[key], fallback))} onChange={(next) => setConfig(key, percentToRatio(next))} disabled={disabled} step={step} suffix="%" />;

@@ -21,6 +21,7 @@ import {
   normalizeRaidSceneCinematics,
   readRaidSceneCinematics,
   type RaidSceneCue,
+  raidSceneEventUsesPattern,
   type RaidSceneEvent,
   type RaidSceneStep,
 } from '@/features/raid/scene/raidSceneCinematics';
@@ -228,7 +229,7 @@ export default function RaidSceneCinematicEditor({
                   disabled={!editable}
                   onChange={(e) => {
                     const event = e.target.value as RaidSceneEvent;
-                    patchCue(cue.id, { event, pattern_type: event === 'PATTERN_START' ? cue.pattern_type : null });
+                    patchCue(cue.id, { event, pattern_type: raidSceneEventUsesPattern(event) ? cue.pattern_type : null });
                   }}
                 >
                   {RAID_SCENE_EVENTS.map((event) => (
@@ -244,7 +245,7 @@ export default function RaidSceneCinematicEditor({
                   <option value="">모든 페이즈</option>
                   {phaseOptions.map((n) => <option key={n} value={n}>{n}페이즈</option>)}
                 </select>
-                {cue.event === 'PATTERN_START' ? (
+                {raidSceneEventUsesPattern(cue.event) ? (
                   <div className="flex gap-1.5">
                     <select
                       className={inputClass()}

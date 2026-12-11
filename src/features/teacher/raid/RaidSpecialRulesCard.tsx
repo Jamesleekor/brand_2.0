@@ -3,8 +3,9 @@
 // 엘리제아처럼 단 한 번 등장하는 보스: 고정 제한 시간 · HP 단계(1·2·3) · 단계별 가호(받는 피해 감소) · HP 하한 · 실패 후 전리품.
 // 레이드 metadata.special_boss_v1 에 저장하고, 서버가 같은 값을 읽어 전투에 적용한다.
 import { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 
-import { raidAdminRpc, type RaidStatus } from '@/lib/rpc/raid_admin_rpc';
+import { raidAdminRpc, type RaidStatus, type TeacherRaidSpecialPatternSetResult } from '@/lib/rpc/raid_admin_rpc';
 import { supabase } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils/cn';
 import {
@@ -122,6 +123,26 @@ export default function RaidSpecialRulesCard({
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  // RAID_SPECIAL_PATTERNS_20261211: 엘리제아 전용 패턴 세트 넣기
+  const queryClient = useQueryClient();
+  const [patternBusy, setPatternBusy] = useState(false);
+  const [patternResult, setPatternResult] = useState<TeacherRaidSpecialPatternSetResult | null>(null);
+  const [patternError, setPatternError] = useState<string | null>(null);
+
+  const applyPatternSet = async () => {
+    if (!editable || patternBusy || dirty) return;
+    if (!window.confirm('엘리제아 전용 패턴 세트를 넣을까요?\n지금 켜져 있는 다른 패턴은 지우지 않고 「미사용」으로 바꿉니다.')) return;
+    setPatternBusy(true);
+    setPatternError(null);
+    const result = await raidAdminRpc.applySpecialPatternSet(supabase, raidId);
+    setPatternBusy(false);
+    if (result.success === false) {
+      setPatternError(`넣기 실패: ${result.error}`);
+      return;
+    }
+    setPatternResult(result.data);
+    await queryClient.invalidateQueries({ queryKey: ['teacher-raid-v15-combat', raidId] });
+  };
 
   // 저장된 값이 바뀌면 (다른 레이드·저장 후 다시 불러오기) 맞춘다. 편집 중이면 덮어쓰지 않는다.
   useEffect(() => {
@@ -319,6 +340,39 @@ export default function RaidSpecialRulesCard({
             </label>
           ))}
         </div>
+      </div>
+
+      {/* RAID_SPECIAL_PATTERNS_20261211: 전용 패턴 세트 (달빛 왈츠 · 가시 장막 · 유혹의 거래 · 환상의 장미 · 장미의 만찬) */}
+      <div className={cn('rounded-card-md border border-rose-300/30 bg-bg-deep/40 p-3', !form.enabled && 'opacity-60')}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[11px] font-black text-yellow-100">🌹 엘리제아 전용 패턴</div>
+          <button
+            type="button"
+            className={smallButton('rose')}
+            disabled={!editable || patternBusy || dirty || !saved.enabled}
+            onClick={() => void applyPatternSet()}
+          >
+            {patternBusy ? '넣는 중…' : '엘리제아 패턴 세트 넣기'}
+          </button>
+        </div>
+        <p className="mt-1 text-[10px] font-bold leading-5 text-cyan-100">
+          달빛 왈츠 → 가시 장막(흡수) → 유혹의 거래 → 환상의 장미 → 장미의 만찬 순서로 넣습니다. 시각은 저장된 전투 시간에 맞춰 줄이거나 늘립니다
+          (10분 기준 2:40 · 4:00 · 6:20 · 8:20 · 환상의 장미 직후). 지금 켜진 다른 패턴은 지우지 않고 「미사용」으로 바꾸며, 다시 누르면 같은 세트를 고쳐 씁니다.
+        </p>
+        <p className="mt-1 text-[10px] font-bold leading-5 text-amber-100">
+          {dirty ? '규칙을 먼저 저장해 주세요.' : !saved.enabled ? '스페셜 보스 규칙을 켜고 저장한 뒤 넣을 수 있어요.' : '시네마틱의 「패턴 시작」에서 패턴 종류를 WALTZ · TEMPT · DECOY · FEAST로 고르면 음성을 붙일 수 있어요.'}
+        </p>
+        {patternResult ? (
+          <div className="mt-2 space-y-1 rounded-md border border-emerald-300/30 bg-emerald-500/10 px-3 py-2 text-[11px] font-black text-emerald-100">
+            <div>넣었습니다 · {patternResult.installed}개 (미사용으로 바꾼 패턴 {patternResult.disabled}개)</div>
+            {patternResult.patterns.map((item) => (
+              <div key={item.seq} className="text-white">
+                #{item.seq} {item.name} · {item.at_seconds == null ? '환상의 장미 직후' : `${Math.floor(item.at_seconds / 60)}:${String(Math.round(item.at_seconds % 60)).padStart(2, '0')}`} · {item.duration_seconds}초
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {patternError ? <div className="mt-2 rounded-md border border-red-300/40 bg-red-500/10 px-3 py-2 text-[11px] font-black text-red-100">{patternError}</div> : null}
       </div>
 
       <label className={cn('flex items-center gap-2 text-xs font-black text-rose-50', !form.enabled && 'opacity-60')}>

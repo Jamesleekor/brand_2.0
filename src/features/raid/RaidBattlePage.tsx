@@ -48,6 +48,7 @@ import type { RaidInscriptionPublicState } from '@/lib/rpc/raid_student_rpc';
 // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스(엘리제아) 남은 시간·가호 표시
 import { publicRaidSpecialBoss, raidSpecialStage, raidSpecialStageIdleVideo, raidSpecialWardFor } from '@/features/raid/special/specialBoss';
 import { SpecialBossBattleBadge, SpecialBossWatchOverlay, raidSpecialRemainingMs } from '@/features/raid/special/SpecialBossHud';
+import { SpecialPatternResultToast, SpecialPatternStudentLayer } from '@/features/raid/special/SpecialPatternStudent';
 
 // RAID_V15_E15_BOSS_ATTACK_RUNTIME
 // RAID_V15_E2_WEAK_BREAK_GROGGY_ENRAGE
@@ -1110,6 +1111,14 @@ export default function RaidBattlePage() {
         )}
         {specialBoss && specialIntroMs <= 0 && state.raid.status === 'ACTIVE' && specialWatchUntil > clockNowMs && (
           <SpecialBossWatchOverlay kicker="SPECIAL BOSS" title="그녀의 매혹이 짙어지고 있어요" remainingMs={specialWatchUntil - clockNowMs} />
+        )}
+
+        {/* RAID_SPECIAL_PATTERNS_20261211: 스페셜 보스 전용 패턴(달빛 왈츠·유혹의 거래·환상의 장미·장미의 만찬) 참여 화면과 결과 알림 */}
+        {state.raid.status === 'ACTIVE' && !clashFrozen && !inscriptionFrozen && (
+          <SpecialPatternStudentLayer raidId={raidId} pattern={activePattern} serverOffsetMs={serverClockOffsetMs} />
+        )}
+        {state.raid.status === 'ACTIVE' && (
+          <SpecialPatternResultToast last={state.special_last} nowMs={clockNowMs + serverClockOffsetMs} />
         )}
 
         {!hudV3Enabled && (

@@ -17,6 +17,11 @@ export interface RaidSceneSnapshotInput {
   corruptionCount: number;
   groggyActive: boolean;
   enrageActive: boolean;
+  // RAID_SPECIAL_PATTERNS_20261211: 방금 끝난 스페셜 보스 전용 패턴 결과 · 마지막 경고 시각 도달
+  specialResultKey?: string | null;
+  specialResultKind?: string | null;
+  specialResultStatus?: string | null;
+  timeWarning?: boolean;
 }
 
 type Snapshot = RaidSceneSnapshotInput;
@@ -52,6 +57,11 @@ export function detectRaidSceneTriggers(prev: Snapshot, next: Snapshot): RaidSce
   if (next.corruptionCount > prev.corruptionCount) push('CORRUPTION_START');
   if (next.groggyActive && !prev.groggyActive) push('GROGGY_START');
   if (next.enrageActive && !prev.enrageActive) push('ENRAGE_START');
+  if (next.specialResultKey && next.specialResultKey !== prev.specialResultKey) {
+    if (next.specialResultStatus === 'SUCCESS') push('PATTERN_SUCCESS', next.specialResultKind ?? null);
+    if (next.specialResultStatus === 'FAILED') push('PATTERN_FAIL', next.specialResultKind ?? null);
+  }
+  if (next.timeWarning && !prev.timeWarning) push('TIME_WARNING');
   return out;
 }
 

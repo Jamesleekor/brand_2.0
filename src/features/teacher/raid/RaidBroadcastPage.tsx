@@ -38,6 +38,8 @@ import type { RaidSceneSnapshotInput } from '@/features/raid/scene/useRaidSceneT
 // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스(엘리제아) 남은 시간·가호·실패 후 전리품
 import { formatRaidSpecialClock, publicRaidSpecialBoss, raidSpecialStage, raidSpecialStageIdleVideo, type RaidSpecialBossConfig } from '@/features/raid/special/specialBoss';
 import { SpecialBossWardChip, SpecialEndingStill, raidSpecialRemainingMs, useHeldValue } from '@/features/raid/special/SpecialBossHud';
+import { SpecialPatternBroadcastLayer } from '@/features/raid/special/SpecialPatternBroadcast'; // RAID_SPECIAL_PATTERNS_20261211
+import { isRaidSpecialPatternKind, raidSpecialTimeWarningMs } from '@/features/raid/special/specialPatterns';
 
 
 type FeedbackTier = 'NORMAL' | 'CRIT' | 'POWERFUL' | 'DEVASTATING';
@@ -200,6 +202,16 @@ export default function RaidBroadcastPage() {
       corruptionCount: Number(state.corruption?.count ?? 0),
       groggyActive: Boolean(state.combat.groggy_active),
       enrageActive: Boolean(state.combat.enrage_active),
+      // RAID_SPECIAL_PATTERNS_20261211: 전용 패턴 결과(성공·실패 연출) · 마지막 경고(남은 시간이 제한 시간의 5% 이하)
+      specialResultKey: state.special_last ? `${state.special_last.run_id}:${state.special_last.status}` : null,
+      specialResultKind: state.special_last?.special_kind ?? null,
+      specialResultStatus: state.special_last?.status ?? null,
+      timeWarning: (() => {
+        if (!sceneSpecial || state.raid.status !== 'ACTIVE' || !state.raid.ends_at) return false;
+        const remaining = Date.parse(state.raid.ends_at) - Date.parse(state.server_now);
+        const limitMs = sceneSpecial.time_limit_seconds * 1000;
+        return Number.isFinite(remaining) && remaining <= limitMs && remaining <= raidSpecialTimeWarningMs(sceneSpecial.time_limit_seconds);
+      })(),
     };
   }, [state, raidId]);
   const handleScenePlaying = useCallback((scene: { playing: boolean }) => {
@@ -568,7 +580,18 @@ export default function RaidBroadcastPage() {
         )}
         <RealtimeImpactLayer items={activeBursts} names={participantNames} />
         <CombatAnnouncementLayer items={activeAnnouncements} />
-        {activePattern && <BroadcastMechanicOverlay pattern={activePattern} />}
+        {activePattern && !isRaidSpecialPatternKind(activePattern.pattern_type) && <BroadcastMechanicOverlay pattern={activePattern} />}
+        {/* RAID_SPECIAL_PATTERNS_20261211: 스페셜 보스 전용 패턴 연출 + 결과 카드 */}
+        {raid.status === 'ACTIVE' && (
+          <SpecialPatternBroadcastLayer
+            pattern={activePattern}
+            serverOffsetMs={serverOffsetMs}
+            last={state.special_last}
+            corruptionCount={Number(state.corruption?.count ?? 0)}
+            portraitUrl={raid.phase?.image_url ?? null}
+            audio={audioEnabled && !audioMuted}
+          />
+        )}
         {raid.status === 'ACTIVE' && (
           <RaidClashBroadcastOverlay
             clash={state.clash}

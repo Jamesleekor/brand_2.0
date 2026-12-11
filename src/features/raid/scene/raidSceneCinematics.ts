@@ -19,6 +19,10 @@ export const RAID_SCENE_EVENTS = [
   'ENRAGE_START',
   'BATTLE_END_SUCCESS',
   'BATTLE_END_FAILURE',
+  // RAID_SPECIAL_PATTERNS_20261211: 스페셜 보스 전용 패턴 결과 · 스페셜 보스 마지막 경고
+  'PATTERN_SUCCESS',
+  'PATTERN_FAIL',
+  'TIME_WARNING',
 ] as const;
 
 export type RaidSceneEvent = (typeof RAID_SCENE_EVENTS)[number];
@@ -36,7 +40,15 @@ export const RAID_SCENE_EVENT_LABELS: Record<RaidSceneEvent, string> = {
   ENRAGE_START: '광폭화 시작',
   BATTLE_END_SUCCESS: '전투 종료 · 토벌 성공',
   BATTLE_END_FAILURE: '전투 종료 · 토벌 실패',
+  PATTERN_SUCCESS: '전용 패턴 성공 (스페셜 보스)',
+  PATTERN_FAIL: '전용 패턴 실패 (스페셜 보스)',
+  TIME_WARNING: '남은 시간 경고 (스페셜 보스)',
 };
+
+/** RAID_SPECIAL_PATTERNS_20261211: 패턴 종류를 고를 수 있는 순간 */
+export function raidSceneEventUsesPattern(event: RaidSceneEvent): boolean {
+  return event === 'PATTERN_START' || event === 'PATTERN_SUCCESS' || event === 'PATTERN_FAIL';
+}
 
 /** 이 순간에는 다른 연출을 끊고 바로 재생한다. */
 export const RAID_SCENE_INTERRUPT_EVENTS: ReadonlySet<RaidSceneEvent> = new Set([
@@ -68,6 +80,11 @@ export const RAID_SCENE_KNOWN_PATTERN_TYPES = [
   'REGEN',
   'SEAL',
   'DAMAGE_CHECK',
+  // RAID_SPECIAL_PATTERNS_20261211: 스페셜 보스 전용 패턴
+  'WALTZ',
+  'TEMPT',
+  'DECOY',
+  'FEAST',
 ] as const;
 
 export const RAID_SCENE_VIDEO_BASE_URL = 'https://cdn.jsdelivr.net/gh/Jamesleekor/brand-assets@main/Raid/boss_videos/';
@@ -165,7 +182,7 @@ function normalizeCue(raw: unknown): RaidSceneCue | null {
     .filter((step): step is RaidSceneStep => step !== null)
     .slice(0, RAID_SCENE_MAX_STEPS);
   if (steps.length === 0) return null;
-  const patternType = event === 'PATTERN_START' ? cleanText(raw.pattern_type, 40)?.toUpperCase() ?? null : null;
+  const patternType = raidSceneEventUsesPattern(event) ? cleanText(raw.pattern_type, 40)?.toUpperCase() ?? null : null;
   return {
     id: cleanText(raw.id, 60) ?? newRaidSceneId(),
     label: cleanText(raw.label, 60) ?? '',

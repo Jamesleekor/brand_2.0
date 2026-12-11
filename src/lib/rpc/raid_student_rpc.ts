@@ -180,7 +180,12 @@ export type RaidPatternType =
   | 'SPLIT_TARGET'
   | 'REGEN'
   | 'SEAL'
-  | 'DAMAGE_CHECK';
+  | 'DAMAGE_CHECK'
+  // RAID_SPECIAL_PATTERNS_20261211: 스페셜 보스 전용 패턴 (서버가 special_kind 를 그대로 보낸다)
+  | 'WALTZ'
+  | 'TEMPT'
+  | 'DECOY'
+  | 'FEAST';
 
 // Backward-compatible alias for the E2 interfaces already used by the battle screen.
 export type RaidE2PatternType = RaidPatternType;
@@ -196,6 +201,41 @@ export interface RaidActivePatternState {
   seconds_remaining: number;
   config: Record<string, unknown>;
   state: Record<string, unknown>;
+  // RAID_SPECIAL_PATTERNS_20261211: 전용 패턴에서 내가 이미 낸 선택 (없으면 null)
+  my_entry?: RaidSpecialPatternEntry | null;
+}
+
+// RAID_SPECIAL_PATTERNS_20261211 — 스페셜 보스 전용 패턴 (달빛 왈츠 · 유혹의 거래 · 환상의 장미 · 장미의 만찬)
+export type RaidSpecialPatternKind = 'WALTZ' | 'TEMPT' | 'DECOY' | 'FEAST';
+
+export interface RaidSpecialPatternEntry {
+  choice: Record<string, unknown>;
+  boss_damage: number;
+  boss_heal: number;
+  created_at: string;
+}
+
+export interface RaidSpecialPatternLastResult {
+  run_id: number;
+  special_kind: RaidSpecialPatternKind;
+  name: string;
+  status: 'SUCCESS' | 'FAILED' | 'EXPIRED';
+  result: Record<string, unknown>;
+  resolved_at: string;
+  my_entry: RaidSpecialPatternEntry | null;
+}
+
+export interface RaidSpecialPatternActionResult {
+  ok: boolean;
+  reason?: string;
+  perfect?: number;
+  good?: number;
+  offbeat?: number;
+  boss_damage?: number;
+  boss_heal?: number;
+  accept?: boolean;
+  slot?: number;
+  entry?: RaidSpecialPatternEntry | null;
 }
 
 export interface RaidCombatState {
@@ -458,6 +498,8 @@ export interface RaidBattleState {
   // RAID_INSCRIPTION_V1_20261118: 주문 각인 진행 상태 / 지금 타락 중인 모험가
   inscription?: RaidInscriptionPublicState | null;
   corruption?: RaidCorruptionPublicState | null;
+  // RAID_SPECIAL_PATTERNS_20261211: 방금(20초 안) 끝난 전용 패턴 결과
+  special_last?: RaidSpecialPatternLastResult | null;
   raid: {
     id: number;
     title: string;
@@ -783,5 +825,29 @@ export const raidStudentRpc = {
       p_attempt_index: attemptIndex,
       p_typed: typed,
       p_elapsed_ms: Math.max(0, Math.round(elapsedMs)),
+    }),
+
+  // RAID_SPECIAL_PATTERNS_20261211 — 스페셜 보스 전용 패턴 참여
+  submitSpecialWaltz: (supabase: SupabaseClient, raidId: number, runId: number, perfect: number, good: number, offbeat: number) =>
+    callRpc<RaidSpecialPatternActionResult>(supabase, 'student_submit_raid_waltz', {
+      p_raid_id: raidId,
+      p_run_id: runId,
+      p_perfect: Math.max(0, Math.round(perfect)),
+      p_good: Math.max(0, Math.round(good)),
+      p_offbeat: Math.max(0, Math.round(offbeat)),
+    }),
+
+  chooseSpecialTempt: (supabase: SupabaseClient, raidId: number, runId: number, accept: boolean) =>
+    callRpc<RaidSpecialPatternActionResult>(supabase, 'student_choose_raid_tempt', {
+      p_raid_id: raidId,
+      p_run_id: runId,
+      p_accept: accept,
+    }),
+
+  chooseSpecialDecoy: (supabase: SupabaseClient, raidId: number, runId: number, slot: number) =>
+    callRpc<RaidSpecialPatternActionResult>(supabase, 'student_choose_raid_decoy', {
+      p_raid_id: raidId,
+      p_run_id: runId,
+      p_slot: slot,
     }),
 };

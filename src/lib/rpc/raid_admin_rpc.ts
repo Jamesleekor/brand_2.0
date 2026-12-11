@@ -5,6 +5,7 @@ import type { RaidTargetingPublicConfig, RaidTargetingSavePayload } from '@/feat
 // RAID_TARGETING_V1_20261103
 import type { RaidClashPublicState } from './raid_student_rpc';
 import type { RaidCorruptionPublicState, RaidInscriptionPublicState } from './raid_student_rpc';
+import type { RaidSpecialPatternLastResult } from './raid_student_rpc';
 
 export type RaidElement = 'FIRE' | 'WATER' | 'WIND' | 'EARTH' | 'LIGHT' | 'DARK';
 export type RaidStatus =
@@ -178,6 +179,8 @@ export interface TeacherRaidBroadcastState {
   // RAID_INSCRIPTION_BROADCAST_20261126: 서버는 이미 보내고 있었지만 중계 화면 타입에 빠져 있었다.
   inscription?: RaidInscriptionPublicState | null;
   corruption?: RaidCorruptionPublicState | null;
+  // RAID_SPECIAL_PATTERNS_20261211: 방금(20초 안) 끝난 스페셜 보스 전용 패턴 결과
+  special_last?: RaidSpecialPatternLastResult | null;
   raid: {
     id: number; title: string; boss_name: string; boss_element: RaidElement; status: RaidStatus;
     max_hp: number; current_hp: number; hp_ratio: number; damage_coefficient: number;
@@ -191,12 +194,30 @@ export interface TeacherRaidBroadcastState {
     barrier_state: 'DISABLED' | 'STABLE' | 'CRACKED' | 'DANGER' | 'CRITICAL' | 'COLLAPSED';
     barrier_contributor_count: number; barrier_resonance_sum: number; enrage_active: boolean;
     groggy_until: string | null; groggy_active: boolean; groggy_damage_multiplier: number; active_pattern_run_id: number | null;
-    active_pattern: { run_id: number; pattern_id: number; seq: number; name: string; pattern_type: string; started_at: string; ends_at: string; seconds_remaining: number; config: Record<string, unknown>; state: Record<string, unknown> } | null;
+    active_pattern: { run_id: number; pattern_id: number; seq: number; name: string; pattern_type: string; started_at: string; ends_at: string; seconds_remaining: number; config: Record<string, unknown>; state: Record<string, unknown>; special_live?: TeacherRaidSpecialLiveCounts | null } | null;
     boss_attack: { name: string; seq: number; telegraph_seconds: number; next_attack_at: string | null; seconds_until_next_attack: number | null; last_attack_at: string | null; last_damage: number } | null;
     updated_at: string | null;
   };
   summary: { participant_count: number; active_attacker_count: number; total_damage: number; accepted_taps: number; crit_count: number };
   participants: TeacherRaidBroadcastParticipant[];
+}
+
+// RAID_SPECIAL_PATTERNS_20261211: 전용 패턴 진행 중 실시간 숫자 (학생 이름은 없다)
+export interface TeacherRaidSpecialLiveCounts {
+  submitted: number;
+  accepted: number;
+  perfect: number;
+  good: number;
+  offbeat: number;
+  boss_damage: number;
+  boss_heal: number;
+}
+
+export interface TeacherRaidSpecialPatternSetResult {
+  installed: number;
+  disabled: number;
+  time_limit_seconds: number;
+  patterns: Array<{ seq: number; name: string; trigger: string; at_seconds: number | null; duration_seconds: number }>;
 }
 
 // RAID_V15_E4D_AUDIO_PROFILE_RPC
@@ -371,6 +392,12 @@ export const raidAdminRpc = {
   // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스 제한 시간이 끝났으면 토벌 실패로 끝낸다 (학생 화면이 모두 닫혀 있을 때 대비)
   checkSpecialTimeout: (supabase: SupabaseClient, raidId: number) =>
     callRpc<{ raid_id: number; ended: boolean; busy?: boolean; status?: RaidStatus }>(supabase, 'teacher_check_raid_special_timeout', {
+      p_raid_id: raidId,
+    }),
+
+  // RAID_SPECIAL_PATTERNS_20261211: 엘리제아 패턴 세트 넣기 (기존 패턴은 지우지 않고 미사용으로 바꾼다)
+  applySpecialPatternSet: (supabase: SupabaseClient, raidId: number) =>
+    callRpc<TeacherRaidSpecialPatternSetResult>(supabase, 'teacher_apply_raid_special_pattern_set', {
       p_raid_id: raidId,
     }),
 
