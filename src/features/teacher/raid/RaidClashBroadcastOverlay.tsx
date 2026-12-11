@@ -31,12 +31,15 @@ export default function RaidClashBroadcastOverlay({
   names,
   forceFinishing,
   onForceFinish,
+  avoidFace = false,
 }: {
   clash: RaidClashPublicState | null | undefined;
   serverOffsetMs: number;
   names: string[];
   forceFinishing: boolean;
   onForceFinish: () => void;
+  /** RAID_SPECIAL_PATTERNS_V2_20261211: 스페셜 보스는 결과 배너를 얼굴 아래로 내린다 */
+  avoidFace?: boolean;
 }) {
   const session = clash?.session ?? null;
   // 격돌 진행 중에만 프레임 단위로 다시 그린다(이름 셔플·카운트다운). 결과 이후는 중계 화면의 250ms 갱신으로 충분.
@@ -50,7 +53,7 @@ export default function RaidClashBroadcastOverlay({
     return (
       <>
         <ClashBuffOverlay session={session} serverNow={serverNow} />
-        {showBanner && <BroadcastResult session={session} />}
+        {showBanner && <BroadcastResult session={session} avoidFace={avoidFace} />}
       </>
     );
   }
@@ -235,10 +238,10 @@ function BroadcastPlay({ session, serverOffsetMs }: { session: RaidClashSession;
   );
 }
 
-function BroadcastResult({ session }: { session: RaidClashSession }) {
+function BroadcastResult({ session, avoidFace = false }: { session: RaidClashSession; avoidFace?: boolean }) {
   const copy = clashOutcomeCopy(session.outcome, Number(session.clash_component ?? 0), Number(session.weak_zone?.multiplier ?? 2));
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[26%] z-[60] flex justify-center">
+    <div className={cn('pointer-events-none absolute inset-x-0 z-[60] flex justify-center', avoidFace ? 'bottom-[18%]' : 'top-[26%]')}>
       <div className={cn(
         'rounded-card-lg border-4 px-14 py-8 text-center backdrop-blur',
         copy.tone === 'gold'

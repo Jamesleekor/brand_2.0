@@ -30,6 +30,8 @@ export interface RaidSpecialBossConfig {
   stage_watch_seconds: number;
   /** RAID_SPECIAL_BOSS_V2_20261210: 단계 번호(2~10) → 그 단계의 대기(IDLE) 영상 주소. 없으면 기본 대기 영상. */
   stage_idle_videos: Record<string, string>;
+  /** RAID_SPECIAL_BOSS_V3_20261211: 지금까지 도달한 가장 높은 단계 (서버가 보내 줌, 회복해도 내려가지 않음). 저장하지 않는다. */
+  stage_reached?: number;
 }
 
 export const RAID_SPECIAL_BOSS_DEFAULT: RaidSpecialBossConfig = {
@@ -116,6 +118,9 @@ export function normalizeRaidSpecialBoss(raw: unknown): RaidSpecialBossConfig {
     intro_hold_seconds: Math.round(clampNumber(root.intro_hold_seconds, 0, 60, 0)),
     stage_watch_seconds: Math.round(clampNumber(root.stage_watch_seconds, 0, 30, 0)),
     stage_idle_videos: videos,
+    ...(typeof root.stage_reached === 'number' && Number.isFinite(root.stage_reached)
+      ? { stage_reached: Math.round(Math.min(10, Math.max(1, root.stage_reached))) }
+      : {}),
   };
 }
 
@@ -147,13 +152,15 @@ export function raidSpecialStage(
   phaseNo: number | null | undefined,
 ): number {
   if (!config) return phaseNo ?? 1;
+  // RAID_SPECIAL_BOSS_V3_20261211: 한 번 올라간 단계는 회복해도 내려가지 않는다 (서버 stage_reached)
+  const reached = config.stage_reached ?? 1;
   const entries = Object.entries(config.phase_hp_ratios);
-  if (entries.length === 0) return phaseNo ?? 1;
+  if (entries.length === 0) return Math.max(phaseNo ?? 1, reached);
   let stage = 1;
   for (const [key, ratio] of entries) {
     if (Number.isFinite(hpRatio) && hpRatio <= ratio) stage = Math.max(stage, Number(key));
   }
-  return stage;
+  return Math.max(stage, reached);
 }
 
 export function raidSpecialWardFor(config: RaidSpecialBossConfig | null, stage: number | null | undefined): number {

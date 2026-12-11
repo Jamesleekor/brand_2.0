@@ -185,7 +185,9 @@ export type RaidPatternType =
   | 'WALTZ'
   | 'TEMPT'
   | 'DECOY'
-  | 'FEAST';
+  | 'FEAST'
+  | 'THORN'
+  | 'FINALE';
 
 // Backward-compatible alias for the E2 interfaces already used by the battle screen.
 export type RaidE2PatternType = RaidPatternType;
@@ -206,7 +208,7 @@ export interface RaidActivePatternState {
 }
 
 // RAID_SPECIAL_PATTERNS_20261211 — 스페셜 보스 전용 패턴 (달빛 왈츠 · 유혹의 거래 · 환상의 장미 · 장미의 만찬)
-export type RaidSpecialPatternKind = 'WALTZ' | 'TEMPT' | 'DECOY' | 'FEAST';
+export type RaidSpecialPatternKind = 'WALTZ' | 'TEMPT' | 'DECOY' | 'FEAST' | 'THORN' | 'FINALE';
 
 export interface RaidSpecialPatternEntry {
   choice: Record<string, unknown>;
@@ -843,6 +845,14 @@ export const raidStudentRpc = {
       p_run_id: runId,
       p_accept: accept,
     }),
+
+  // RAID_SPECIAL_PATTERNS_V2_20261211: 가시 장막 봉오리 공격 (모아서 보냄, 서버가 초당 공격 수로 자름)
+  hitSpecialThorn: (supabase: SupabaseClient, raidId: number, runId: number, bud: number, hits: number) =>
+    callRpc<{ ok: boolean; reason?: string; applied?: number; bud_hp?: number; buds_left?: number; all_cut?: boolean }>(
+      supabase,
+      'student_hit_raid_thorn',
+      { p_raid_id: raidId, p_run_id: runId, p_bud: bud, p_hits: Math.max(1, Math.min(40, Math.round(hits))) },
+    ),
 
   chooseSpecialDecoy: (supabase: SupabaseClient, raidId: number, runId: number, slot: number) =>
     callRpc<RaidSpecialPatternActionResult>(supabase, 'student_choose_raid_decoy', {

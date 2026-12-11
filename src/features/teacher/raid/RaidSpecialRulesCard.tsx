@@ -356,8 +356,9 @@ export default function RaidSpecialRulesCard({
           </button>
         </div>
         <p className="mt-1 text-[10px] font-bold leading-5 text-cyan-100">
-          달빛 왈츠 → 가시 장막(흡수) → 유혹의 거래 → 환상의 장미 → 장미의 만찬 순서로 넣습니다. 시각은 저장된 전투 시간에 맞춰 줄이거나 늘립니다
-          (10분 기준 2:40 · 4:00 · 6:20 · 8:20 · 환상의 장미 직후). 지금 켜진 다른 패턴은 지우지 않고 「미사용」으로 바꾸며, 다시 누르면 같은 세트를 고쳐 씁니다.
+          달빛 왈츠 → 가시 장막(봉오리 끊기) → 유혹의 거래 → 환상의 장미(전조 5초) → 장미의 만찬 → 필살기 「장미의 종막」 순서로 넣습니다.
+          시각은 저장된 전투 시간에 맞춰 줄이거나 늘립니다 (10분 기준 2:30 · 3:45 · 5:40 · 7:30 · 환상의 장미 직후 · 남은 시간 25초).
+          필살기가 끝나면 전투가 실패로 끝나고 실패 엔딩이 나옵니다. 짧게 시험할 때는 전투 시간을 4분 이상으로 두세요. 지금 켜진 다른 패턴은 지우지 않고 「미사용」으로 바꾸며, 다시 누르면 같은 세트를 고쳐 씁니다.
         </p>
         <p className="mt-1 text-[10px] font-bold leading-5 text-amber-100">
           {dirty ? '규칙을 먼저 저장해 주세요.' : !saved.enabled ? '스페셜 보스 규칙을 켜고 저장한 뒤 넣을 수 있어요.' : '시네마틱의 「패턴 시작」에서 패턴 종류를 WALTZ · TEMPT · DECOY · FEAST로 고르면 음성을 붙일 수 있어요.'}
@@ -367,7 +368,7 @@ export default function RaidSpecialRulesCard({
             <div>넣었습니다 · {patternResult.installed}개 (미사용으로 바꾼 패턴 {patternResult.disabled}개)</div>
             {patternResult.patterns.map((item) => (
               <div key={item.seq} className="text-white">
-                #{item.seq} {item.name} · {item.at_seconds == null ? '환상의 장미 직후' : `${Math.floor(item.at_seconds / 60)}:${String(Math.round(item.at_seconds % 60)).padStart(2, '0')}`} · {item.duration_seconds}초
+                #{item.seq} {item.name} · {item.remaining_seconds != null ? `남은 시간 ${item.remaining_seconds}초` : item.at_seconds == null ? '환상의 장미 직후' : `${Math.floor(item.at_seconds / 60)}:${String(Math.round(item.at_seconds % 60)).padStart(2, '0')}`} · {item.duration_seconds}초
               </div>
             ))}
           </div>

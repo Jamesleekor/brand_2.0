@@ -2,7 +2,7 @@
 // 스페셜 보스 전용 패턴 4종의 시간표·판정 계산 (학생 화면과 중계 화면이 함께 쓴다).
 // 실제 피해·회복·정답 판정은 서버가 한다. 여기서는 "언제 무엇을 보여 줄지"만 계산한다.
 
-export const RAID_SPECIAL_PATTERN_KINDS = ['WALTZ', 'TEMPT', 'DECOY', 'FEAST'] as const;
+export const RAID_SPECIAL_PATTERN_KINDS = ['WALTZ', 'TEMPT', 'DECOY', 'FEAST', 'THORN', 'FINALE'] as const;
 export type RaidSpecialPatternKindName = (typeof RAID_SPECIAL_PATTERN_KINDS)[number];
 
 export const RAID_SPECIAL_PATTERN_LABELS: Record<RaidSpecialPatternKindName, string> = {
@@ -10,7 +10,70 @@ export const RAID_SPECIAL_PATTERN_LABELS: Record<RaidSpecialPatternKindName, str
   TEMPT: '유혹의 거래',
   DECOY: '환상의 장미',
   FEAST: '장미의 만찬',
+  THORN: '가시 장막',
+  FINALE: '장미의 종막',
 };
+
+// ── 필살기 (RAID_SPECIAL_PATTERNS_V3_20261211) ────────────────────
+export function finaleTimeline(pattern: PatternTimes) {
+  const started = Date.parse(pattern.started_at);
+  const castMs = specialNumber(pattern.state, 'cast_seconds', 7) * 1000;
+  return {
+    impactMs: started + castMs,
+    endsAtMs: Date.parse(pattern.ends_at),
+    damage: Math.round(specialNumber(pattern.state, 'damage_display', 9999999)),
+  };
+}
+
+// ── 가시 장막 (RAID_SPECIAL_PATTERNS_V2_20261211) ─────────────────
+export interface ThornBud {
+  id: number;
+  x: number;
+  y: number;
+  radius: number;
+  hp: number;
+  max_hp: number;
+}
+
+export function readThornBuds(state: Record<string, unknown> | null | undefined): ThornBud[] {
+  const raw = state?.buds;
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => {
+      const bud = item as Record<string, unknown>;
+      return {
+        id: Number(bud.id),
+        x: Number(bud.x),
+        y: Number(bud.y),
+        radius: Number(bud.radius ?? 0.075),
+        hp: Number(bud.hp ?? 0),
+        max_hp: Math.max(1, Number(bud.max_hp ?? 1)),
+      };
+    })
+    .filter((bud) => Number.isFinite(bud.id) && Number.isFinite(bud.x) && Number.isFinite(bud.y));
+}
+
+// ── 달빛 왈츠 노트 (RAID_SPECIAL_PATTERNS_V2_20261211) ─────────────
+/** 화면에 흘러가는 노트 하나: 강박(누르기) 또는 약박(누르지 않기) */
+export interface WaltzNote {
+  key: string;
+  strong: boolean;
+  /** 판정선에 닿는 서버 시각(ms) */
+  hitMs: number;
+}
+
+/** 지금 화면에 보일 노트들. leadMs = 노트가 나타나서 판정선에 닿기까지 걸리는 시간 */
+export function waltzVisibleNotes(timeline: WaltzTimeline, nowMs: number, leadMs = 2200): WaltzNote[] {
+  const notes: WaltzNote[] = [];
+  for (let measure = 0; measure < timeline.beats; measure += 1) {
+    for (let sub = 0; sub < 3; sub += 1) {
+      const hitMs = timeline.beatStartMs + measure * timeline.measureMs + (sub * timeline.measureMs) / 3;
+      if (hitMs < nowMs - 400 || hitMs > nowMs + leadMs) continue;
+      notes.push({ key: `${measure}-${sub}`, strong: sub === 0, hitMs });
+    }
+  }
+  return notes;
+}
 
 export function isRaidSpecialPatternKind(type: unknown): type is RaidSpecialPatternKindName {
   return typeof type === 'string' && (RAID_SPECIAL_PATTERN_KINDS as readonly string[]).includes(type);
@@ -97,12 +160,15 @@ export function temptTimeline(pattern: PatternTimes) {
 // ── 환상의 장미 ──────────────────────────────────────────
 export function decoyTimeline(pattern: PatternTimes) {
   const started = Date.parse(pattern.started_at);
+  // RAID_SPECIAL_PATTERNS_V3_20261211: 전조(omen) 동안 학생들이 중계 화면을 보게 한 뒤 진짜를 보여 준다
+  const omenMs = specialNumber(pattern.state, 'omen_seconds', 0) * 1000;
   const showMs = specialNumber(pattern.state, 'show_seconds', 1.5) * 1000;
   const shuffleMs = specialNumber(pattern.state, 'shuffle_seconds', 6) * 1000;
   return {
     startedMs: started,
-    showEndMs: started + showMs,
-    chooseStartMs: started + showMs + shuffleMs,
+    showStartMs: started + omenMs,
+    showEndMs: started + omenMs + showMs,
+    chooseStartMs: started + omenMs + showMs + shuffleMs,
     shuffleMs,
     endsAtMs: Date.parse(pattern.ends_at),
   };

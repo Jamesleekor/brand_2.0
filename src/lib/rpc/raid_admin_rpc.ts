@@ -202,6 +202,26 @@ export interface TeacherRaidBroadcastState {
   participants: TeacherRaidBroadcastParticipant[];
 }
 
+// RAID_BROADCAST_LOBBY_20261211: 전투 시작 전 중계 화면 로비
+export interface TeacherRaidBroadcastLobbyMember {
+  student_id: number;
+  name: string;
+  brand_name: string | null;
+  character_image_url: string | null;
+  guild_id: number | null;
+  guild_name: string | null;
+  guild_logo_url: string | null;
+  present: boolean;
+  joined_at: string | null;
+}
+
+export interface TeacherRaidBroadcastLobby {
+  server_now: string;
+  raid: { id: number; title: string; boss_name: string; status: RaidStatus; lobby_open_at: string | null };
+  roster: TeacherRaidBroadcastLobbyMember[];
+  messages: Array<{ id: number; student_id: number; student_name: string; message: string; created_at: string }>;
+}
+
 // RAID_SPECIAL_PATTERNS_20261211: 전용 패턴 진행 중 실시간 숫자 (학생 이름은 없다)
 export interface TeacherRaidSpecialLiveCounts {
   submitted: number;
@@ -217,7 +237,7 @@ export interface TeacherRaidSpecialPatternSetResult {
   installed: number;
   disabled: number;
   time_limit_seconds: number;
-  patterns: Array<{ seq: number; name: string; trigger: string; at_seconds: number | null; duration_seconds: number }>;
+  patterns: Array<{ seq: number; name: string; trigger: string; at_seconds: number | null; remaining_seconds?: number | null; duration_seconds: number }>;
 }
 
 // RAID_V15_E4D_AUDIO_PROFILE_RPC
@@ -408,6 +428,10 @@ export const raidAdminRpc = {
 
   openLobby: (supabase: SupabaseClient, raidId: number) =>
     callRpc<void>(supabase, 'teacher_open_raid_lobby', { p_raid_id: raidId }),
+
+  // RAID_BROADCAST_LOBBY_20261211: 전투 시작 전 중계 화면 로비 (읽기 전용)
+  getBroadcastLobby: (supabase: SupabaseClient, raidId: number) =>
+    callRpc<TeacherRaidBroadcastLobby>(supabase, 'teacher_get_raid_broadcast_lobby', { p_raid_id: raidId }),
 
   start: (supabase: SupabaseClient, raidId: number) =>
     callRpc<{

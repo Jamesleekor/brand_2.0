@@ -85,6 +85,8 @@ export const RAID_SCENE_KNOWN_PATTERN_TYPES = [
   'TEMPT',
   'DECOY',
   'FEAST',
+  'THORN',
+  'FINALE',
 ] as const;
 
 export const RAID_SCENE_VIDEO_BASE_URL = 'https://cdn.jsdelivr.net/gh/Jamesleekor/brand-assets@main/Raid/boss_videos/';

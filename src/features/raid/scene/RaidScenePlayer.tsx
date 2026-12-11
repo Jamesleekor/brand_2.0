@@ -48,6 +48,8 @@ export function RaidScenePlayer({
 
   const step = steps[index] ?? null;
   const nextVideo = steps.slice(index + 1).find((item) => item.videoUrl)?.videoUrl ?? null;
+  // RAID_SPECIAL_PATTERNS_V3_20261211: 영상 없이 목소리만 나오는 단계는 바로 앞 영상의 마지막 장면을 그대로 보여 준다 (검은 화면 대신)
+  const heldVideo = !step?.videoUrl && fullscreen ? [...steps.slice(0, index)].reverse().find((item) => item.videoUrl)?.videoUrl ?? null : null;
 
   // 처음 나타날 때 부드럽게
   useEffect(() => {
@@ -126,6 +128,21 @@ export function RaidScenePlayer({
           preload="auto"
           onEnded={() => setProgress((p) => (p.index === index ? { ...p, video: true } : p))}
           onError={() => setProgress((p) => (p.index === index ? { ...p, video: true } : p))}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : null}
+
+      {heldVideo ? (
+        <video
+          key={`held-${index}-${heldVideo}`}
+          src={heldVideo}
+          muted
+          playsInline
+          preload="auto"
+          onLoadedMetadata={(event) => {
+            const video = event.currentTarget;
+            if (Number.isFinite(video.duration) && video.duration > 0.2) video.currentTime = video.duration - 0.1;
+          }}
           className="absolute inset-0 h-full w-full object-cover"
         />
       ) : null}

@@ -23,6 +23,7 @@ import { normalizeRaidTargeting, type RaidTargetingPublicConfig } from '@/featur
 // RAID_TARGETING_V1_20261103
 import { RaidBroadcastAudioEngine } from './RaidBroadcastAudio';
 import { RaidLootBroadcastLayer } from './RaidLootCeremonyOverlay';
+import { RaidBroadcastLobbyScreen } from './RaidBroadcastLobby'; // RAID_BROADCAST_LOBBY_20261211
 // RAID_CLASH_V1_20261028
 import RaidClashBroadcastOverlay, { useClashBroadcastCues, type ClashCuePlayer } from './RaidClashBroadcastOverlay';
 import { raidV15AdminRpc } from '@/lib/rpc/raid_v15_admin_rpc';
@@ -489,6 +490,20 @@ export default function RaidBroadcastPage() {
     }
   };
 
+  // RAID_SPECIAL_PATTERNS_V2_20261211: 브라우저는 클릭 전에는 소리를 막으므로, 화면 어디든 처음 클릭(또는 키 입력)하면 자동으로 사운드를 켠다
+  const enableAudioRef = useRef(enableAudio);
+  enableAudioRef.current = enableAudio;
+  useEffect(() => {
+    if (audioEnabled) return undefined;
+    const onGesture = () => { void enableAudioRef.current(); };
+    window.addEventListener('pointerdown', onGesture, { capture: true, once: true });
+    window.addEventListener('keydown', onGesture, { capture: true, once: true });
+    return () => {
+      window.removeEventListener('pointerdown', onGesture, { capture: true });
+      window.removeEventListener('keydown', onGesture, { capture: true });
+    };
+  }, [audioEnabled]);
+
   const toggleAudioMute = () => {
     if (!audioEngineRef.current || !audioEnabled) return;
     const next = !audioMuted;
@@ -545,7 +560,8 @@ export default function RaidBroadcastPage() {
           @keyframes raidBroadcastShock { 0% { opacity: 0; transform: scale(.86); } 22% { opacity: 1; transform: scale(1.03); } 100% { opacity: 0; transform: scale(1.18); } }
           @keyframes raidBroadcastTeamPulse { 0%,100% { filter: brightness(1); } 45% { filter: brightness(1.65) saturate(1.25); } }
         `}</style>
-        <BroadcastBossMedia state={state} />
+        {/* RAID_BROADCAST_LOBBY_20261211: 로비가 열려 있는 동안(전투 시작 전)은 보스 영상 대신 모험가 집결 로비를 보여 준다 */}
+        {raid.status === 'LOBBY_OPEN' ? <RaidBroadcastLobbyScreen raidId={raidId} title={raid.title} audioReady={audioEnabled} /> : <BroadcastBossMedia state={state} />}
         {/* RAID_SPECIAL_BOSS_V2_20261210: 실패 엔딩이 끝나면 대기 영상으로 돌아가지 않고 엔딩 마지막 장면에 멈춘다 */}
         {specialBoss && raid.status === 'FAILED' && specialEndingStillUrl ? <SpecialEndingStill videoUrl={specialEndingStillUrl} /> : null}
         <BroadcastTargetingGuide
@@ -579,7 +595,7 @@ export default function RaidBroadcastPage() {
           <div className="pointer-events-none absolute bottom-[18%] right-5 z-[35] rounded-full border border-white/25 bg-black/70 px-3 py-1 text-[10px] font-black text-white">+{hiddenParticipantCount}명</div>
         )}
         <RealtimeImpactLayer items={activeBursts} names={participantNames} />
-        <CombatAnnouncementLayer items={activeAnnouncements} />
+        <CombatAnnouncementLayer items={activeAnnouncements} avoidFace={Boolean(specialBoss)} />
         {activePattern && !isRaidSpecialPatternKind(activePattern.pattern_type) && <BroadcastMechanicOverlay pattern={activePattern} />}
         {/* RAID_SPECIAL_PATTERNS_20261211: 스페셜 보스 전용 패턴 연출 + 결과 카드 */}
         {raid.status === 'ACTIVE' && (
@@ -599,6 +615,7 @@ export default function RaidBroadcastPage() {
             names={state.participants.map((participant) => participant.brand_name || participant.name).filter(Boolean)}
             forceFinishing={clashForceBusy}
             onForceFinish={() => void forceFinishClash()}
+            avoidFace={Boolean(specialBoss)}
           />
         )}
         {raid.status === 'ACTIVE' && (
@@ -606,6 +623,7 @@ export default function RaidBroadcastPage() {
             inscription={state.inscription}
             corruption={state.corruption}
             serverNow={correctedNow}
+            avoidFace={Boolean(specialBoss)}
           />
         )}
 
@@ -637,7 +655,8 @@ export default function RaidBroadcastPage() {
           )}
         </header>
 
-        <div className="pointer-events-none absolute left-1/2 top-[24%] z-30 flex -translate-x-1/2 flex-col items-center gap-2">
+        {/* RAID_SPECIAL_PATTERNS_V2_20261211: 스페셜 보스는 얼굴을 가리지 않게 체력바 바로 위로 내린다 */}
+        <div className={cn('pointer-events-none absolute left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2', specialBoss ? 'bottom-[170px]' : 'top-[24%]')}>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <div className="rounded-full border border-white/20 bg-black/55 px-3 py-1 text-xs font-black text-white backdrop-blur">
               PHASE {raid.phase?.phase_no ?? 1}
@@ -733,7 +752,7 @@ export default function RaidBroadcastPage() {
           </button>
         </div>
 
-        {raid.status !== 'ACTIVE' && <BroadcastStatusOverlay status={raid.status} endReason={raid.end_reason} special={specialBoss} />}
+        {raid.status !== 'ACTIVE' && raid.status !== 'LOBBY_OPEN' && <BroadcastStatusOverlay status={raid.status} endReason={raid.end_reason} special={specialBoss} />}
         {/* RAID_LOOT_V1_2_BROADCAST_20261018: 토벌 성공 후 전리품 획득식 (완료 오버레이보다 위) */}
         {/* RAID_SPECIAL_BOSS_V1_20261208: 「실패 후 전리품」을 켠 스페셜 보스는 실패해도 획득식을 연다 */}
         {(raid.status === 'COMPLETED' || raid.status === 'ARCHIVED' || (raid.status === 'FAILED' && specialBoss?.loot_on_failure === true)) && (
@@ -997,7 +1016,7 @@ function RealtimeImpactLayer({ items, names }: { items: ImpactBurst[]; names: Ma
   );
 }
 
-function CombatAnnouncementLayer({ items }: { items: CombatAnnouncement[] }) {
+function CombatAnnouncementLayer({ items, avoidFace = false }: { items: CombatAnnouncement[]; avoidFace?: boolean }) {
   const item = items.at(-1);
   if (!item) return null;
   const toneClass = {
@@ -1008,7 +1027,7 @@ function CombatAnnouncementLayer({ items }: { items: CombatAnnouncement[] }) {
     violet: 'border-fuchsia-200/80 bg-[#24072f]/94 text-fuchsia-50 shadow-[0_0_60px_rgba(217,70,239,0.38)]',
   }[item.tone];
   return (
-    <div className="pointer-events-none absolute left-1/2 top-[38%] z-[48] -translate-x-1/2">
+    <div className={cn('pointer-events-none absolute left-1/2 z-[48] -translate-x-1/2', avoidFace ? 'bottom-[24%]' : 'top-[38%]')}>
       <div className={cn('min-w-[360px] rounded-card-lg border-2 px-7 py-4 text-center backdrop-blur-md', toneClass)}>
         <div className="font-display text-3xl text-white">{item.title}</div>
         <div className="mt-1 text-xs font-black text-yellow-100">{item.detail}</div>
@@ -1174,7 +1193,7 @@ function BroadcastStatusOverlay({ status, endReason, special = null }: { status:
   if (status === 'ACTIVE') return null;
   // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스 실패 = 엔딩 이름으로 보여 준다
   const specialFailed = special && status === 'FAILED'
-    ? ['🌹', `「${special.ending_title}」`, endReason === 'TIME_UP' ? '시간이 다 되었습니다.' : failureDescription(endReason)]
+    ? ['🌹', `「${special.ending_title}」`, endReason === 'TIME_UP' ? '시간이 다 되었습니다.' : endReason === 'FINALE' ? '그녀의 마지막 춤 앞에 모두가 쓰러졌습니다.' : failureDescription(endReason)]
     : null;
   const view = specialFailed ?? {
     DRAFT: ['🛠', '중계 준비 중', 'Raid 초안 상태입니다.'],

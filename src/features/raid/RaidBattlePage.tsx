@@ -407,7 +407,7 @@ export default function RaidBattlePage() {
     ],
   );
   // RAID_HUD_V3_20261106: v3 배치는 얼굴 영역 + C/D 영역을 함께 피한다. v3가 꺼져 있으면 계산만 하고 쓰지 않는다.
-  const hudV3Enabled = useHudV3Enabled();
+  const hudV3Enabled = useHudV3Enabled(publicRaidSpecialBoss(state?.raid.special_v1 ?? null) !== null);
   const hudV3Layout = useMemo(
     () => buildHudV3Layout(targeting, hudStage),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -986,6 +986,8 @@ export default function RaidBattlePage() {
 
     // RAID_INSCRIPTION_V1_20261118: 타락 중에는 대미지 대신 보스 회복이므로 예상 대미지 숫자를 띄우지 않는다(서버 결과로 "타락!" 표시).
     if (isMyCorruptionActive(state?.corruption, Date.now() + serverClockOffsetRef.current)) return;
+    // RAID_SPECIAL_PATTERNS_V2_20261211: 가시 장막 중 몸을 치면 흡수(회복)이므로 예상 대미지를 띄우지 않는다
+    if (state?.combat.active_pattern?.pattern_type === 'THORN') return;
 
     showPredictedDamage(x, y);
   };
@@ -1224,6 +1226,8 @@ export default function RaidBattlePage() {
             tapHintText={
               activePattern?.pattern_type === 'ABSORB'
                 ? '마력 흡수 중 — 공격을 멈추세요!'
+                : activePattern?.pattern_type === 'THORN'
+                  ? '가시 장막 — 몸 대신 가시 봉오리를 끊으세요!'
                 : activePattern?.pattern_type === 'MULTI_CORE'
                   ? '표시된 핵의 순서를 확인하고 공격'
                   : activePattern?.pattern_type === 'SPLIT_TARGET'

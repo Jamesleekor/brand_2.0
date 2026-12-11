@@ -27,7 +27,7 @@ const OUTCOME_REASON_LABEL: Record<string, string> = {
   ALL_COMPLETED: '각인자 전원이 주문을 완성했어요',
   TIME_UP: '제한 시간 안에 모두 완성하지 못했어요',
   NO_VOLUNTEERS: '지원자가 없어 주문을 막지 못했어요',
-  TEACHER_CANCELLED: '선생님이 각인을 취소했어요',
+  TEACHER_CANCELLED: '운영국이 각인을 취소했어요',
   RAID_ENDED: '레이드가 끝났어요',
 };
 
@@ -35,25 +35,28 @@ export default function RaidInscriptionBroadcastOverlay({
   inscription,
   corruption,
   serverNow,
+  avoidFace = false,
 }: {
   inscription: RaidInscriptionPublicState | null | undefined;
   corruption: RaidCorruptionPublicState | null | undefined;
   /** 서버 시각 기준 현재(ms). 중계 화면의 250ms 시계로 다시 그려진다. */
   serverNow: number;
+  /** RAID_SPECIAL_PATTERNS_V2_20261211: 스페셜 보스는 안내·결과를 얼굴 아래로 내린다 */
+  avoidFace?: boolean;
 }) {
   const state = inscription ?? null;
   return (
     <>
-      {state && <InscriptionLayer state={state} serverNow={serverNow} />}
-      <CorruptionStrip corruption={corruption} />
+      {state && <InscriptionLayer state={state} serverNow={serverNow} avoidFace={avoidFace} />}
+      <CorruptionStrip corruption={corruption} avoidFace={avoidFace} />
     </>
   );
 }
 
-function InscriptionLayer({ state, serverNow }: { state: RaidInscriptionPublicState; serverNow: number }) {
+function InscriptionLayer({ state, serverNow, avoidFace = false }: { state: RaidInscriptionPublicState; serverNow: number; avoidFace?: boolean }) {
   if (state.phase === 'PENDING') {
     return (
-      <div className="pointer-events-none absolute left-1/2 top-[31%] z-[44] -translate-x-1/2 rounded-full border border-violet-300/50 bg-violet-950/80 px-5 py-2 text-lg font-black text-violet-50 backdrop-blur">
+      <div className={cn('pointer-events-none absolute left-1/2 z-[44] -translate-x-1/2 rounded-full border border-violet-300/50 bg-violet-950/80 px-5 py-2 text-lg font-black text-violet-50 backdrop-blur', avoidFace ? 'bottom-[24%]' : 'top-[31%]')}>
         ✒ 주문 각인 대기 중 · 격돌이 끝나면 바로 시작돼요
       </div>
     );
@@ -62,7 +65,7 @@ function InscriptionLayer({ state, serverNow }: { state: RaidInscriptionPublicSt
   if (state.phase === 'RESOLVED' || state.phase === 'CANCELLED') {
     const resolvedAt = parseServerMs(state.resolved_at);
     if (resolvedAt == null || serverNow - resolvedAt > RESULT_VISIBLE_MS) return null;
-    return <BroadcastResult state={state} />;
+    return <BroadcastResult state={state} avoidFace={avoidFace} />;
   }
 
   if (state.phase !== 'VOLUNTEERING' && state.phase !== 'SELECTED' && state.phase !== 'PLAYING') return null;
@@ -256,14 +259,14 @@ function PlayersBoard({ players, letterCount }: { players: RaidInscriptionPlayer
   );
 }
 
-function BroadcastResult({ state }: { state: RaidInscriptionPublicState }) {
+function BroadcastResult({ state, avoidFace = false }: { state: RaidInscriptionPublicState; avoidFace?: boolean }) {
   const cancelled = state.phase === 'CANCELLED';
   const success = !cancelled && state.outcome === 'SUCCESS';
   const corrupted = state.corrupted ?? [];
   const label = state.corruption_label || '타락';
   const reason = state.outcome_reason ? OUTCOME_REASON_LABEL[state.outcome_reason] ?? null : null;
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[24%] z-[60] flex justify-center">
+    <div className={cn('pointer-events-none absolute inset-x-0 z-[60] flex justify-center', avoidFace ? 'bottom-[18%]' : 'top-[24%]')}>
       <div
         className={cn(
           'rounded-card-lg border-4 px-14 py-8 text-center backdrop-blur',
@@ -295,12 +298,12 @@ function BroadcastResult({ state }: { state: RaidInscriptionPublicState }) {
 }
 
 /** 지금 타락 중인 모험가(실패 뒤 일정 시간). 회복량은 선생님 패널에서만 보이므로 여기서는 이름과 남은 시간만. */
-function CorruptionStrip({ corruption }: { corruption: RaidCorruptionPublicState | null | undefined }) {
+function CorruptionStrip({ corruption, avoidFace = false }: { corruption: RaidCorruptionPublicState | null | undefined; avoidFace?: boolean }) {
   const active = (corruption?.active ?? []).filter((item) => item.started && Number(item.seconds_remaining ?? 0) > 0);
   if (active.length === 0) return null;
   const label = corruption?.label || '타락';
   return (
-    <div className="pointer-events-none absolute left-1/2 top-[31%] z-[44] flex -translate-x-1/2 flex-wrap items-center justify-center gap-2">
+    <div className={cn('pointer-events-none absolute left-1/2 z-[44] flex -translate-x-1/2 flex-wrap items-center justify-center gap-2', avoidFace ? 'bottom-[24%]' : 'top-[31%]')}>
       <div className="rounded-full border border-violet-300/60 bg-violet-950/85 px-4 py-1.5 text-lg font-black text-violet-50 shadow-[0_0_30px_rgba(168,85,247,0.4)] backdrop-blur">
         😈 {label} 중 — 공격하면 보스가 회복해요
       </div>

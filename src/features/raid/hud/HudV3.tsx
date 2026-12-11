@@ -64,8 +64,10 @@ export function readHudV3Enabled(): boolean {
   }
 }
 
-export function useHudV3Enabled(): boolean {
-  const [enabled] = useState(readHudV3Enabled);
+export function useHudV3Enabled(force = false): boolean {
+  const [stored] = useState(readHudV3Enabled);
+  // RAID_SPECIAL_PATTERNS_V2_20261211: 스페셜 보스(엘리제아) 레이드에서는 주소와 상관없이 얼굴을 피하는 v3 HUD를 쓴다
+  const enabled = stored || force;
   useEffect(() => {
     if (!enabled || typeof document === 'undefined' || document.getElementById(FONT_LINK_ID)) return;
     const link = document.createElement('link');
