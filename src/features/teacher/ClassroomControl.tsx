@@ -63,6 +63,21 @@ export default function ClassroomControl() {
           </p>
         </div>
 
+        {/* COMMUNITY_FUNDING_V1_20261212: 공동 펀딩 운영 페이지 바로가기 */}
+        <Link
+          to="/teacher/community-funding"
+          className="flex items-center justify-between gap-3 rounded-card-lg border border-gold/40 bg-gold/10 px-4 py-3 transition-all hover:border-gold/70"
+        >
+          <span className="flex items-center gap-3">
+            <span className="text-2xl">🏮</span>
+            <span>
+              <span className="block text-sm font-black text-text-primary">공동 펀딩 「연합의 등불」</span>
+              <span className="block text-xs font-bold text-text-secondary">단계별 문·학생별 참여 현황·마감 관리</span>
+            </span>
+          </span>
+          <span className="text-xs font-black text-gold">열기 →</span>
+        </Link>
+
         <div className="flex gap-2 rounded-card-lg border border-line bg-bg-card p-2">
           <Link
             to="/teacher/control"

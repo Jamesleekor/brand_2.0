@@ -98,6 +98,7 @@ const SOURCE_LABELS: Record<string, { label: string; emoji: string }> = {
 
   // ── 사회 ──
   DONATION: { label: "기부", emoji: "💝" },
+  COMMUNITY_FUNDING: { label: "공동 펀딩", emoji: "🏮" },
   SOCIAL_CONTRIBUTION: { label: "사회 기여", emoji: "🌍" },
   EXCHANGE_PAY: { label: "화폐 교환 (지출)", emoji: "🔄" },
   EXCHANGE_RECEIVE: { label: "화폐 교환 (수령)", emoji: "🔄" },

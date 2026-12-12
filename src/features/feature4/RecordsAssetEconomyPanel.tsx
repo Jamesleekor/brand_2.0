@@ -74,6 +74,7 @@ const SOURCE_LABELS: Record<string, { emoji: string; label: string }> = {
   EXCHANGE_PAY: { emoji: '🔁', label: '화폐 교환 지급' },
   EXCHANGE_RECEIVE: { emoji: '🔄', label: '화폐 교환 수령' },
   DONATION: { emoji: '💝', label: '복지기금 기부' },
+  COMMUNITY_FUNDING: { emoji: '🏮', label: '공동 펀딩' },
   P2P_SEND: { emoji: '↗️', label: '송금' },
   P2P_RECEIVE: { emoji: '↘️', label: '송금 수령' },
   REVERSAL: { emoji: '↩️', label: '거래 취소·복구' },

@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils/cn";
 import { useActiveEmergencies } from "@/hooks/useActiveEmergencies";
 import { useFinancialLifetimeSummary } from "@/hooks/useFinancialLifetimeSummary";
 import { useToastStore } from "@/stores/ui_store";
+import { CommunityFundingModal } from "@/features/community-funding/CommunityFundingModal";
 
 interface EconomicActionsPanelProps {
   wallet: Wallet | null | undefined;
@@ -34,7 +35,7 @@ interface Classmate {
   tier: string | null;
 }
 
-type ActionModal = "TRANSFER" | "EXCHANGE" | "DONATION" | null;
+type ActionModal = "TRANSFER" | "EXCHANGE" | "DONATION" | "FUNDING" | null;
 
 export function EconomicActionsPanel({
   wallet,
@@ -59,7 +60,7 @@ export function EconomicActionsPanel({
             경제 활동
           </h2>
           <p className="text-sm text-white/75 font-bold mt-1">
-            송금·화폐 교환·복지기금 기부·예금
+            송금·화폐 교환·복지기금 기부·예금·공동 펀딩
           </p>
         </div>
       </div>
@@ -71,7 +72,7 @@ export function EconomicActionsPanel({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <ActionCard
           emoji="↗️"
           label="송금"
@@ -100,6 +101,15 @@ export function EconomicActionsPanel({
           disabled={isLoading || !wallet}
           onClick={() => navigate("/bank")}
         />
+        {/* COMMUNITY_FUNDING_V1_20261212: 공동 펀딩 「연합의 등불」 */}
+        <ActionCard
+          emoji="🏮"
+          label="펀딩"
+          description="연합의 등불"
+          disabled={isLoading || !wallet || !!assetFreeze}
+          onClick={() => setActiveModal("FUNDING")}
+          className="col-span-2 sm:col-span-1"
+        />
       </div>
 
       {activeModal === "TRANSFER" && (
@@ -111,6 +121,9 @@ export function EconomicActionsPanel({
       {activeModal === "DONATION" && wallet && (
         <DonationModal wallet={wallet} onClose={() => setActiveModal(null)} />
       )}
+      {activeModal === "FUNDING" && wallet && (
+        <CommunityFundingModal wallet={wallet} onClose={() => setActiveModal(null)} />
+      )}
     </div>
   );
 }
@@ -121,12 +134,14 @@ function ActionCard({
   description,
   disabled,
   onClick,
+  className,
 }: {
   emoji: string;
   label: string;
   description: string;
   disabled: boolean;
   onClick: () => void;
+  className?: string;
 }) {
   return (
     <motion.button
@@ -138,6 +153,7 @@ function ActionCard({
         disabled
           ? "opacity-50 cursor-not-allowed"
           : "hover:border-brand-primary/50 hover-lift",
+        className,
       )}
     >
       <div className="text-xl mb-1">{emoji}</div>
