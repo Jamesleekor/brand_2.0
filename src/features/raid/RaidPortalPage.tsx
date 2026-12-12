@@ -8,7 +8,6 @@ import { supabase } from '@/lib/supabase/client';
 import { useStudentId } from '@/stores/auth_store';
 import { cn } from '@/lib/utils/cn';
 import { RaidResultModal } from '@/features/raid/RaidResultModal';
-import { RaidTeaserArchiveButton } from '@/features/raid/teaser/RaidTeaserHost'; // RAID_TEASER_20261207
 
 export default function RaidPortalPage() {
   const studentId = useStudentId();
@@ -66,7 +65,7 @@ export default function RaidPortalPage() {
       />
 
       <div className="relative z-10 mx-auto max-w-6xl">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <header>
           <div>
             <button
               type="button"
@@ -86,28 +85,25 @@ export default function RaidPortalPage() {
               전투가 시작되면 거대한 보스에게 직접 도전할 수 있습니다.
             </p>
           </div>
-
-          <div className="rounded-card-lg border border-cyan-300/25 bg-[#07111f]/80 px-4 py-3 text-right backdrop-blur">
-            <div className="text-[10px] font-black tracking-[0.16em] text-cyan-100">
-              CURRENT STATUS
-            </div>
-            <div className="mt-1 text-sm font-black text-white">
-              {active ? statusLabel(active.status) : '현재 개방된 레이드 없음'}
-            </div>
-            {/* RAID_TEASER_20261207: 다시 볼 수 있는 예고 카드 */}
-            <RaidTeaserArchiveButton className="mt-2 ml-auto" />
-            {/* RAID_SQUAD_V1_20261212: 로비가 닫혀 있어도 스쿼드 편성 */}
-            <button
-              type="button"
-              onClick={() => navigate('/raid/squad')}
-              className="mt-2 ml-auto block rounded-card-md border border-yellow-300/55 bg-yellow-400/15 px-4 py-2 text-sm font-black text-yellow-100 hover:bg-yellow-400/25"
-            >
-              ⚔️ 스쿼드 편성
-            </button>
-          </div>
         </header>
 
-        <section className="mt-7">
+        {/* RAID_SQUAD_GRID_3X3_20261212: 상태 상자·흔적 버튼을 빼고, 스쿼드 편성 입구를 크게 */}
+        <button
+          type="button"
+          onClick={() => navigate('/raid/squad')}
+          className="group mt-6 flex w-full items-center gap-4 rounded-card-lg border border-yellow-300/55 bg-gradient-to-r from-yellow-500/20 via-amber-500/10 to-transparent px-5 py-4 text-left shadow-[0_0_30px_rgba(250,204,21,0.12)] transition hover:border-yellow-300 hover:from-yellow-500/30"
+        >
+          <span className="flex h-14 w-14 flex-none items-center justify-center rounded-full border-2 border-yellow-300/50 bg-black/30 text-3xl">⚔️</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-xl text-yellow-50">스쿼드 편성</span>
+            <span className="mt-0.5 block text-xs font-bold leading-5 text-yellow-100/80">
+              레이드가 열리기 전에도 3×3 배치판에서 출전 스쿼드를 미리 짜 둘 수 있어요.
+            </span>
+          </span>
+          <span className="flex-none text-2xl font-black text-yellow-200 transition group-hover:translate-x-1">›</span>
+        </button>
+
+        <section className="mt-6">
           {active ? (
             <ActiveRaidCard
               raid={active}

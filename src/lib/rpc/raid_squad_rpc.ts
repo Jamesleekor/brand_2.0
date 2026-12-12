@@ -103,6 +103,7 @@ export const raidSquadRpc = {
 
 export function friendlySquadError(message: string): string {
   if (message.includes('SQUAD_LOCKED')) return '아직 열리지 않은 스쿼드에는 편린을 넣을 수 없어요.';
+  if (message.includes('SQUAD_TOO_MANY')) return '한 스쿼드에는 편린을 5명까지만 배치할 수 있어요.';
   if (message.includes('SQUAD_DUPLICATE_CHARACTER')) return '같은 편린을 두 칸에 넣을 수 없어요.';
   if (message.includes('SQUAD_CHARACTER_NOT_OWNED')) return '보유하지 않은 편린이 들어 있어요. 새로고침 후 다시 편성해 주세요.';
   if (message.includes('잔액이 부족')) return '크리스탈이 부족해요.';

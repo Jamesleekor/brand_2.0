@@ -82,11 +82,13 @@ export default function RaidSquadEditor({ raidId, status, bossElement }: {
                 {squad.unlocked ? (
                   <>
                     <span className="flex min-w-0 flex-1 gap-1">
+                      {/* RAID_SQUAD_GRID_3X3_20261212: 칸 번호 순으로 출전 편린 + 칸 번호 표시 */}
                       {Array.from({ length: SQUAD_SIZE }, (_, s) => {
-                        const m = squad.members.find((x) => x.slot === s + 1);
+                        const m = squad.members[s];
                         return (
-                          <span key={s} className={`h-9 w-9 flex-none overflow-hidden rounded ${m ? (m.autoFilled ? 'opacity-50' : '') : 'border border-dashed border-white/20'}`}>
+                          <span key={s} className={`relative h-9 w-9 flex-none overflow-hidden rounded ${m ? (m.autoFilled ? 'opacity-50' : '') : 'border border-dashed border-white/20'}`}>
                             {m && <SquadPortrait url={m.character.image_url} name={m.character.name} />}
+                            {m && <span className="absolute left-0 top-0 rounded-br bg-black/80 px-0.5 text-[9px] font-black leading-tight text-yellow-200">{m.slot}</span>}
                           </span>
                         );
                       })}
@@ -135,8 +137,9 @@ function LockedSummary({ locked }: { locked: RaidSquadComputed }) {
           <span className="w-7 flex-none text-[10px] font-black text-yellow-100">S{squad.squad_no}</span>
           <span className="flex min-w-0 flex-1 gap-1">
             {squad.members.map((m) => (
-              <span key={m.character_id} title={`${m.name} ${multiplierLabel(m.element_bp)}`} className="h-9 w-9 flex-none overflow-hidden rounded">
+              <span key={m.character_id} title={`${m.slot}번 칸 · ${m.name} ${multiplierLabel(m.element_bp)}`} className="relative h-9 w-9 flex-none overflow-hidden rounded">
                 <SquadPortrait url={m.image_url} name={m.name} />
+                <span className="absolute left-0 top-0 rounded-br bg-black/80 px-0.5 text-[9px] font-black leading-tight text-yellow-200">{m.slot}</span>
               </span>
             ))}
           </span>

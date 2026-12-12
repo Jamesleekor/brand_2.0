@@ -1,9 +1,21 @@
 // RAID_SQUAD_V1_20261211 — 스쿼드 편성 미리보기(서버 raid_squad_v1_compute 와 같은 규칙)
+// RAID_SQUAD_GRID_3X3_20261212 — 3×3 배치판: 9칸 중 최대 5칸. 칸 번호 1~9(앞줄 1·2·3 / 가운데 4·5·6 / 뒷줄 7·8·9)
 import type { RaidElement } from '@/lib/rpc/raid_student_rpc';
 import type { RaidSquadCharacter, RaidSquadRules } from '@/lib/rpc/raid_squad_rpc';
 
+/** 한 스쿼드에 출전하는 최대 편린 수 */
 export const SQUAD_SIZE = 5;
 export const SQUAD_COUNT = 3;
+/** 배치판 칸 수 (3×3) */
+export const SQUAD_CELLS = 9;
+/** 빈 칸 자동 채우기 순서(칸 번호): 가운데 → 가운데줄 좌우 → 위아래 → 모서리 */
+export const SQUAD_FILL_ORDER = [5, 4, 6, 2, 8, 1, 3, 7, 9];
+export const SQUAD_ROW_LABELS = ['앞줄', '가운데줄', '뒷줄'];
+
+/** 칸 번호(1~9) → '앞줄 1번 칸' 같은 이름 */
+export function cellLabel(cellNo: number): string {
+  return `${cellNo}번 칸`;
+}
 
 export const SQUAD_ELEMENT_LABELS: Record<RaidElement, string> = {
   EARTH: '지', WATER: '수', FIRE: '화', WIND: '풍', LIGHT: '성', DARK: '암',
@@ -15,13 +27,17 @@ export const SQUAD_ELEMENT_EMOJI: Record<RaidElement, string> = {
 export type SquadDraft = (number | null)[][];
 
 export function emptyDraft(): SquadDraft {
-  return Array.from({ length: SQUAD_COUNT }, () => Array.from({ length: SQUAD_SIZE }, () => null));
+  return Array.from({ length: SQUAD_COUNT }, () => Array.from({ length: SQUAD_CELLS }, () => null));
+}
+
+export function countPlaced(cells: (number | null)[]): number {
+  return cells.filter((id) => id != null).length;
 }
 
 export function draftFromSaved(saved: { squad_no: number; slot_no: number; character_id: number }[]): SquadDraft {
   const draft = emptyDraft();
   for (const row of saved) {
-    if (row.squad_no >= 1 && row.squad_no <= SQUAD_COUNT && row.slot_no >= 1 && row.slot_no <= SQUAD_SIZE) {
+    if (row.squad_no >= 1 && row.squad_no <= SQUAD_COUNT && row.slot_no >= 1 && row.slot_no <= SQUAD_CELLS) {
       draft[row.squad_no - 1][row.slot_no - 1] = row.character_id;
     }
   }
@@ -51,7 +67,7 @@ export interface SquadPreview {
   oldTapBase: number;
 }
 
-/** 서버와 같은 순서: 1) 저장한 편성 배치 2) 빈 칸은 남은 편린 중 공명력(속성 무시) 높은 순 */
+/** 서버와 같은 순서: 1) 저장한 칸(스쿼드당 최대 5명) 2) 5명이 될 때까지 빈 칸을 가운데부터, 남은 편린 중 공명력(속성 무시) 높은 순 */
 export function computeSquadPreview(
   characters: RaidSquadCharacter[],
   draft: SquadDraft,
@@ -65,6 +81,7 @@ export function computeSquadPreview(
     const members: PreviewMember[] = [];
     if (unlocked[index]) {
       slots.forEach((id, slotIndex) => {
+        if (members.length >= SQUAD_SIZE) return;
         if (id == null || used.has(id)) return;
         const character = byId.get(id);
         if (!character) return;
@@ -76,7 +93,8 @@ export function computeSquadPreview(
   });
   for (const squad of squads) {
     if (!squad.unlocked) continue;
-    for (let slot = 1; slot <= SQUAD_SIZE; slot += 1) {
+    for (const slot of SQUAD_FILL_ORDER) {
+      if (squad.members.length >= SQUAD_SIZE) break;
       if (squad.members.some((m) => m.slot === slot)) continue;
       const next = byPower.find((c) => !used.has(c.character_id));
       if (!next) break;
