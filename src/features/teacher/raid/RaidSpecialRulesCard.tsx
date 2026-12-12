@@ -368,7 +368,7 @@ export default function RaidSpecialRulesCard({
             <div>넣었습니다 · {patternResult.installed}개 (미사용으로 바꾼 패턴 {patternResult.disabled}개)</div>
             {patternResult.patterns.map((item) => (
               <div key={item.seq} className="text-white">
-                #{item.seq} {item.name} · {item.remaining_seconds != null ? `남은 시간 ${item.remaining_seconds}초` : item.at_seconds == null ? '환상의 장미 직후' : `${Math.floor(item.at_seconds / 60)}:${String(Math.round(item.at_seconds % 60)).padStart(2, '0')}`} · {item.duration_seconds}초
+                #{item.seq} {item.name} · {item.remaining_seconds != null ? `남은 시간 ${item.remaining_seconds}초` : item.trigger === 'HP_RATIO' ? '3페이즈 진입(체력 40%)' : item.at_seconds == null ? '환상의 장미 직후' : `${Math.floor(item.at_seconds / 60)}:${String(Math.round(item.at_seconds % 60)).padStart(2, '0')}`} · {item.duration_seconds}초
               </div>
             ))}
           </div>
