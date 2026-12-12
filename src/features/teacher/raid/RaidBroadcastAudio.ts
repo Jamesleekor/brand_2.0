@@ -415,6 +415,8 @@ export class RaidBroadcastAudioEngine {
   }
 
   private playSfx(slot: SfxSlot, synthKind: string, channel: SfxChannel, multiplier: number) {
+    // RAID_AUDIO_MIX_20261212: 학생 타격음은 기존보다 30% 작게 (보스 목소리·효과음이 묻히지 않도록)
+    if (channel === 'hit') multiplier *= RAID_HIT_SFX_SCALE;
     const url = this.resolveSfxUrl(slot);
     if (url) {
       let pool = this.sfxPools.get(url);
@@ -558,6 +560,8 @@ export class RaidBroadcastAudioEngine {
     osc.start(); osc.stop(this.context.currentTime + 0.01);
   }
 }
+
+const RAID_HIT_SFX_SCALE = 0.7;
 
 function clamp01(value: number) {
   if (!Number.isFinite(value)) return 0;

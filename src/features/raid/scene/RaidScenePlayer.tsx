@@ -15,6 +15,53 @@ const SUBTITLE_ONLY_HOLD_SECONDS = 3.5;
 
 type StepProgress = { index: number; video: boolean; voice: boolean; hold: boolean };
 
+// RAID_AUDIO_MIX_20261212: 음성을 100%보다 크게 키우는 증폭 회로 (소리가 찢어지지 않게 끝에 리미터를 둔다)
+let voiceContext: AudioContext | null = null;
+
+function playBoostedVoice(url: string, gainValue: number, onDone: () => void, onFallback: () => void): HTMLAudioElement | null {
+  try {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctx) return null;
+    voiceContext ??= new Ctx();
+    const context = voiceContext;
+    const audio = new Audio();
+    audio.crossOrigin = 'anonymous';
+    audio.src = url;
+    audio.volume = 1;
+    const source = context.createMediaElementSource(audio);
+    const gain = context.createGain();
+    gain.gain.value = Math.min(2, gainValue);
+    const limiter = context.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.2;
+    source.connect(gain);
+    gain.connect(limiter);
+    limiter.connect(context.destination);
+    let fellBack = false;
+    const fallback = () => {
+      if (fellBack) return;
+      fellBack = true;
+      try { source.disconnect(); } catch { /* 무시 */ }
+      onFallback();
+    };
+    audio.addEventListener('ended', () => { try { source.disconnect(); } catch { /* 무시 */ } onDone(); });
+    audio.addEventListener('error', fallback);
+    // 소리 회로가 0.6초 안에 켜지지 않으면(브라우저 자동재생 제한 등) 기존 방식으로 재생한다
+    void Promise.race([context.resume().catch(() => undefined), new Promise((resolve) => window.setTimeout(resolve, 600))])
+      .then(() => {
+        if (context.state !== 'running') throw new Error('voice context not running');
+        return audio.play();
+      })
+      .catch(fallback);
+    return audio;
+  } catch {
+    return null;
+  }
+}
+
 export function RaidScenePlayer({
   cue,
   voiceVolume,
@@ -62,6 +109,7 @@ export function RaidScenePlayer({
     if (!step) return;
     const timers: number[] = [];
     let audio: HTMLAudioElement | null = null;
+    let cancelled = false;
     const canVoice = Boolean(step.voiceUrl) && volumeRef.current > 0;
     const holdSeconds = step.videoUrl ? 0 : step.holdSeconds ?? (canVoice ? 0 : SUBTITLE_ONLY_HOLD_SECONDS);
     const stepIndex = index;
@@ -70,12 +118,19 @@ export function RaidScenePlayer({
     setProgress({ index: stepIndex, video: !step.videoUrl, voice: !canVoice, hold: holdSeconds <= 0 });
 
     if (canVoice && step.voiceUrl) {
-      audio = new Audio(step.voiceUrl);
-      audio.volume = Math.max(0, Math.min(1, volumeRef.current));
       const markVoiceDone = () => mark({ voice: true });
-      audio.addEventListener('ended', markVoiceDone);
-      audio.addEventListener('error', markVoiceDone);
-      void audio.play().catch(markVoiceDone);
+      // RAID_AUDIO_MIX_20261212: 볼륨이 1(100%)보다 크면 증폭 회로로 재생한다. 증폭 재생이 실패하면 기존 방식(최대 100%)으로 다시 재생.
+      const playPlain = () => {
+        if (cancelled) return null;
+        const plain = new Audio(step.voiceUrl ?? undefined);
+        plain.volume = Math.max(0, Math.min(1, volumeRef.current));
+        plain.addEventListener('ended', markVoiceDone);
+        plain.addEventListener('error', markVoiceDone);
+        void plain.play().catch(markVoiceDone);
+        return plain;
+      };
+      audio = volumeRef.current > 1 ? playBoostedVoice(step.voiceUrl, volumeRef.current, markVoiceDone, () => { audio = playPlain(); }) : null;
+      if (!audio) audio = playPlain();
     }
     if (holdSeconds > 0) {
       timers.push(window.setTimeout(() => mark({ hold: true }), holdSeconds * 1000));
@@ -83,6 +138,7 @@ export function RaidScenePlayer({
     timers.push(window.setTimeout(() => mark({ video: true, voice: true, hold: true }), STEP_SAFETY_MS));
 
     return () => {
+      cancelled = true;
       timers.forEach((t) => window.clearTimeout(t));
       if (audio) {
         audio.pause();

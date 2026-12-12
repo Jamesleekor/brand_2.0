@@ -42,6 +42,8 @@ import { SpecialBossWardChip, SpecialEndingStill, raidSpecialRemainingMs, useHel
 import { SpecialPatternBroadcastLayer } from '@/features/raid/special/SpecialPatternBroadcast'; // RAID_SPECIAL_PATTERNS_20261211
 import { isRaidSpecialPatternKind, raidSpecialTimeWarningMs } from '@/features/raid/special/specialPatterns';
 
+// RAID_AUDIO_MIX_20261212: 전투 중 시네마틱 대사(엘리제아 목소리)를 기존보다 50% 크게
+const RAID_SCENE_VOICE_BOOST = 1.5;
 
 type FeedbackTier = 'NORMAL' | 'CRIT' | 'POWERFUL' | 'DEVASTATING';
 type RealtimeStatus = 'CONNECTING' | 'SUBSCRIBED' | 'FALLBACK';
@@ -768,7 +770,7 @@ export default function RaidBroadcastPage() {
           <RaidSceneCinematicLayer
             config={sceneConfig}
             snapshot={sceneSnapshot}
-            voiceVolume={audioEnabled && !audioMuted ? audioEngineRef.current?.voiceVolume() ?? 0 : 0}
+            voiceVolume={audioEnabled && !audioMuted ? (audioEngineRef.current?.voiceVolume() ?? 0) * RAID_SCENE_VOICE_BOOST : 0}
             onPlayingChange={handleScenePlaying}
           />
         )}
