@@ -117,3 +117,63 @@ export function multiplierTone(bp: number): string {
   if (bp <= 9500) return 'text-rose-300';
   return 'text-slate-200';
 }
+
+// ── 연습 편성(로비 밖)용: 고른 보스 속성으로 상성 배율을 브라우저에서 계산 ──
+// 서버 raid_element_v1_math + raid_squad_v1_char_bp 와 같은 규칙
+const CORE: RaidElement[] = ['EARTH', 'WATER', 'FIRE', 'WIND'];
+const ALL: RaidElement[] = ['EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK'];
+
+function relation(element: RaidElement | null | undefined, boss: RaidElement): number {
+  if (!element) return 0;
+  const i = CORE.indexOf(element);
+  const b = CORE.indexOf(boss);
+  if (i >= 0 && b >= 0) {
+    const a = i + 1;
+    const c = b + 1;
+    if ((a % 4) + 1 === c) return 1;
+    if ((c % 4) + 1 === a) return -1;
+    return 0;
+  }
+  if ((element === 'LIGHT' || element === 'DARK') && (boss === 'LIGHT' || boss === 'DARK') && element !== boss) return 1;
+  return 0;
+}
+
+export function squadElementBp(character: RaidSquadCharacter, boss: RaidElement | null, rules: RaidSquadRules): number {
+  if (!boss) return 10000;
+  const pe = character.primary_element as RaidElement | null;
+  const se = (character.secondary_element || null) as RaidElement | null;
+  const pp = Number(character.primary_points) || 0;
+  const sp = Number(character.secondary_points) || 0;
+  const budget = pp + sp;
+  if (!pe || !ALL.includes(pe) || ![8, 9, 10].includes(budget) || pp < 1 || pp < sp || (se == null) !== (sp === 0) || (se && (!ALL.includes(se) || se === pe))) {
+    return 10000;
+  }
+  const grade = budget === 8 ? 0 : budget === 9 ? 200 : 500;
+  const rp = relation(pe, boss);
+  const rs = relation(se, boss);
+  let match = 0;
+  if (!se) {
+    match = rp * 1000;
+  } else {
+    const focus = Math.round((50 * (pp - sp)) / budget);
+    const pCore = CORE.includes(pe);
+    const sCore = CORE.includes(se);
+    let type: 'CROSS' | 'ADJACENT' | 'POLAR_DUAL' | 'POLAR_MIXED';
+    if (pCore && sCore) type = Math.abs(CORE.indexOf(pe) - CORE.indexOf(se)) === 2 ? 'CROSS' : 'ADJACENT';
+    else if (!pCore && !sCore) type = 'POLAR_DUAL';
+    else type = 'POLAR_MIXED';
+    const base = type === 'CROSS' || type === 'POLAR_DUAL' ? 400 : 600;
+    if (rp === 1) match = base + focus;
+    else if (rs === 1) match = base - focus;
+    else if (type === 'CROSS' || type === 'POLAR_DUAL') match = 0;
+    else if (rp === -1) match = -base - focus;
+    else if (rs === -1) match = -base + focus;
+  }
+  const adv = Number(rules.adv_scale ?? 3);
+  const disadv = Number(rules.disadv_scale ?? 1.5);
+  return Math.max(0, Math.round(10000 + grade + (match > 0 ? match * adv : match * disadv)));
+}
+
+export function withPracticeElement(characters: RaidSquadCharacter[], boss: RaidElement | null, rules: RaidSquadRules): RaidSquadCharacter[] {
+  return characters.map((c) => ({ ...c, element_bp: squadElementBp(c, boss, rules) }));
+}

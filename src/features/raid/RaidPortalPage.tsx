@@ -96,6 +96,14 @@ export default function RaidPortalPage() {
             </div>
             {/* RAID_TEASER_20261207: 다시 볼 수 있는 예고 카드 */}
             <RaidTeaserArchiveButton className="mt-2 ml-auto" />
+            {/* RAID_SQUAD_V1_20261212: 로비가 닫혀 있어도 스쿼드 편성 */}
+            <button
+              type="button"
+              onClick={() => navigate('/raid/squad')}
+              className="mt-2 ml-auto block rounded-card-md border border-yellow-300/55 bg-yellow-400/15 px-4 py-2 text-sm font-black text-yellow-100 hover:bg-yellow-400/25"
+            >
+              ⚔️ 스쿼드 편성
+            </button>
           </div>
         </header>
 

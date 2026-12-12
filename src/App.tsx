@@ -38,6 +38,7 @@ import ArcadePage from '@/features/arcade/ArcadePage';
 import RaidLobbyPage from '@/features/raid/RaidLobbyPage';
 import RaidPortalPage from '@/features/raid/RaidPortalPage';
 import RaidBattlePage from '@/features/raid/RaidBattlePage';
+import RaidSquadPage from '@/features/raid/squad/RaidSquadPage'; // RAID_SQUAD_V1_20261212
 import TeacherArcadePage from '@/features/arcade/TeacherArcadePage';
 import RaidControlPage from '@/features/teacher/raid/RaidControlPage';
 import RaidBalanceLabPage from '@/features/teacher/raid/RaidBalanceLabPage';
@@ -214,6 +215,7 @@ export default function App() {
         />
         <Route path="/raid/:raidId/lobby" element={<RaidLobbyPage />} />
         <Route path="/raid" element={<RaidPortalPage />} />
+        <Route path="/raid/squad" element={<RaidSquadPage />} />
         <Route path="/raid/:raidId/battle" element={<RaidBattlePage />} />
         <Route 
           path="/friends" 
