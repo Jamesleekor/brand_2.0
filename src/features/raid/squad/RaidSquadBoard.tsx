@@ -280,6 +280,18 @@ export default function RaidSquadBoard({
     }
   };
 
+  // RAID_SQUAD_NO_DOWNSIDE_20261212: '예전 대비 -%' 대신, 열 수 있는 다음 스쿼드가 있으면 얼마나 강해지는지만 보여 준다
+  const upgrade = useMemo(() => {
+    const info2 = state.unlock_info?.squad2;
+    const info3 = state.unlock_info?.squad3;
+    const squadNo: 2 | 3 | null = info2 && !info2.owned && info2.eligible ? 2 : info3 && !info3.owned && info3.eligible ? 3 : null;
+    if (!squadNo || preview.finalPower <= 0) return null;
+    const nextUnlocked = [true, squadNo === 2 ? true : unlocked[1], squadNo === 3 ? true : unlocked[2]];
+    const next = computeSquadPreview(characters, draft, nextUnlocked, state.rules);
+    const gain = Math.round((next.finalPower / preview.finalPower - 1) * 100);
+    return gain > 0 ? { squadNo, gain } : null;
+  }, [state.unlock_info, preview.finalPower, unlocked, characters, draft, state.rules]);
+
   const squadView = preview.squads[cur];
   const shownAt = (index: number) => squadView.members.find((m) => m.slot === cellNo(index)) ?? null;
   const selChar = sel != null && cells[sel] != null ? byId.get(cells[sel] as number) ?? null : null;
@@ -528,7 +540,7 @@ export default function RaidSquadBoard({
       )}
 
       {/* 바닥: 합계 + 저장 */}
-      <Footer preview={preview} dirty={dirty} saving={saving} onSave={() => void save()} />
+      <Footer preview={preview} rules={state.rules} dirty={dirty} saving={saving} onSave={() => void save()} upgrade={upgrade} onUpgrade={(n) => setUnlockSquad(n)} />
 
       {/* 휴대폰: 전체 화면 편린 목록 */}
       {mobile && picker && (
@@ -550,13 +562,15 @@ export default function RaidSquadBoard({
   );
 }
 
-function Footer({ preview, dirty, saving, onSave }: {
+function Footer({ preview, rules, dirty, saving, onSave, upgrade, onUpgrade }: {
   preview: SquadPreview;
+  rules: RaidSquadState['rules'];
   dirty: boolean;
   saving: boolean;
   onSave: () => void;
+  upgrade: { squadNo: 2 | 3; gain: number } | null;
+  onUpgrade: (squadNo: 2 | 3) => void;
 }) {
-  const change = preview.oldTapBase > 0 ? Math.round((preview.tapBase / preview.oldTapBase - 1) * 100) : 0;
   return (
     <div className="flex-none border-t border-white/10 bg-[#0a111d] px-3 py-2">
       <div className="flex items-center gap-3">
@@ -564,10 +578,15 @@ function Footer({ preview, dirty, saving, onSave }: {
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-[10px] text-yellow-100">전체 최종 공격력</span>
             <span className="font-mono text-lg font-black text-emerald-200">{formatPower(preview.finalPower)}</span>
-            <span className={`text-[11px] font-black ${change >= 0 ? 'text-emerald-200' : 'text-rose-200'}`}>예전 대비 {change >= 0 ? '+' : ''}{change}%</span>
+            <span className="text-[11px] font-bold text-cyan-100">탭 1회 피해 약 {formatPower(preview.tapBase)}</span>
           </div>
+          {upgrade && (
+            <button type="button" onClick={() => onUpgrade(upgrade.squadNo)} className="mt-0.5 block text-left text-[11px] font-black text-amber-200 underline decoration-amber-300/40 underline-offset-2">
+              💡 {upgrade.squadNo}번 스쿼드를 열면 공격력이 약 +{upgrade.gain}% 더 강해져요 ›
+            </button>
+          )}
           <div className="truncate text-[10px] text-cyan-100">
-            스쿼드 합계 {formatPower(preview.squadPower)} × 보유 보너스 +{Math.round(preview.benchBonus * 100)}% (쉬는 편린 {preview.benchCount}명 · 1명당 +1%, 최대 30%)
+            스쿼드 합계 {formatPower(preview.squadPower)} × 보유 보너스 +{Math.round(preview.benchBonus * 100)}% (쉬는 편린 {preview.benchCount}명 · 1명당 +{Math.round(Number(rules?.bench_bonus_per ?? 0.015) * 1000) / 10}%, 최대 {Math.round(Number(rules?.bench_bonus_cap ?? 0.6) * 100)}%)
           </div>
         </div>
         <button type="button" disabled={saving || !dirty} onClick={onSave} className="flex-none rounded-card-md border border-yellow-300/70 bg-yellow-500/30 px-5 py-2.5 text-sm font-black text-yellow-50 disabled:opacity-50">

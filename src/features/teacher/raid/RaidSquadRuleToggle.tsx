@@ -35,7 +35,7 @@ export default function RaidSquadRuleToggle({ raidId, raidStatus, metadata, onSa
         <div className="min-w-0">
           <h3 className="text-sm font-black text-white">⚔️ 스쿼드 규칙 V1 {enabled ? <span className="ml-1 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[11px] text-emerald-200">켜짐</span> : <span className="ml-1 rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-text-secondary">꺼짐</span>}</h3>
           <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] leading-relaxed text-text-secondary">
-            <li>학생 공격력 = 출전 스쿼드(최대 3개 × 5명) 편린 공명력 × 편린별 속성 배율(유리 1.30 / 중립 1.00 / 불리 0.85) × 보유 편린 보너스(쉬는 편린 1명당 +1%, 최대 30%)</li>
+            <li>학생 공격력 = 출전 스쿼드(최대 3개 × 5명) 편린 공명력 × 편린별 속성 배율(유리 1.30 / 중립 1.00 / 불리 0.85) × 보유 편린 보너스(쉬는 편린 1명당 +1.5%, 최대 60%)</li>
             <li>데미지 계수는 자동으로 2배로 계산됩니다(화면의 계수 0.02 → 실제 0.04). 계수 칸은 그대로 두세요.</li>
             <li>치명타율과 공명 방벽은 지금처럼 전체 보유 편린 기준입니다.</li>
             <li>전투 시작 순간 각 학생의 편성이 고정됩니다. 비운 칸은 공명력 순으로 자동으로 채워집니다.</li>

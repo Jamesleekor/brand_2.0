@@ -106,7 +106,7 @@ export function computeSquadPreview(
   }
   const squadPower = squads.reduce((sum, s) => sum + s.power, 0);
   const benchCount = Math.max(0, characters.length - used.size);
-  const benchBonus = Math.min(Number(rules.bench_bonus_cap ?? 0.3), Number(rules.bench_bonus_per ?? 0.01) * benchCount);
+  const benchBonus = Math.min(Number(rules.bench_bonus_cap ?? 0.6), Number(rules.bench_bonus_per ?? 0.015) * benchCount);
   const finalPower = squadPower * (1 + benchBonus);
   const totalRaidPower = characters.reduce((sum, c) => sum + (Number(c.raid_power) || 0), 0);
   const coefScale = Number(rules.coef_scale ?? 2);
