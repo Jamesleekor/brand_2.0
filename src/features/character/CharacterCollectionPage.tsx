@@ -23,6 +23,7 @@ import {
 import { resolveAssetUrl } from '@/lib/assets/asset_urls';
 import { homePersonalizationRpc } from '@/lib/rpc/home_personalization_rpc';
 import { cn } from '@/lib/utils/cn';
+import { characterSealRpc, resolveSealImageUrl, type SealedCharacterTeaser } from '@/lib/rpc/character_seal_rpc';
 import { EXPEDITION_ASSETS } from './expedition/expeditionAssets';
 
 // =====================================================================
@@ -214,6 +215,17 @@ export default function CharacterCollectionPage() {
     refetchOnWindowFocus: true,
   });
   const showExpeditionTab = expeditionBoardQuery.data?.enabled === true;
+  // CHARACTER_SEAL_V1_20261213: 봉인 편린(획득식 전까지 실루엣만)
+  const sealedQuery = useQuery<SealedCharacterTeaser[]>({
+    queryKey: ['character-sealed-teasers'],
+    queryFn: async () => {
+      const result = await characterSealRpc.studentSealed(supabase);
+      if (result.success === false) return [];
+      return result.data ?? [];
+    },
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
+  });
   const characters = collectionQuery.data ?? [];
   const recruitmentById = useMemo(
     () => new Map((recruitmentQuery.data ?? []).map((row) => [row.character_id, row])),
@@ -283,6 +295,14 @@ export default function CharacterCollectionPage() {
     () => new Map(characters.map((character) => [character.character_id, character])),
     [characters],
   );
+
+  const visibleSealed = (
+    (filter === 'ALL' || filter === 'UNOWNED')
+    && elementFilter === 'ALL'
+    && tendencyFilter === 'ALL'
+    && tierFilter === 'ALL'
+    && !search.trim()
+  ) ? (sealedQuery.data ?? []) : [];
 
   return (
     <>
@@ -386,7 +406,7 @@ export default function CharacterCollectionPage() {
                   다시 불러오기
                 </button>
               </div>
-            ) : filtered.length === 0 ? (
+            ) : filtered.length === 0 && visibleSealed.length === 0 ? (
               <EmptyState
                 emoji="✦"
                 title="조건에 맞는 편린이 없어요"
@@ -403,6 +423,9 @@ export default function CharacterCollectionPage() {
                     expeditionProfile={expeditionProfileById.get(character.character_id) ?? null}
                     onClick={() => setSelected(character)}
                   />
+                ))}
+                {visibleSealed.map((sealed) => (
+                  <SealedCharacterCard key={sealed.seal_key} sealed={sealed} />
                 ))}
               </section>
             )}
@@ -678,6 +701,44 @@ function CharacterCard({
         )}
       </div>
     </motion.button>
+  );
+}
+
+// CHARACTER_SEAL_V1_20261213: 봉인 편린 카드 — 실루엣·??? 만 보여 준다(누를 수 없음)
+function SealedCharacterCard({ sealed }: { sealed: SealedCharacterTeaser }) {
+  const src = resolveSealImageUrl(sealed.silhouette_image_url);
+  return (
+    <div className="group relative overflow-hidden rounded-card-lg border border-rose-400/35 bg-bg-card text-left shadow-card">
+      <div className="relative aspect-[4/5] overflow-hidden bg-[radial-gradient(ellipse_at_50%_35%,rgba(150,40,90,0.35),rgba(20,10,28,0.95)_70%)]">
+        {src ? (
+          <img
+            src={src}
+            alt="봉인된 편린"
+            draggable={false}
+            className="pointer-events-none h-full w-full select-none object-contain object-center"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-5xl text-rose-200/40">?</div>
+        )}
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-bg-base/95 to-transparent" />
+        <div className="absolute left-2 top-2 rounded-pill border border-rose-300/50 bg-black/70 px-2 py-1 text-[10px] font-black text-rose-100">
+          🔒 봉인
+        </div>
+        <div className="absolute right-2 top-2 rounded-pill border border-white/15 bg-black/60 px-2 py-1 text-[10px] font-black text-white/70">
+          ???
+        </div>
+      </div>
+      <div className="min-h-[132px] p-2.5 lg:p-3">
+        <p className="truncate text-[10px] font-bold text-rose-200/80">{sealed.teaser_label}</p>
+        <h3 className="mt-0.5 truncate text-sm font-black tracking-[0.3em] text-text-primary lg:text-[15px]">???</h3>
+        <p className="mt-2 line-clamp-2 text-[10px] font-bold leading-4 text-rose-100/80">
+          {sealed.teaser_hint ?? '아직 봉인이 풀리지 않았어요'}
+        </p>
+        <p className="mt-2 text-[10px] font-bold text-text-muted">속성 ??? · 공명력 ???</p>
+      </div>
+    </div>
   );
 }
 

@@ -16,6 +16,7 @@ import { DimensionalGateAiQaPanel } from './DimensionalGateAiQaPanel';
 import { DimensionalGateContentAdminPanel } from './DimensionalGateContentAdminPanel';
 import { DimensionalGateProgressAdminPanel } from './DimensionalGateProgressAdminPanel';
 import { GateChatArchivePanel } from './GateChatArchivePanel';
+import { characterSealRpc, type TeacherSealedCharacterRow } from '@/lib/rpc/character_seal_rpc';
 // BRAND_GATE_CHAT_ARCHIVE_V1
 
 // =====================================================================
@@ -314,6 +315,70 @@ function TabButton({ active, onClick, label, icon }: { active: boolean; onClick:
   );
 }
 
+// CHARACTER_SEAL_V1_20261213: 봉인 편린 — 학생에게는 실루엣만 보이다가 [봉인 풀기]를 누르면 공개
+function SealedCharacterBanner() {
+  const queryClient = useQueryClient();
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const sealedQuery = useQuery<TeacherSealedCharacterRow[]>({
+    queryKey: ['teacher-sealed-characters'],
+    queryFn: async () => {
+      const result = await characterSealRpc.teacherSealed(supabase);
+      if (result.success === false) return [];
+      return result.data ?? [];
+    },
+    staleTime: 10_000,
+  });
+  const sealed = (sealedQuery.data ?? []).filter((row) => !row.revealed_at && !row.is_active);
+  if (sealed.length === 0) return null;
+
+  const reveal = async (row: TeacherSealedCharacterRow) => {
+    const ok = window.confirm(
+      `「${row.name}」 편린의 봉인을 풀까요?\n\n누르는 즉시 학생 편린 도감에 이름·이미지·속성·공명력·이야기가 공개됩니다. 되돌릴 수 없어요.`,
+    );
+    if (!ok) return;
+    setBusyId(row.character_id);
+    setError(null);
+    const result = await characterSealRpc.teacherReveal(supabase, row.character_id);
+    setBusyId(null);
+    if (result.success === false) {
+      setError(result.error);
+      return;
+    }
+    void queryClient.invalidateQueries();
+  };
+
+  return (
+    <div className="space-y-2 rounded-card-lg border border-rose-400/40 bg-rose-500/10 p-3">
+      <p className="text-xs font-black text-rose-100">
+        🔒 봉인 편린 — 학생 화면에는 검은 실루엣(???)만 보입니다. [봉인 풀기]를 눌러야 공개됩니다.
+      </p>
+      {sealed.map((row) => (
+        <div key={row.character_id} className="flex flex-wrap items-center gap-3 rounded-card-md border border-line bg-bg-deep p-2">
+          {row.image_url ? (
+            <img src={row.image_url} alt="" className="h-14 w-11 rounded-card-md object-cover object-top" />
+          ) : null}
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-black text-text-primary">
+              {row.name} <span className="text-[11px] text-text-muted">{row.character_uid}</span>
+            </p>
+            {row.epithet ? <p className="truncate text-[11px] font-bold text-text-secondary">{row.epithet}</p> : null}
+          </div>
+          <button
+            type="button"
+            disabled={busyId !== null}
+            onClick={() => void reveal(row)}
+            className="rounded-card-md border border-rose-200/50 bg-rose-500/20 px-3 py-2 text-xs font-black text-rose-50 hover:bg-rose-500/30 disabled:opacity-40"
+          >
+            {busyId === row.character_id ? '푸는 중…' : '🔓 봉인 풀기'}
+          </button>
+        </div>
+      ))}
+      {error ? <p className="text-xs font-bold text-red-300">{error}</p> : null}
+    </div>
+  );
+}
+
 function MasterPanel({
   rows,totalRows,search,setSearch,filter,setFilter,onCreate,onEdit,onPolicy,
 }: {
@@ -329,6 +394,7 @@ function MasterPanel({
 }) {
   return (
     <section className="space-y-3">
+      <SealedCharacterBanner />
       <div className="flex flex-col gap-3 rounded-card-lg border border-line bg-bg-card p-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex gap-1.5 overflow-x-auto">
           {(['ALL','ACTIVE','INACTIVE','DRAFT'] as const).map((key) => (
