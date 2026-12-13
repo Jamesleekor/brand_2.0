@@ -64,15 +64,52 @@ export interface WaltzNote {
 
 /** 지금 화면에 보일 노트들. leadMs = 노트가 나타나서 판정선에 닿기까지 걸리는 시간 */
 export function waltzVisibleNotes(timeline: WaltzTimeline, nowMs: number, leadMs = 2200): WaltzNote[] {
+  // RAID_WALTZ_V3_20261213: 강박(🌹) 간격이 매번 달라지고, 그 사이에 함정 꽃잎이 섞여 나온다
   const notes: WaltzNote[] = [];
-  for (let measure = 0; measure < timeline.beats; measure += 1) {
-    for (let sub = 0; sub < 3; sub += 1) {
-      const hitMs = timeline.beatStartMs + measure * timeline.measureMs + (sub * timeline.measureMs) / 3;
-      if (hitMs < nowMs - 400 || hitMs > nowMs + leadMs) continue;
-      notes.push({ key: `${measure}-${sub}`, strong: sub === 0, hitMs });
+  timeline.hitTimes.forEach((hitMs, index) => {
+    if (hitMs < nowMs - 400 || hitMs > nowMs + leadMs) return;
+    notes.push({ key: `${index}-0`, strong: true, hitMs });
+  });
+  timeline.petalTimes.forEach((hitMs, index) => {
+    if (hitMs < nowMs - 400 || hitMs > nowMs + leadMs) return;
+    notes.push({ key: `p${index}`, strong: false, hitMs });
+  });
+  return notes;
+}
+
+/** 같은 패턴이면 학생 기기·중계 화면 모두 같은 리듬이 나오도록, 시작 시각으로 만든 고정 난수 */
+function waltzRandom(seed: number) {
+  let a = (Math.abs(Math.floor(seed)) % 2147483647) || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** 강박 시각(들쭉날쭉) + 함정 꽃잎 시각을 만든다. 강박 수와 전체 길이는 서버 설정(strong_beats·measure_seconds) 그대로. */
+function buildWaltzRhythm(beatStartMs: number, measureMs: number, beats: number, seed: number) {
+  const rand = waltzRandom(seed);
+  const span = Math.max(0, beats - 1) * measureMs;
+  const choices = [0.45, 0.6, 0.8, 1, 1.3, 1.7];
+  const weights = Array.from({ length: Math.max(0, beats - 1) }, () => choices[Math.floor(rand() * choices.length)]);
+  const total = weights.reduce((sum, w) => sum + w, 0) || 1;
+  const hitTimes: number[] = [beatStartMs];
+  for (const w of weights) hitTimes.push(hitTimes[hitTimes.length - 1] + (w / total) * span);
+  const petalTimes: number[] = [];
+  const safeGap = 480; // 함정 꽃잎은 강박에서 0.48초 이상 떨어뜨린다 (누르면 엇박 판정)
+  for (let i = 0; i < hitTimes.length - 1; i += 1) {
+    const gap = hitTimes[i + 1] - hitTimes[i];
+    if (gap < safeGap * 2 + 200) continue;
+    const count = gap > 2600 ? 2 : rand() < 0.75 ? 1 : 0;
+    for (let k = 0; k < count; k += 1) {
+      const slot = count === 2 ? (k === 0 ? 0.3 + rand() * 0.12 : 0.6 + rand() * 0.12) : 0.35 + rand() * 0.3;
+      const at = hitTimes[i] + gap * slot;
+      if (at - hitTimes[i] >= safeGap && hitTimes[i + 1] - at >= safeGap) petalTimes.push(at);
     }
   }
-  return notes;
+  return { hitTimes, petalTimes };
 }
 
 export function isRaidSpecialPatternKind(type: unknown): type is RaidSpecialPatternKindName {
@@ -100,6 +137,10 @@ export interface WaltzTimeline {
   /** 마지막 강박의 판정 시간이 끝나는 순간 (이때 결과를 보낸다) */
   inputEndMs: number;
   endsAtMs: number;
+  /** 강박(🌹) 판정 시각들 — 간격이 매번 다르다 (RAID_WALTZ_V3_20261213) */
+  hitTimes: number[];
+  /** 함정 꽃잎 시각들 (누르면 엇박) */
+  petalTimes: number[];
 }
 
 export function waltzTimeline(pattern: PatternTimes): WaltzTimeline {
@@ -111,14 +152,18 @@ export function waltzTimeline(pattern: PatternTimes): WaltzTimeline {
   const goodMs = specialNumber(state, 'good_window', 0.3) * 1000;
   const beatStartMs = started + specialNumber(state, 'warning_seconds', 3) * 1000;
   const endsAtMs = Date.parse(pattern.ends_at);
+  const { hitTimes, petalTimes } = buildWaltzRhythm(beatStartMs, measureMs, beats, started);
+  const lastHit = hitTimes[hitTimes.length - 1] ?? beatStartMs;
   return {
     beatStartMs,
     measureMs,
     beats,
     perfectMs,
     goodMs,
-    inputEndMs: Math.min(endsAtMs - 200, beatStartMs + (beats - 1) * measureMs + goodMs + 350),
+    inputEndMs: Math.min(endsAtMs - 200, lastHit + goodMs + 350),
     endsAtMs,
+    hitTimes,
+    petalTimes,
   };
 }
 
@@ -130,22 +175,39 @@ export function judgeWaltzTap(
   serverNowMs: number,
   judgedBeats: Set<number>,
 ): { judgment: WaltzJudgment; beat: number | null } {
-  const raw = (serverNowMs - timeline.beatStartMs) / timeline.measureMs;
-  const beat = Math.round(raw);
-  if (beat < 0 || beat >= timeline.beats) return { judgment: 'OFFBEAT', beat: null };
-  const delta = Math.abs(serverNowMs - (timeline.beatStartMs + beat * timeline.measureMs));
+  // RAID_WALTZ_V3_20261213: 가장 가까운 강박(들쭉날쭉한 시각)을 찾는다
+  let beat = -1;
+  let delta = Number.POSITIVE_INFINITY;
+  timeline.hitTimes.forEach((hitMs, index) => {
+    const d = Math.abs(serverNowMs - hitMs);
+    if (d < delta) { delta = d; beat = index; }
+  });
+  if (beat < 0) return { judgment: 'OFFBEAT', beat: null };
   if (judgedBeats.has(beat)) return { judgment: 'OFFBEAT', beat };
   if (delta <= timeline.perfectMs) return { judgment: 'PERFECT', beat };
   if (delta <= timeline.goodMs) return { judgment: 'GOOD', beat };
   return { judgment: 'OFFBEAT', beat: null };
 }
 
-/** 지금 박자 위치: 몇 번째 마디인지, 마디 안에서 몇 % 지났는지 (0~1) */
+/** 지금 박자 위치: 몇 번째 강박까지 지났는지(measure, 0부터), 다음 강박까지 몇 % 왔는지 (0~1) */
 export function waltzPosition(timeline: WaltzTimeline, serverNowMs: number) {
+  // RAID_WALTZ_V3_20261213: 강박 간격이 일정하지 않으므로 실제 강박 시각으로 계산한다
   const elapsed = serverNowMs - timeline.beatStartMs;
-  const measure = Math.floor(elapsed / timeline.measureMs);
-  const within = (elapsed - measure * timeline.measureMs) / timeline.measureMs;
+  const hits = timeline.hitTimes;
+  let measure = -1;
+  for (let i = 0; i < hits.length; i += 1) if (serverNowMs >= hits[i]) measure = i;
+  if (measure < 0) return { elapsed, measure, within: 0 };
+  const from = hits[measure];
+  const to = hits[measure + 1] ?? from + timeline.measureMs;
+  const within = Math.min(1, Math.max(0, (serverNowMs - from) / Math.max(1, to - from)));
   return { elapsed, measure, within };
+}
+
+/** 지금까지 지나간 함정 꽃잎 수 (소리를 한 번씩 내기 위해) */
+export function waltzPetalsPassed(timeline: WaltzTimeline, serverNowMs: number) {
+  let count = 0;
+  for (const at of timeline.petalTimes) if (serverNowMs >= at) count += 1;
+  return count;
 }
 
 // ── 유혹의 거래 ──────────────────────────────────────────

@@ -18,6 +18,7 @@ import {
   readThornBuds,
   specialNumber,
   temptTimeline,
+  waltzPetalsPassed,
   waltzPosition,
   waltzTimeline,
   waltzVisibleNotes,
@@ -107,7 +108,7 @@ function WaltzBroadcast({ pattern, now, audio }: { pattern: BroadcastPattern; no
   const audioRef = useRef<AudioContext | null>(null);
   const lastBeatRef = useRef(-1);
   const { measure, within, elapsed } = waltzPosition(timeline, now);
-  const playing = elapsed >= 0 && measure < timeline.beats;
+  const playing = elapsed >= -60 && now < timeline.inputEndMs;
 
   useEffect(() => {
     if (!audio) return undefined;
@@ -120,18 +121,21 @@ function WaltzBroadcast({ pattern, now, audio }: { pattern: BroadcastPattern; no
     return () => { void audioRef.current?.close().catch(() => undefined); audioRef.current = null; };
   }, [audio]);
 
-  // 쿵(강박) · 짝 · 짝
+  // RAID_WALTZ_V3_20261213: 🌹 강박이 판정 원에 닿을 때 「쿵」, 함정 꽃잎이 지나갈 때 작은 「짝」
+  const lastPetalRef = useRef(0);
+  const petalsPassed = waltzPetalsPassed(timeline, now);
   useEffect(() => {
     const ctx = audioRef.current;
     if (!ctx || !playing) return;
-    const sub = Math.floor(within * 3);
-    const beatId = measure * 3 + sub;
-    if (beatId === lastBeatRef.current || within - sub / 3 > 0.06) return;
-    lastBeatRef.current = beatId;
+    const strongHit = measure !== lastBeatRef.current && measure >= 0;
+    const petalHit = petalsPassed > lastPetalRef.current;
+    if (!strongHit && !petalHit) return;
+    if (strongHit) lastBeatRef.current = measure;
+    if (petalHit) lastPetalRef.current = petalsPassed;
     void ctx.resume().catch(() => undefined);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    const strong = sub === 0;
+    const strong = strongHit;
     osc.type = strong ? 'sine' : 'triangle';
     osc.frequency.value = strong ? 110 : 660;
     gain.gain.setValueAtTime(strong ? 0.5 : 0.12, ctx.currentTime);
@@ -139,22 +143,22 @@ function WaltzBroadcast({ pattern, now, audio }: { pattern: BroadcastPattern; no
     osc.connect(gain).connect(ctx.destination);
     osc.start();
     osc.stop(ctx.currentTime + 0.4);
-  }, [measure, playing, within]);
+  }, [measure, playing, petalsPassed]);
 
   const notes = waltzVisibleNotes(timeline, now, LEAD_MS);
-  const onBeat = playing && within < 0.1;
+  const onBeat = playing && measure >= 0 && within < 0.1;
   const live = pattern.special_live;
   return (
     <LowerThird
       kicker="SPECIAL PATTERN · MOONLIT WALTZ"
       title={RAID_SPECIAL_PATTERN_LABELS.WALTZ}
-      sub={elapsed < 0 ? `큰 장미🌹가 원에 닿는 순간 누르세요 · ${secondsLeft(timeline.beatStartMs, now)}` : '🌹 = 누르기 · 작은 꽃잎 = 누르지 않기'}
+      sub={elapsed < 0 ? `큰 장미🌹가 원에 닿는 순간 누르세요 · ${secondsLeft(timeline.beatStartMs, now)}` : '🌹 = 누르기 · 🌸 꽃잎 = 누르지 않기 · 박자가 계속 바뀝니다!'}
     >
-      <div className="relative mt-4 h-[11vh] w-[72vw] overflow-hidden rounded-full border-2 border-rose-200/50 bg-black/60">
+      <div className="relative mt-4 h-[16vh] w-[80vw] overflow-hidden rounded-full border-2 border-rose-200/50 bg-black/60">
         <div className="absolute inset-y-0 left-0 w-[22%] bg-gradient-to-r from-amber-300/20 to-transparent" />
         <div
           className={cn(
-            'absolute top-1/2 h-[9vh] w-[9vh] -translate-x-1/2 -translate-y-1/2 rounded-full border-[6px]',
+            'absolute top-1/2 h-[14vh] w-[14vh] -translate-x-1/2 -translate-y-1/2 rounded-full border-[7px]',
             onBeat ? 'border-amber-100 shadow-[0_0_60px_rgba(253,230,138,0.95)]' : 'border-amber-200/80',
           )}
           style={{ left: `${HIT_X}%` }}
@@ -165,16 +169,16 @@ function WaltzBroadcast({ pattern, now, audio }: { pattern: BroadcastPattern; no
           return (
             <div key={note.key} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: `${x}%`, opacity: progress < -0.1 ? 0 : 1 }}>
               {note.strong ? (
-                <div className="flex h-[8vh] w-[8vh] items-center justify-center rounded-full bg-rose-500/40 text-[5vh] shadow-[0_0_24px_rgba(244,63,94,0.7)]">🌹</div>
+                <div className="flex h-[12.5vh] w-[12.5vh] items-center justify-center rounded-full bg-rose-500/40 text-[8vh] shadow-[0_0_28px_rgba(244,63,94,0.75)]">🌹</div>
               ) : (
-                <div className="h-[2.2vh] w-[2.2vh] rounded-full bg-pink-200/75" />
+                <div className="flex h-[6vh] w-[6vh] items-center justify-center rounded-full bg-pink-300/25 text-[4vh]">🌸</div>
               )}
             </div>
           );
         })}
       </div>
       <div className="mt-2 text-lg font-black text-rose-100">
-        {playing ? `${measure + 1} / ${timeline.beats}` : elapsed < 0 ? '' : '마지막 스텝…'}
+        {playing && measure >= 0 ? `${measure + 1} / ${timeline.beats}` : elapsed < 0 ? '' : '마지막 스텝…'}
         {live && live.submitted > 0 ? ` · 춤을 마친 모험가 ${live.submitted}명 · PERFECT ${live.perfect} · GOOD ${live.good} · 엇박 ${live.offbeat}` : ''}
       </div>
     </LowerThird>
@@ -280,7 +284,7 @@ function DecoyBroadcast({ pattern, now, portraitUrl, fallbackUrl }: { pattern: B
         <div className="text-xs font-black uppercase tracking-[0.35em] text-rose-200">SPECIAL PATTERN · ILLUSION</div>
         <div className="mt-1 font-display text-3xl text-rose-50">🌹 {RAID_SPECIAL_PATTERN_LABELS.DECOY}</div>
         <div className="mt-2 text-lg font-black text-amber-100">
-          {showing ? '빛나는 그녀가 진짜예요 — 눈을 떼지 마세요!' : choosing ? '진짜 그녀는 몇 번? 각자 화면에서 고르세요' : '여섯 명의 그녀가 뒤섞입니다…'}
+          {showing ? '👑 금빛으로 빛나는 그녀가 진짜예요 — 눈을 떼지 마세요!' : choosing ? '진짜 그녀는 몇 번? 각자 화면에서 고르세요' : '여섯 명의 그녀가 뒤섞입니다…'}
         </div>
         {choosing ? <div className="mt-2 text-lg font-black text-rose-100">{secondsLeft(timeline.endsAtMs, now)}초 · 고른 모험가 {chosen}명</div> : null}
       </div>
@@ -308,14 +312,22 @@ function DecoyBroadcast({ pattern, now, portraitUrl, fallbackUrl }: { pattern: B
           const x = from.x + (to.x - from.x) * ease;
           const y = from.y + (to.y - from.y) * ease + lift;
           const isReal = index === startSlot;
+          // RAID_DECOY_V4_20261213: 보여 주는 동안 진짜는 크게·금빛·「진짜」 표시, 가짜는 어둡게
+          const realShown = showing && isReal;
+          const fakeShown = showing && !isReal;
           return (
+            <div key={index} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${x}%`, top: `${y}%` }}>
+              {realShown ? (
+                <div className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2 animate-bounce whitespace-nowrap rounded-full border-2 border-amber-200 bg-amber-300 px-4 py-1 text-2xl font-black text-black shadow-[0_0_30px_rgba(253,230,138,0.95)]">
+                  👑 진짜
+                </div>
+              ) : null}
             <div
-              key={index}
               className={cn(
-                'absolute h-[14vh] w-[14vh] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border-4 bg-rose-950',
-                showing && isReal ? 'border-amber-200 shadow-[0_0_60px_rgba(253,230,138,0.95)]' : 'border-rose-300/70 shadow-[0_0_24px_rgba(244,63,94,0.5)]',
+                'h-[14vh] w-[14vh] overflow-hidden rounded-full border-4 bg-rose-950 transition-all duration-300',
+                realShown ? 'scale-125 border-[6px] border-amber-200 shadow-[0_0_80px_rgba(253,230,138,1)]' : 'border-rose-300/70 shadow-[0_0_24px_rgba(244,63,94,0.5)]',
+                fakeShown && 'scale-90 opacity-35 grayscale',
               )}
-              style={{ left: `${x}%`, top: `${y}%` }}
             >
               {imageUrl ? (
                 <img
@@ -328,6 +340,7 @@ function DecoyBroadcast({ pattern, now, portraitUrl, fallbackUrl }: { pattern: B
               ) : (
                 <div className="flex h-full w-full items-center justify-center text-6xl">🌹</div>
               )}
+            </div>
             </div>
           );
         })}

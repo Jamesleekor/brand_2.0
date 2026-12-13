@@ -219,14 +219,15 @@ function WaltzStudent({ raidId, pattern, serverOffsetMs }: { raidId: number; pat
       <div className="mt-1 text-sm font-black text-amber-100 md:text-base">
         {warning
           ? `큰 장미🌹가 왼쪽 원에 닿는 순간 화면을 누르세요 · ${secondsLeft(timeline.beatStartMs, now)}`
-          : '🌹 큰 장미 = 누르기 · 작은 꽃잎 = 누르지 않기 (누르면 그녀가 회복)'}
+          : '🌹 큰 장미 = 누르기 · 🌸 꽃잎 = 누르지 않기 (누르면 그녀가 회복) · 박자가 계속 바뀌어요!'}
       </div>
       {/* 노트 레인 */}
-      <div className="pointer-events-none relative mt-3 h-20 w-full max-w-4xl overflow-hidden rounded-full border border-rose-200/40 bg-black/55">
+      {/* RAID_WALTZ_V3_20261213: 노트 레인을 크게 */}
+      <div className="pointer-events-none relative mt-3 h-32 w-full max-w-5xl overflow-hidden rounded-full border-2 border-rose-200/50 bg-black/60">
         <div className="absolute inset-y-0 left-0 w-[24%] bg-gradient-to-r from-amber-300/15 to-transparent" />
         <div
           className={cn(
-            'absolute top-1/2 h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full border-4',
+            'absolute top-1/2 h-28 w-28 -translate-x-1/2 -translate-y-1/2 rounded-full border-[6px]',
             flashAlive && flash.judgment !== 'OFFBEAT' ? 'border-amber-200 shadow-[0_0_30px_rgba(253,230,138,0.9)]' : 'border-amber-200/80',
           )}
           style={{ left: `${WALTZ_HIT_X}%` }}
@@ -242,9 +243,9 @@ function WaltzStudent({ raidId, pattern, serverOffsetMs }: { raidId: number; pat
               style={{ left: `${x}%` }}
             >
               {note.strong ? (
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-500/40 text-4xl shadow-[0_0_20px_rgba(244,63,94,0.7)]">🌹</div>
+                <div className="flex h-24 w-24 items-center justify-center rounded-full bg-rose-500/40 text-6xl shadow-[0_0_24px_rgba(244,63,94,0.75)]">🌹</div>
               ) : (
-                <div className="h-4 w-4 rounded-full bg-pink-200/70" />
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-pink-300/25 text-3xl">🌸</div>
               )}
             </div>
           );
