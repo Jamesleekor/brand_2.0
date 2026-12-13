@@ -1,5 +1,6 @@
 // RAID_SQUAD_V1_20261212 — 스쿼드 편성판 (레이드 로비 팝업과 '스쿼드 편성' 페이지가 함께 쓴다)
 // RAID_SQUAD_GRID_3X3_20261212 — 3×3 배치판(9칸 중 최대 5칸) + 스쿼드 탭 + 휴대폰용 전체 화면 편린 목록
+// RAID_PASSIVE_V1_20261213 — 편린 역할 배지 · 패시브 설명과 범위 그림(PC: 오른쪽 칸 / 휴대폰: ⓘ 눌러 보기)
 //   칸 번호: 앞줄 1·2·3 / 가운데줄 4·5·6 / 뒷줄 7·8·9 (왼쪽부터)
 //   칸 누르기 → 편린 누르기로 넣기. 편린이 있는 칸을 누른 뒤 다른 칸을 누르면 자리 바꾸기. PC는 끌어다 놓기도 된다.
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
@@ -8,6 +9,7 @@ import { supabase } from '@/lib/supabase/client';
 import type { RaidElement } from '@/lib/rpc/raid_student_rpc';
 import { friendlySquadError, raidSquadRpc, type RaidSquadCharacter, type RaidSquadState } from '@/lib/rpc/raid_squad_rpc';
 import RaidSquadUnlockDialog from './RaidSquadUnlockDialog';
+import { PassiveDetail, PassiveRoleBadge, useRaidPassiveCatalog } from './RaidPassiveView';
 import {
   SQUAD_CELLS,
   SQUAD_ELEMENT_EMOJI,
@@ -105,6 +107,12 @@ export default function RaidSquadBoard({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<Msg>(null);
   const drag = useRef<{ kind: 'cell'; index: number } | { kind: 'char'; id: number } | null>(null);
+  const passiveQuery = useRaidPassiveCatalog();
+  const passivesOf = (id: number) => passiveQuery.data?.characters?.[String(id)];
+  const battleEnabled = Boolean(passiveQuery.data?.battle_enabled);
+  const [inspectId, setInspectId] = useState<number | null>(null);
+  const [passiveSheet, setPassiveSheet] = useState(false);
+  const openPassive = (id: number) => { setInspectId(id); if (mobile) setPassiveSheet(true); };
 
   // 저장 안 된 편성이 없을 때만 서버 저장본으로 다시 맞춘다
   useEffect(() => {
@@ -162,6 +170,7 @@ export default function RaidSquadBoard({
   };
 
   const clickCell = (index: number) => {
+    setInspectId(null);
     // 편린이 있는 칸을 고른 상태에서 다른 칸을 누르면 자리 바꾸기
     if (sel != null && sel !== index && cells[sel] != null) {
       const next = copy();
@@ -295,6 +304,7 @@ export default function RaidSquadBoard({
   const squadView = preview.squads[cur];
   const shownAt = (index: number) => squadView.members.find((m) => m.slot === cellNo(index)) ?? null;
   const selChar = sel != null && cells[sel] != null ? byId.get(cells[sel] as number) ?? null : null;
+  const inspectChar = (inspectId != null ? byId.get(inspectId) : null) ?? selChar;
   const msgTone = (m: Msg) => (m?.tone === 'ok' ? 'text-emerald-200' : m?.tone === 'warn' ? 'text-amber-200' : 'text-red-200');
 
   const board = (
@@ -345,7 +355,7 @@ export default function RaidSquadBoard({
                       )
                     ) : <span className="absolute right-1 top-1 rounded bg-cyan-600/85 px-1 text-[9px] font-black text-white">자동</span>}
                     <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/75 to-transparent px-1.5 pb-1 pt-5">
-                      <span className="block truncate text-[11px] font-black leading-tight">{shown.name}</span>
+                      <span className="flex items-center gap-0.5 truncate text-[11px] font-black leading-tight"><PassiveRoleBadge passives={passivesOf(shown.character_id)} /><span className="truncate">{shown.name}</span></span>
                       <span className="flex items-center justify-between gap-1 text-[10px] leading-tight">
                         <span className="font-mono text-cyan-100">{formatPower(effectivePower(shown))}</span>
                         <span className={`rounded px-0.5 font-mono text-[9px] font-black ${squadBadgeTone(shown.element_bp)}`}>{multiplierLabel(shown.element_bp)}</span>
@@ -393,26 +403,35 @@ export default function RaidSquadBoard({
         {grid.map((c) => {
           const at = placement.get(c.character_id);
           return (
+            <div key={c.character_id} className="relative" onMouseEnter={() => { if (!mobile) setInspectId(c.character_id); }}>
             <button
-              key={c.character_id}
               type="button"
               onClick={() => pick(c.character_id)}
               draggable={!mobile}
               onDragStart={() => { drag.current = { kind: 'char', id: c.character_id }; }}
-              className={`relative aspect-[4/5] overflow-hidden rounded-lg border text-left ${at ? 'border-yellow-300/80' : 'border-white/10 hover:border-cyan-300/70'}`}
+              className={`relative block aspect-[4/5] w-full overflow-hidden rounded-lg border text-left ${at ? 'border-yellow-300/80' : 'border-white/10 hover:border-cyan-300/70'}`}
               aria-label={`${c.name} ${multiplierLabel(c.element_bp)}`}
             >
               <SquadPortrait url={c.image_url} name={c.name} className={at ? 'opacity-40' : ''} />
               <span className={`absolute left-1 top-1 rounded px-1 font-mono text-[10px] font-black ${squadBadgeTone(c.element_bp)}`}>{multiplierLabel(c.element_bp)}</span>
               {at && <span className="absolute right-1 top-1 rounded bg-yellow-400 px-1 text-[10px] font-black text-black">S{at.squad + 1}·{cellNo(at.cell)}번</span>}
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-1.5 pb-1 pt-5">
-                <span className="block truncate text-[11px] font-black leading-tight">{c.name}</span>
+                <span className="flex items-center gap-0.5 truncate text-[11px] font-black leading-tight"><PassiveRoleBadge passives={passivesOf(c.character_id)} /><span className="truncate">{c.name}</span></span>
                 <span className="flex items-center justify-between text-[10px] leading-tight text-cyan-100">
                   <span>{elementChips(c)}</span>
                   <span className="font-mono">{formatPower(effectivePower(c))}</span>
                 </span>
               </span>
             </button>
+            {passivesOf(c.character_id) && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); openPassive(c.character_id); }}
+                className="absolute bottom-[34px] right-1 flex h-5 w-5 items-center justify-center rounded-full border border-violet-200/60 bg-black/75 text-[11px] font-black text-violet-100"
+                aria-label={`${c.name} 패시브 보기`}
+              >i</button>
+            )}
+            </div>
           );
         })}
       </div>
@@ -482,9 +501,18 @@ export default function RaidSquadBoard({
                   <div className="mt-1 text-[11px] text-cyan-100">{selHint}</div>
                   {message && <div className={`mt-1 text-[11px] font-bold ${msgTone(message)}`}>{message.text}</div>}
                 </div>
-                <div className="rounded-lg border border-dashed border-violet-300/30 bg-violet-500/5 p-3 text-[11px] leading-relaxed text-violet-100">
-                  <div className="font-black">✨ 패시브 효과</div>
-                  <div className="text-violet-200/80">다음 업데이트에서 편린마다 패시브가 생겨요. 칸 위치(앞줄·뒷줄, 옆 칸, 십자 등)에 따라 효과가 닿는 범위가 달라집니다.</div>
+                <div className="max-h-[220px] overflow-y-auto rounded-lg border border-violet-300/30 bg-violet-500/5 p-3 text-[11px] leading-relaxed text-violet-100">
+                  {inspectChar ? (
+                    <>
+                      <div className="mb-1.5 text-[12px] font-black text-violet-50">✨ {inspectChar.name}의 패시브</div>
+                      <PassiveDetail name={inspectChar.name} passives={passivesOf(inspectChar.character_id)} battleEnabled={battleEnabled} compact />
+                    </>
+                  ) : (
+                    <>
+                      <div className="font-black">✨ 패시브 효과</div>
+                      <div className="text-violet-200/80">편린에 마우스를 올리거나 칸을 누르면 패시브와 효과 범위 그림이 여기에 보여요. 🌐 표시는 반 친구 모두를 돕는 효과예요.</div>
+                    </>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <button type="button" onClick={fillByPower} className="rounded border border-cyan-300/40 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-black text-cyan-100">빈칸 채우기</button>
@@ -524,6 +552,9 @@ export default function RaidSquadBoard({
               <span className="text-[11px] text-cyan-100">{cellNo(sel)}번 칸:</span>
               <button type="button" onClick={() => setPicker(true)} className="rounded border border-cyan-300/40 bg-cyan-500/10 px-2 py-1 text-[11px] font-black text-cyan-100">교체</button>
               <button type="button" onClick={() => removeAt(sel)} className="rounded border border-rose-300/40 bg-rose-500/10 px-2 py-1 text-[11px] font-black text-rose-100">빼기</button>
+              {passivesOf(selChar.character_id) && (
+                <button type="button" onClick={() => openPassive(selChar.character_id)} className="rounded border border-violet-300/40 bg-violet-500/10 px-2 py-1 text-[11px] font-black text-violet-100">✨ 패시브</button>
+              )}
               <span className="text-[10px] text-slate-400">다른 칸을 누르면 자리 바꾸기</span>
             </div>
           )}
@@ -554,6 +585,19 @@ export default function RaidSquadBoard({
             {message && <div className={`mt-1 text-[11px] font-bold ${msgTone(message)}`}>{message.text}</div>}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">{list(3)}</div>
+        </div>
+      )}
+
+      {/* 휴대폰: 패시브 보기 */}
+      {mobile && passiveSheet && inspectChar && (
+        <div className="absolute inset-0 z-50 flex items-end bg-black/60" onClick={() => setPassiveSheet(false)}>
+          <div className="max-h-[80%] w-full overflow-y-auto rounded-t-2xl border-t border-violet-300/40 bg-[#141c30] p-3" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 flex items-center gap-2">
+              <div className="text-[13px] font-black text-violet-50">✨ {inspectChar.name}의 패시브</div>
+              <button type="button" onClick={() => setPassiveSheet(false)} className="ml-auto rounded border border-white/20 px-2.5 py-1 text-xs text-white">닫기</button>
+            </div>
+            <PassiveDetail name={inspectChar.name} passives={passivesOf(inspectChar.character_id)} battleEnabled={battleEnabled} />
+          </div>
         </div>
       )}
 
