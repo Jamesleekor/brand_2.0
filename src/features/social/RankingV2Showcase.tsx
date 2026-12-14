@@ -127,7 +127,7 @@ export function RankingV2Showcase({ ranks, achievementTitles, heading, beforeRan
               ))}
             </div>
           )}
-          <div className={cn('grid gap-2.5 md:grid-cols-3', elite.some((item) => item.groupBanner) ? 'mt-2' : 'mt-3')}>
+          <div className={cn('grid items-start gap-2.5 md:grid-cols-3', elite.some((item) => item.groupBanner) ? 'mt-2' : 'mt-3')}>
             {elite.map((item) => (
               <NameplateEffect key={item.studentId} effect={item.nameplateEffect} variant="rankingElite">
                 <PrestigeFrame border={item.prestigeBorder} variant="rankingElite">
@@ -311,12 +311,12 @@ function EliteRankCard({ item, achievementTitle }: { item: RankingV2VisualEntry;
         </div>
       </div>
 
-      <div className="mt-2.5 flex min-w-0 items-end justify-between gap-3 border-t border-white/[0.07] pt-2.5">
-        <div className="min-w-0 flex-1">
-          {item.detail && <div className="text-[11px] font-bold leading-4 text-slate-300">{item.detail}</div>}
+      <div className="mt-2.5 flex min-w-0 flex-wrap items-end justify-between gap-x-3 gap-y-1.5 border-t border-white/[0.07] pt-2.5">
+        <div className="min-w-[10rem] flex-1">
+          {item.detail && <div className="break-keep text-[11px] font-bold leading-4 text-slate-300">{item.detail}</div>}
           {item.onClick && <DetailHint />}
         </div>
-        <div className="shrink-0 text-right">
+        <div className="ml-auto shrink-0 text-right">
           <div className="font-mono text-sm font-black text-gold sm:text-base">{item.metric}</div>
           {item.privateDetail && <div className="mt-1 text-[10px] font-black text-gold-100">{item.privateDetail}</div>}
         </div>

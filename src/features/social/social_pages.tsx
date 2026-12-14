@@ -386,7 +386,7 @@ function RankingList({ type, collectionMode }: { type: RankingType; collectionMo
         metric: <span className={row.weekly_delta >= 0 ? 'text-bv-100' : 'text-danger'}><span className="block whitespace-nowrap sm:inline">최근 7일</span>{' '}<span className="inline-block whitespace-nowrap">{signedNumber(row.weekly_delta)} BV</span></span>,
         groupBanner: startingGroup ? battleLabel(startingGroup) : undefined,
         detail: gmTrialStudentIds.has(Number(row.student_id))
-          ? <span className="inline-block rounded-pill border border-gold/70 bg-gold/15 px-1.5 font-black text-gold">⚔️ 그랜드마스터의 시련 중</span>
+          ? <span className="inline-block max-w-full break-keep rounded-pill border border-gold/70 bg-gold/15 px-1.5 font-black text-gold"><span className="whitespace-nowrap">⚔️ 그랜드마스터의</span>{' '}<span className="whitespace-nowrap">시련 중</span></span>
           : undefined,
         privateDetail: row.exact_bv === null ? undefined : <>내 BV {formatNumber(row.exact_bv)}</>,
       };
