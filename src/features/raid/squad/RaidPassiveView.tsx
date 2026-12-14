@@ -126,9 +126,11 @@ export function PassiveDetail({
           </div>
         );
       })}
-      {!battleEnabled ? (
-        <div className="text-[10px] font-bold text-violet-200/80">⏳ 패시브는 다음 업데이트부터 전투에 적용돼요. 지금은 미리 보고 편성을 연구해 보세요!</div>
-      ) : null}
+      {battleEnabled ? (
+        <div className="text-[10px] font-bold text-emerald-200/90">✅ 이번 레이드는 패시브가 켜져 있어요. 전투가 시작되는 순간의 편성으로 패시브가 적용됩니다.</div>
+      ) : (
+        <div className="text-[10px] font-bold text-violet-200/80">⏳ 선생님이 레이드에서 패시브를 켜면 전투에 적용돼요. 지금은 미리 보고 편성을 연구해 보세요!</div>
+      )}
     </div>
   );
 }

@@ -528,8 +528,8 @@ export default function RaidSquadBoard({
           </div>
         </>
       ) : (
-        <>
-          {/* 휴대폰: 가로 탭 · 작은 배치판 · 목록 */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {/* 휴대폰: 가로 탭 · 작은 배치판 · 목록 — 배치판과 목록이 한 화면처럼 같이 스크롤돼요 (SQUAD_MOBILE_SCROLL_20261214) */}
           <div className="grid flex-none grid-cols-3 gap-1 px-2 pt-2">
             {preview.squads.map((squad, i) => (
               <button
@@ -566,8 +566,11 @@ export default function RaidSquadBoard({
             >📋 편린 목록 열기 ({characters.length}명)</button>
             <button type="button" onClick={fillByPower} className="rounded-md border border-cyan-300/40 bg-cyan-500/10 px-2 py-2 text-[11px] font-black text-cyan-100">빈칸 채우기</button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">{list(4)}</div>
-        </>
+          <div className="px-2 py-2">
+            <div className="mb-1 text-[11px] text-slate-400">보유 {characters.length}명 · 위에서 칸을 고르고 편린을 눌러 넣어요.</div>
+            {list(4)}
+          </div>
+        </div>
       )}
 
       {/* 바닥: 합계 + 저장 */}

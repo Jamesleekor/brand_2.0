@@ -33,12 +33,18 @@ export interface RaidPassive {
 
 export interface RaidPassiveCatalog {
   version: string;
-  /** false면 아직 전투 계산에 쓰지 않는다(1단계) */
+  /** 우리 반에 패시브가 켜진(준비·로비·전투 중) 레이드가 있으면 true */
   battle_enabled: boolean;
   characters: Record<string, RaidPassive[]>;
 }
 
 export const raidPassiveRpc = {
+  /** RAID_PASSIVE_V1_BATTLE_20261214: 교사 — 레이드별 패시브 켜기/끄기 */
+  teacherSetRules: async (supabase: SupabaseClient, raidId: number, enabled: boolean): Promise<RpcResult<{ raid_id: number; enabled: boolean }>> => {
+    const { data, error } = await supabase.rpc('teacher_set_raid_passive_rules', { p_raid_id: raidId, p_enabled: enabled });
+    if (error) return { success: false, type: 'SERVER', error: error.message, code: error.code };
+    return { success: true, data: data as { raid_id: number; enabled: boolean } };
+  },
   catalog: async (supabase: SupabaseClient): Promise<RpcResult<RaidPassiveCatalog>> => {
     const { data, error } = await supabase.rpc('get_raid_passive_catalog');
     if (error) return { success: false, type: 'SERVER', error: error.message, code: error.code };

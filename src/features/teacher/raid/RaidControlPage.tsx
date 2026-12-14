@@ -20,6 +20,7 @@ import RaidHudLayoutEditor from '@/features/teacher/raid/RaidHudLayoutEditor';
 import RaidSceneCinematicEditor from '@/features/teacher/raid/RaidSceneCinematicEditor'; // RAID_SCENE_CINEMATICS_V1_20261205
 import RaidTeaserPanel from '@/features/teacher/raid/RaidTeaserPanel'; // RAID_TEASER_20261207
 import RaidSquadRuleToggle from '@/features/teacher/raid/RaidSquadRuleToggle'; // RAID_SQUAD_V1_20261211
+import RaidPassiveRuleToggle from '@/features/teacher/raid/RaidPassiveRuleToggle'; // RAID_PASSIVE_V1_BATTLE_20261214
 import RaidSpecialRulesCard from '@/features/teacher/raid/RaidSpecialRulesCard'; // RAID_SPECIAL_BOSS_V1_20261208
 // RAID_BOSS_TYPE_V2_20261104
 import type { RaidTargetingMode } from '@/features/raid/targeting/raidTargeting';
@@ -959,12 +960,20 @@ export default function RaidControlPage() {
 
                   {/* RAID_SQUAD_V1_20261211: 스쿼드 규칙 켜기/끄기 */}
                   {pageTab === 'RULES' ? (
+                    <>
                     <RaidSquadRuleToggle
                       raidId={detail.raid.id}
                       raidStatus={detail.raid.status}
                       metadata={detail.raid.metadata as Record<string, unknown> | null | undefined}
                       onSaved={() => void detailQuery.refetch()}
                     />
+                    <RaidPassiveRuleToggle
+                      raidId={detail.raid.id}
+                      raidStatus={detail.raid.status}
+                      metadata={detail.raid.metadata as Record<string, unknown> | null | undefined}
+                      onSaved={() => void detailQuery.refetch()}
+                    />
+                    </>
                   ) : null}
 
                   {/* RAID_SCENE_CINEMATICS_V1_20261205: 범용 시네마틱 연출 (등장·페이즈 전환·패턴·엔딩 영상/음성) */}
