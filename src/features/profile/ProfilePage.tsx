@@ -6,7 +6,7 @@
 // =====================================================================
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
   PageHeader,
@@ -15,6 +15,7 @@ import {
   useRpcCall,
 } from "@/components/shared/components";
 import { supabase } from "@/lib/supabase/client";
+import { brandNameRpc, friendlyBrandNameError, BRAND_NAME_PAID_COST } from "@/lib/rpc/brand_name_rpc";
 import {
   useAuthStore,
   useCurrentStudent,
@@ -335,28 +336,61 @@ function BrandNameModal({
   currentName: string;
   onClose: () => void;
 }) {
+  // BRAND_NAME_POLICY_V1_20261214 — 무료 1회, 이후 2,000 크리스탈 (DB에서 검증·차감)
   const [newName, setNewName] = useState(currentName);
+  const [saving, setSaving] = useState(false);
   const studentId = useStudentId();
-  const { call, isLoading } = useRpcCall();
+  const queryClient = useQueryClient();
   const refreshContext = useAuthStore((s) => s.refreshContext);
 
+  const statusQuery = useQuery({
+    queryKey: ["brand-name-change-status", studentId],
+    enabled: !!studentId,
+    staleTime: 0,
+    queryFn: async () => {
+      const r = await brandNameRpc.status(supabase);
+      if (r.success === false) throw new Error(r.error);
+      return r.data;
+    },
+  });
+
+  const status = statusQuery.data;
+  const isFirstName = !currentName.trim();
+  const cost = isFirstName ? 0 : status ? (status.free_available ? 0 : BRAND_NAME_PAID_COST) : null;
+  const crystal = status?.crystal ?? 0;
+  const lacksCrystal = cost !== null && cost > 0 && crystal < cost;
+  const trimmed = newName.trim();
+  const unchanged = trimmed === currentName.trim();
+
   const handleSave = async () => {
-    if (!studentId || !newName.trim()) return;
+    if (!studentId || !trimmed || unchanged || cost === null || saving) return;
 
-    // TODO: studentRpc에 updateBrandName 추가 필요 (Stage 5에 누락 가능)
-    // 임시: 직접 UPDATE
-    const { error } = await supabase
-      .from("students")
-      .update({ brand_name: newName.trim() })
-      .eq("id", studentId);
+    const ok = confirm(
+      cost === 0
+        ? isFirstName
+          ? `브랜드명을 '${trimmed}'(으)로 정할까요?`
+          : `무료 변경 1회를 사용해 '${trimmed}'(으)로 바꿀까요?\n\n이번이 마지막 무료 변경이에요. 다음부터는 💎 ${BRAND_NAME_PAID_COST.toLocaleString()} 크리스탈이 필요해요.`
+        : `💎 ${cost.toLocaleString()} 크리스탈을 내고 '${trimmed}'(으)로 바꿀까요?`,
+    );
+    if (!ok) return;
 
-    if (error) {
-      alert("변경 실패: " + error.message);
-      return;
+    setSaving(true);
+    try {
+      const r = await brandNameRpc.change(supabase, trimmed, cost);
+      if (r.success === false) {
+        alert("변경 실패: " + friendlyBrandNameError(r.error));
+        await statusQuery.refetch();
+        return;
+      }
+      await refreshContext();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["wallet", studentId] }),
+        queryClient.invalidateQueries({ queryKey: ["brand-name-change-status", studentId] }),
+      ]);
+      onClose();
+    } finally {
+      setSaving(false);
     }
-
-    await refreshContext();
-    onClose();
   };
 
   return (
@@ -366,6 +400,39 @@ function BrandNameModal({
           브랜드명은 다른 학생에게도 보이는 이름이에요. 본명 대신 보여줄 별명을
           정해보세요.
         </p>
+
+        <div
+          className={cn(
+            "rounded-card-md border p-3 text-sm font-bold break-keep leading-relaxed",
+            cost === 0
+              ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-100"
+              : "border-crystal-400/40 bg-crystal-500/10 text-crystal-100",
+          )}
+        >
+          {statusQuery.isLoading ? (
+            <span className="text-text-muted">변경 비용을 확인하고 있어요...</span>
+          ) : statusQuery.isError ? (
+            <span className="text-danger">변경 비용을 불러오지 못했어요. 창을 닫았다가 다시 열어 주세요.</span>
+          ) : isFirstName ? (
+            <>🎁 처음 정하는 브랜드명은 무료예요.</>
+          ) : cost === 0 ? (
+            <>
+              🎁 무료 변경이 <b>1회</b> 남아 있어요.
+              <br />
+              <span className="text-xs text-text-secondary">
+                한 번 쓰고 나면 다음부터는 💎 {BRAND_NAME_PAID_COST.toLocaleString()} 크리스탈이 필요해요.
+              </span>
+            </>
+          ) : (
+            <>
+              💎 변경 비용 <b>{BRAND_NAME_PAID_COST.toLocaleString()}</b> 크리스탈
+              <br />
+              <span className={cn("text-xs", lacksCrystal ? "text-danger" : "text-text-secondary")}>
+                보유 {formatNumber(crystal)} 크리스탈{lacksCrystal ? " · 크리스탈이 부족해요" : ""}
+              </span>
+            </>
+          )}
+        </div>
 
         <div>
           <label className="block text-xs font-bold text-text-secondary mb-2">
@@ -390,10 +457,16 @@ function BrandNameModal({
           </button>
           <button
             onClick={handleSave}
-            disabled={isLoading || !newName.trim() || newName === currentName}
+            disabled={saving || !trimmed || unchanged || cost === null || lacksCrystal}
             className="btn-primary flex-1"
           >
-            {isLoading ? "저장 중..." : "저장"}
+            {saving
+              ? "저장 중..."
+              : lacksCrystal
+                ? "크리스탈 부족"
+                : cost && cost > 0
+                  ? `💎 ${BRAND_NAME_PAID_COST.toLocaleString()} 내고 변경`
+                  : "저장"}
           </button>
         </div>
       </div>

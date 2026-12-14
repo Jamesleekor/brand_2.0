@@ -9,6 +9,7 @@ import { formatNumber } from '@/lib/utils/format';
 import { useClassroomId } from '@/stores/auth_store';
 import { useToastStore } from '@/stores/ui_store';
 import { cn } from '@/lib/utils/cn';
+import { formatNameWithBrand } from '@/lib/utils/studentLabel';
 import { formatAuctionTime, useAuctionCountdown, useLiveAuctionState, useServerDeadlineCountdown } from '@/features/auction/useLiveAuction';
 import type { AuctionSuperPassState, LiveAuctionItem } from '@/features/auction/types';
 import AuctionSettlementModal from '@/features/teacher/AuctionSettlementModal';
@@ -293,7 +294,7 @@ export default function AuctionAdmin() {
                         let winnerName: string | null = null;
                         if (sold && result?.winner_student_id) {
                           const { data: winner } = await supabase.from('students').select('name,brand_name').eq('id', Number(result.winner_student_id)).maybeSingle();
-                          winnerName = winner?.brand_name || winner?.name || snapshot.top_bid?.brand_name || snapshot.top_bid?.student_name || null;
+                          winnerName = (winner ? formatNameWithBrand(winner.name, winner.brand_name) : null) || (snapshot.top_bid ? formatNameWithBrand(snapshot.top_bid.student_name, snapshot.top_bid.brand_name) : null) || null;
                         }
                         setItemResult({ itemName:snapshot.item_name, winnerName, finalPrice:sold?Number(result?.final_price??snapshot.current_price):null, status:result?.status??'UNKNOWN' });
                       })();
@@ -481,7 +482,7 @@ function TeacherCurrentItem({  item, isStateDelayed, remainingSeconds, isPaused,
               {superPass?.status === 'APPLYING' ? (
                 <>최소 낙찰가: <strong className="text-gold">{formatNumber(superPass.minimum_price)} GOLD</strong></>
               ) : (
-                <>최고 입찰자: <strong className="text-success">{item.top_bid ? item.top_bid.brand_name || item.top_bid.student_name : '없음'}</strong></>
+                <>최고 입찰자: <strong className="text-success">{item.top_bid ? formatNameWithBrand(item.top_bid.student_name, item.top_bid.brand_name) : '없음'}</strong></>
               )}
             </p>
           </div>
@@ -513,7 +514,7 @@ function TeacherCurrentItem({  item, isStateDelayed, remainingSeconds, isPaused,
             <div className="flex flex-wrap gap-2 mt-3">
               {superPass.applicants.map((applicant) => (
                 <span key={applicant.student_id} className="rounded-pill border border-line bg-bg-deep/70 px-2.5 py-1 text-xs font-black text-text-primary">
-                  {applicant.brand_name || applicant.student_name}
+                  {formatNameWithBrand(applicant.student_name, applicant.brand_name)}
                 </span>
               ))}
             </div>
@@ -527,7 +528,7 @@ function TeacherCurrentItem({  item, isStateDelayed, remainingSeconds, isPaused,
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-4">
           {recentBids.slice(0, 4).map((bid) => (
             <div key={bid.id} className="bg-bg-deep/50 rounded-card-md px-3 py-2 flex justify-between gap-2 text-xs">
-              <span className="font-bold truncate">{bid.brand_name || bid.student_name}</span>
+              <span className="font-bold truncate">{formatNameWithBrand(bid.student_name, bid.brand_name)}</span>
               <span className="font-mono text-gold font-black">{formatNumber(bid.bid_amount)}</span>
             </div>
           ))}
@@ -607,7 +608,7 @@ function TeacherItemRow({
         </div>
         <p className="text-2xs text-text-muted font-bold mt-1">
           {item.category} · 현재가 {formatNumber(item.current_price)} GOLD
-          {item.result && ` · ${item.result.winner_brand_name || item.result.winner_name}`}
+          {item.result && ` · ${formatNameWithBrand(item.result.winner_name, item.result.winner_brand_name)}`}
         </p>
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -743,7 +744,7 @@ function AuctionRoundSummaryModal({ items, onClose }: { items: LiveAuctionItem[]
   const grouped = items.reduce<Record<string, { studentName: string; purchases: { itemName: string; price: number }[] }>>((acc, item) => {
     if (!item.result) return acc;
     const key = String(item.result.winner_student_id);
-    if (!acc[key]) acc[key] = { studentName: item.result.winner_brand_name || item.result.winner_name, purchases: [] };
+    if (!acc[key]) acc[key] = { studentName: formatNameWithBrand(item.result.winner_name, item.result.winner_brand_name), purchases: [] };
     acc[key].purchases.push({ itemName: item.item_name, price: item.result.final_price });
     return acc;
   }, {});
@@ -791,7 +792,7 @@ function AuctionHistoryDetailModal({auctionId,onClose,onOpenSettlement}:{auction
  const q=useQuery({queryKey:['auction-history-detail',auctionId],queryFn:async()=>{const r=await teacherRpc.getAuctionHistoryDetail(supabase,{p_auction_id:auctionId});if(!r.success)throw new Error(rpcErrorMessage(r));return r.data;}});
  const items=q.data?.items??[];
  const grouped: Record<string,{name:string;items:any[]}> = {};
- for (const x of items.filter((item:any)=>item.winner_student_id)) { const k=String(x.winner_student_id); if(!grouped[k]) grouped[k]={name:x.winner_brand_name||x.winner_name,items:[]}; grouped[k].items.push(x); }
+ for (const x of items.filter((item:any)=>item.winner_student_id)) { const k=String(x.winner_student_id); if(!grouped[k]) grouped[k]={name:formatNameWithBrand(x.winner_name,x.winner_brand_name),items:[]}; grouped[k].items.push(x); }
  return <Modal isOpen onClose={onClose} title="경매 기록 상세" emoji="🗂️" size="lg">{q.isLoading?<LoadingSpinner/>:q.isError?<div className="text-danger">{q.error instanceof Error?q.error.message:'기록 조회 실패'}</div>:<div className="space-y-4"><div className="bg-bg-deep border border-line rounded-card-md p-3"><div className="font-display text-xl text-white">{q.data?.auction?.school_year} · {q.data?.auction?.round_number}회차</div><div className="text-sm text-text-secondary mt-1">판매 상품 {items.length}개</div>{onOpenSettlement&&items.some((x:any)=>['자리','1인1역','급식순서'].includes(x.category))&&<button type="button" onClick={()=>onOpenSettlement(auctionId)} className="btn-primary mt-3">🧩 낙찰품 정리 (무료 양도 · 강제 분배 · 최종 배치표)</button>}</div><div className="grid md:grid-cols-2 gap-3">{Object.values(grouped).map((g:any)=><div key={g.name} className="bg-bg-deep border border-line rounded-card-md p-3"><div className="font-black text-white mb-2">{g.name}</div>{g.items.map((x:any)=><div key={x.id} className="flex justify-between gap-2 text-sm py-1"><span>{x.item_name}</span><span className="text-gold font-mono font-black">{formatNumber(Number(x.final_price||0))}</span></div>)}</div>)}</div>{items.some((x:any)=>!x.winner_student_id)&&<div className="bg-bg-deep border border-line rounded-card-md p-3"><div className="font-black text-danger mb-2">유찰 상품</div><div className="flex flex-wrap gap-2">{items.filter((x:any)=>!x.winner_student_id).map((x:any)=><span key={x.id} className="text-sm text-text-primary">{x.item_name}</span>)}</div></div>}</div>}</Modal>;
 }
 

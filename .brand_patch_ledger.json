@@ -1,0 +1,20 @@
+{
+  "applied": [
+    {
+      "id": "brand_name_policy_v1_20261214",
+      "title": "브랜드명 변경 규칙(무료 1회 → 2,000 크리스탈) + 이름(브랜드명) 표기",
+      "at": "2026-12-14T08:21:04.448Z",
+      "files": [
+        "src/lib/utils/studentLabel.ts",
+        "supabase/migrations/20261214_01_brand_name_change_policy_NOTE.sql",
+        "src/lib/rpc/brand_name_rpc.ts",
+        "src/features/profile/ProfilePage.tsx",
+        "src/features/raid/RaidResultModal.tsx",
+        "src/features/auction/AuctionBroadcastPage.tsx",
+        "src/features/teacher/AuctionAdmin.tsx",
+        "src/features/auction/StudentAuctionView.tsx",
+        "src/features/teacher/raid/RaidBalanceLabPage.tsx"
+      ]
+    }
+  ]
+}

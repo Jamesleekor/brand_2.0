@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { LoadingSpinner } from '@/components/shared/components';
 import { formatNumber } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
+import { formatNameWithBrand } from '@/lib/utils/studentLabel';
 import { formatAuctionTime, useAuctionCountdown, useLiveAuctionState, useServerDeadlineCountdown } from './useLiveAuction';
 
 export default function AuctionBroadcastPage() {  const { isStateDelayed, state, auction, items, currentItem, recentBids, superPass, isLoading, refetch } = useLiveAuctionState(false);
@@ -196,7 +197,7 @@ export default function AuctionBroadcastPage() {  const { isStateDelayed, state,
                   {superPass?.status === 'APPLYING'
                     ? `${superPass.applicant_count}명`
                     : currentItem.top_bid
-                      ? currentItem.top_bid.brand_name || currentItem.top_bid.student_name
+                      ? formatNameWithBrand(currentItem.top_bid.student_name, currentItem.top_bid.brand_name)
                       : '입찰 대기'}
                 </p>
               </div>
@@ -229,7 +230,7 @@ export default function AuctionBroadcastPage() {  const { isStateDelayed, state,
                     'rounded-card-md px-3 py-2.5 flex items-center justify-between gap-2',
                     index === 0 ? 'bg-gold/15 border border-gold/30' : 'bg-bg-deep/60 border border-line',
                   )}>
-                    <span className="font-black truncate">{bid.brand_name || bid.student_name}</span>
+                    <span className="font-black truncate">{formatNameWithBrand(bid.student_name, bid.brand_name)}</span>
                     <span className="font-mono text-gold font-black">{formatNumber(bid.bid_amount)}</span>
                   </div>
                 ))}
@@ -251,7 +252,7 @@ export default function AuctionBroadcastPage() {  const { isStateDelayed, state,
             <div className="font-display text-4xl text-white">{recentResult.item_name}</div>
             {recentResult.result ? (
               <>
-                <div className="text-2xl text-success font-extrabold mt-4">낙찰자 · {recentResult.result.winner_brand_name || recentResult.result.winner_name}</div>
+                <div className="text-2xl text-success font-extrabold mt-4">낙찰자 · {formatNameWithBrand(recentResult.result.winner_name, recentResult.result.winner_brand_name)}</div>
                 <div className="font-mono text-4xl text-gold font-black mt-2">{formatNumber(recentResult.result.final_price)} GOLD</div>
               </>
             ) : (
@@ -279,7 +280,7 @@ function CompletedColumn({ items, compact = false }: { items: ReturnType<typeof 
               <p className="font-black truncate">{item.item_name}</p>{auctionWage(item) && <p className="text-xs font-black text-emerald-300">{auctionWage(item)}</p>}
               {item.result ? (
                 <>
-                  <p className="text-sm text-success font-bold truncate">{item.result.winner_brand_name || item.result.winner_name}</p>
+                  <p className="text-sm text-success font-bold truncate">{formatNameWithBrand(item.result.winner_name, item.result.winner_brand_name)}</p>
                   <p className="font-mono text-gold font-black">{formatNumber(item.result.final_price)} GOLD</p>
                 </>
               ) : (

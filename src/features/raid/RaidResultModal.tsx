@@ -9,6 +9,7 @@ import {
 } from '@/lib/rpc/raid_student_rpc';
 import { supabase } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils/cn';
+import { formatNameWithBrand } from '@/lib/utils/studentLabel';
 import { raidLootRpc, raidLootKindText, raidLootCurrencyImage, type RaidLootPublicReward } from '@/lib/rpc/raid_loot_rpc';
 
 type Tab = 'ranking' | 'mine';
@@ -468,7 +469,7 @@ function LootRewardCard({ reward }: { reward: RaidLootPublicReward }) {
           <div className="mt-1 text-xs font-black text-amber-100">추첨 대상이 없어 지급되지 않았어요.</div>
         ) : winner ? (
           <div className="mt-1 text-sm font-black text-cyan-100">
-            획득: <span className="text-white">{winner.brand_name || winner.display_name}</span>
+            획득: <span className="text-white">{formatNameWithBrand(winner.display_name, winner.brand_name)}</span>
             {winner.is_me ? <span className="ml-1 text-yellow-100">(나!)</span> : null}
           </div>
         ) : (

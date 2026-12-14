@@ -9,6 +9,7 @@ import { useStudentId } from '@/stores/auth_store';
 import { useToastStore } from '@/stores/ui_store';
 import { useWallet } from '@/hooks/useWallet';
 import { cn } from '@/lib/utils/cn';
+import { formatNameWithBrand } from '@/lib/utils/studentLabel';
 import { formatAuctionTime, useAuctionCountdown, useLiveAuctionState, useServerDeadlineCountdown } from './useLiveAuction';
 import type { AuctionSuperPassState, LiveAuctionItem } from './types';
 
@@ -439,7 +440,7 @@ function CurrentAuctionCard(props: CurrentAuctionCardProps) {
               <p className="text-2xs font-bold text-text-muted">현재 최고 입찰자</p>
               <p className={cn('text-sm font-black mt-1', amTopBidder ? 'text-success' : 'text-text-primary')}>
                 {item.top_bid
-                  ? `${item.top_bid.brand_name || item.top_bid.student_name}${amTopBidder ? ' — 나' : ''}`
+                  ? `${formatNameWithBrand(item.top_bid.student_name, item.top_bid.brand_name)}${amTopBidder ? ' — 나' : ''}`
                   : '아직 입찰자가 없습니다'}
               </p>
             </div>
@@ -495,7 +496,7 @@ function CurrentAuctionCard(props: CurrentAuctionCardProps) {
                     index === 0 ? 'bg-gold/10 text-gold' : 'bg-bg-deep/50 text-text-secondary',
                   )}
                 >
-                  <span className="font-bold truncate mr-2">{bid.brand_name || bid.student_name}</span>
+                  <span className="font-bold truncate mr-2">{formatNameWithBrand(bid.student_name, bid.brand_name)}</span>
                   <span className="font-mono font-black">{formatNumber(bid.bid_amount)}</span>
                 </motion.div>
               ))}
@@ -524,7 +525,7 @@ function CompletedAuctionList({ items }: { items: LiveAuctionItem[] }) {
                   {item.result ? (
                     <>
                       <p className="text-2xs text-success font-bold mt-0.5">
-                        {item.result.winner_brand_name || item.result.winner_name}
+                        {formatNameWithBrand(item.result.winner_name, item.result.winner_brand_name)}
                       </p>
                       <p className="font-mono text-xs text-gold font-black">{formatNumber(item.result.final_price)} GOLD</p>
                     </>

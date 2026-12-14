@@ -12,6 +12,7 @@ import {
   type RaidPatternMetricV15,
 } from '@/lib/rpc/raid_balance_v15_rpc';
 import { supabase } from '@/lib/supabase/client';
+import { formatNameWithBrand } from '@/lib/utils/studentLabel';
 import { useClassroomId } from '@/stores/auth_store';
 
 // RAID_V15_E6_BALANCE_LAB
@@ -389,7 +390,7 @@ function ParticipantTable({ data }: { data: RaidBalanceAnalysisV15['participants
             <tr key={row.student_id} className="border-b border-white/10 text-white">
               <td className="px-2 py-2 font-black">{row.final_rank ?? index + 1}</td>
               <td className="px-2 py-2">
-                <div className="font-black">{row.brand_name || row.name}</div>
+                <div className="font-black">{formatNameWithBrand(row.name, row.brand_name)}</div>
                 <div className="text-[10px] font-bold text-amber-100">{row.guild_name || '무소속'}</div>
               </td>
               <td className="px-2 py-2 text-right font-mono font-black">{formatNumber(row.total_damage)}</td>

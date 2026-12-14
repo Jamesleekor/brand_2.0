@@ -1,0 +1,14 @@
+-- 2026-12-14 · 브랜드명 변경 규칙 + 검토큐 업적도우미 표기
+-- ※ production에는 Claude가 Supabase 커넥터로 이미 적용함 (기록용 파일, 다시 실행할 필요 없음)
+--   migration: brand_name_change_policy_20261214, review_queue_helper_name_real_and_brand_20261214
+--
+-- 1) public.student_brand_name_changes : 브랜드명 변경 기록 (무료 여부·비용·거래 id)
+-- 2) trigger_students_brand_name_change_guard (students BEFORE UPDATE OF brand_name)
+--    - 학생 본인이 직접 UPDATE 하면: 무료 1회만 허용(기록), 이후에는 오류 P0B01
+--    - 처음 정하는 브랜드명(기존 값 없음)은 횟수에 넣지 않음
+--    - 교사·관리자·서버 작업은 제한 없음
+-- 3) public.student_get_brand_name_change_status() : {brand_name, free_available, cost_crystal, paid_cost_crystal, crystal}
+-- 4) public.student_change_brand_name(p_new_brand_name text, p_expected_cost integer)
+--    - 무료 1회 → 이후 2,000 CRYSTAL (create_transaction, '[브랜드명 변경] 이전 → 새 이름')
+--    - p_expected_cost가 서버 계산과 다르면 오류 P0B05 (화면에 보인 비용과 실제 비용이 어긋나지 않게)
+-- 5) teacher_get_achievement_review_queue : helper_name = '이름(브랜드명)', helper_real_name / helper_brand_name 추가
