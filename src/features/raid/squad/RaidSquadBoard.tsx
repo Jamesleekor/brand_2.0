@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase/client';
 import type { RaidElement } from '@/lib/rpc/raid_student_rpc';
 import { friendlySquadError, raidSquadRpc, type RaidSquadCharacter, type RaidSquadState } from '@/lib/rpc/raid_squad_rpc';
 import RaidSquadUnlockDialog from './RaidSquadUnlockDialog';
-import { AttackTypeBadge, PassiveDetail, PassiveRoleBadge, computePassiveOverlaps, useRaidPassiveCatalog } from './RaidPassiveView';
+import { AttackTypeBadge, CLASS_STANDING_META, ClassPassiveBoardPanel, PassiveDetail, PassiveRoleBadge, computeClassStandings, computePassiveOverlaps, prospectiveStanding, useClassPassiveBoard, useRaidPassiveCatalog } from './RaidPassiveView';
 import {
   SQUAD_CELLS,
   SQUAD_ELEMENT_EMOJI,
@@ -305,14 +305,29 @@ export default function RaidSquadBoard({
   const shownAt = (index: number) => squadView.members.find((m) => m.slot === cellNo(index)) ?? null;
   // RAID_PASSIVE_V1_OVERLAP_20261214: 같은 패시브 겹침(가장 센 것 1개만 효과)
   const catalogData = passiveQuery.data;
+  const overlapSquads = useMemo(() => preview.squads.filter((sq) => sq.unlocked).map((sq) => ({
+    squadNo: sq.squadNo,
+    members: sq.members.map((m) => ({ slot: m.slot, character: m.character, power: effectivePower(m.character) })),
+  })), [preview]);
   const overlaps = useMemo(() => computePassiveOverlaps(
-    preview.squads.filter((sq) => sq.unlocked).map((sq) => ({
-      squadNo: sq.squadNo,
-      members: sq.members.map((m) => ({ slot: m.slot, character: m.character, power: effectivePower(m.character) })),
-    })),
+    overlapSquads,
     (id) => catalogData?.characters?.[String(id)],
     catalogData?.overlap_rules,
-  ), [preview, catalogData]);
+  ), [overlapSquads, catalogData]);
+  // RAID_CLASS_PASSIVE_BOARD_20261214: 우리 반 별자리 — 반 전체 효과가 반에서 가장 센지(✨) 아닌지(🌑)
+  const classBoardQuery = useClassPassiveBoard();
+  const classBoard = classBoardQuery.data;
+  const classStandings = useMemo(() => computeClassStandings(
+    overlapSquads,
+    (id) => catalogData?.characters?.[String(id)],
+    classBoard,
+  ), [overlapSquads, catalogData, classBoard]);
+  const standingAt = (squadNo: number, slot: number) => {
+    const list = classStandings.filter((st) => st.squadNo === squadNo && st.slot === slot);
+    if (list.length === 0) return null;
+    return list.find((st) => st.status === 'BEST' || st.status === 'EMPTY' || st.status === 'TIE') ?? list[0];
+  };
+  const standingsOfChar = (id: number) => classStandings.filter((st) => st.characterId === id);
   const overlapAt = (squadNo: number, slot: number) => overlaps.filter((o) => o.squadNo === squadNo && o.slot === slot);
   const overlapsOfChar = (id: number) => overlaps.filter((o) => o.characterId === id);
   const selChar = sel != null && cells[sel] != null ? byId.get(cells[sel] as number) ?? null : null;
@@ -356,6 +371,12 @@ export default function RaidSquadBoard({
                   <>
                     <SquadPortrait url={shown.image_url} name={shown.name} className={manual ? '' : 'opacity-35 grayscale'} />
                     <span className="absolute left-1 top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-black/80 px-1 text-[11px] font-black text-yellow-200 ring-1 ring-yellow-300/60">{cellNo(index)}</span>
+                    {(() => {
+                      const st = standingAt(squadView.squadNo, cellNo(index));
+                      if (!st) return null;
+                      const meta = CLASS_STANDING_META[st.status];
+                      return <span className={`absolute right-1 top-7 rounded px-1 text-[9px] font-black leading-[14px] ${meta.chip}`} title={`반 전체 효과: ${meta.short}`}>🌐{meta.icon}</span>;
+                    })()}
                     {overlapAt(squadView.squadNo, cellNo(index)).length > 0 && (
                       <span className="absolute left-1 top-7 rounded bg-amber-400/95 px-1 text-[9px] font-black leading-[14px] text-black" title="같은 패시브가 더 센 편린이 있어 이 편린의 패시브는 효과가 없어요">겹침</span>
                     )}
@@ -430,6 +451,13 @@ export default function RaidSquadBoard({
               <SquadPortrait url={c.image_url} name={c.name} className={at ? 'opacity-40' : ''} />
               <span className={`absolute left-1 top-1 rounded px-1 font-mono text-[10px] font-black ${squadBadgeTone(c.element_bp)}`}>{multiplierLabel(c.element_bp)}</span>
               {at && <span className="absolute right-1 top-1 rounded bg-yellow-400 px-1 text-[10px] font-black text-black">S{at.squad + 1}·{cellNo(at.cell)}번</span>}
+              {(() => {
+                const placedSt = at ? standingsOfChar(c.character_id)[0] : null;
+                const status = placedSt ? placedSt.status : prospectiveStanding(passivesOf(c.character_id), classBoard);
+                if (!status) return null;
+                const meta = CLASS_STANDING_META[status];
+                return <span className={`absolute left-1 top-6 rounded px-1 text-[9px] font-black leading-[14px] ${meta.chip}`} title={`반 전체 효과: ${meta.short}`}>🌐{meta.icon}</span>;
+              })()}
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-1.5 pb-1 pt-5">
                 <span className="flex items-center gap-0.5 truncate text-[11px] font-black leading-tight"><AttackTypeBadge passives={passivesOf(c.character_id)} /><PassiveRoleBadge passives={passivesOf(c.character_id)} /><span className="truncate">{c.name}</span></span>
                 <span className="flex items-center justify-between text-[10px] leading-tight text-cyan-100">
@@ -520,16 +548,18 @@ export default function RaidSquadBoard({
                   {inspectChar ? (
                     <>
                       <div className="mb-1.5 text-[12px] font-black text-violet-50">✨ {inspectChar.name}의 패시브</div>
-                      <PassiveDetail name={inspectChar.name} passives={passivesOf(inspectChar.character_id)} battleEnabled={battleEnabled} overlaps={overlapsOfChar(inspectChar.character_id)} compact />
+                      <PassiveDetail name={inspectChar.name} passives={passivesOf(inspectChar.character_id)} battleEnabled={battleEnabled} overlaps={overlapsOfChar(inspectChar.character_id)} classStandings={standingsOfChar(inspectChar.character_id)} classBoard={classBoard} compact />
                     </>
                   ) : (
                     <>
                       <div className="font-black">✨ 패시브 효과</div>
                       <div className="text-violet-200/80">편린에 마우스를 올리거나 칸을 누르면 패시브와 효과 범위 그림이 여기에 보여요. 🌐 표시는 반 친구 모두를 돕는 효과예요.</div>
                       <div className="mt-1 text-violet-200/80">👊 물리 대미지 · 🪄 마법 대미지 · <b className="text-amber-200">겹침</b> = 같은 패시브가 더 센 편린이 있어 효과 없음{overlaps.length > 0 ? ` (지금 ${overlaps.length}개)` : ''}</div>
+                      <div className="mt-1 text-violet-200/80">🌐✨ = 반 전체 효과가 반에서 가장 세서 켜짐 · 🌐🌑 = 반에 더 센 친구가 있어 꺼짐 (아래 '우리 반 별자리'에서 누가 맡았는지 볼 수 있어요)</div>
                     </>
                   )}
                 </div>
+                <ClassPassiveBoardPanel board={classBoard} standings={classStandings} loading={classBoardQuery.isLoading} />
                 <div className="flex flex-wrap gap-1.5">
                   <button type="button" onClick={fillByPower} className="rounded border border-cyan-300/40 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-black text-cyan-100">빈칸 채우기</button>
                   <button type="button" onClick={clearSquad} className="rounded border border-white/15 bg-black/30 px-2.5 py-1.5 text-[11px] font-black text-slate-200">이 스쿼드 비우기</button>
@@ -584,7 +614,8 @@ export default function RaidSquadBoard({
           </div>
           <div className="px-2 py-2">
             <div className="mb-1 text-[11px] text-slate-400">보유 {characters.length}명 · 위에서 칸을 고르고 편린을 눌러 넣어요.</div>
-            <div className="mb-1 text-[10px] text-slate-400">👊 물리 · 🪄 마법 · <b className="text-amber-200">겹침</b> = 같은 패시브가 더 센 편린이 있어 효과 없음{overlaps.length > 0 ? ` (지금 ${overlaps.length}개)` : ''}</div>
+            <div className="mb-1 text-[10px] text-slate-400">👊 물리 · 🪄 마법 · <b className="text-amber-200">겹침</b> = 같은 패시브가 더 센 편린이 있어 효과 없음{overlaps.length > 0 ? ` (지금 ${overlaps.length}개)` : ''} · 🌐✨ 반 전체 효과 켜짐 · 🌐🌑 꺼짐</div>
+            <div className="mb-2"><ClassPassiveBoardPanel board={classBoard} standings={classStandings} loading={classBoardQuery.isLoading} collapsible /></div>
             {list(4)}
           </div>
         </div>
@@ -616,7 +647,7 @@ export default function RaidSquadBoard({
               <div className="text-[13px] font-black text-violet-50">✨ {inspectChar.name}의 패시브</div>
               <button type="button" onClick={() => setPassiveSheet(false)} className="ml-auto rounded border border-white/20 px-2.5 py-1 text-xs text-white">닫기</button>
             </div>
-            <PassiveDetail name={inspectChar.name} passives={passivesOf(inspectChar.character_id)} battleEnabled={battleEnabled} overlaps={overlapsOfChar(inspectChar.character_id)} />
+            <PassiveDetail name={inspectChar.name} passives={passivesOf(inspectChar.character_id)} battleEnabled={battleEnabled} overlaps={overlapsOfChar(inspectChar.character_id)} classStandings={standingsOfChar(inspectChar.character_id)} classBoard={classBoard} />
           </div>
         </div>
       )}

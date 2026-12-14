@@ -31,6 +31,32 @@ export interface RaidPassive {
   attack_type: string | null;
   /** RAID_PASSIVE_V1_OVERLAP_20261214: 겹침 판정용 수치 */
   value?: number | null;
+  /** RAID_CLASS_PASSIVE_BOARD_20261214: 낙인 등의 속성, 고유 효과 이름 */
+  element?: string | null;
+  effect?: string | null;
+}
+
+/** RAID_CLASS_PASSIVE_BOARD_20261214: 우리 반 별자리 — 반 친구들(나 제외)의 반 전체 효과 */
+export interface ClassBoardHolder {
+  student_id: number;
+  name: string;
+  squad_no: number;
+  character_id: number;
+  character_name: string;
+  value: number;
+}
+export interface ClassBoardEffect {
+  key: string;
+  label: string;
+  role: RaidPassiveRole;
+  best: number | null;
+  holders: ClassBoardHolder[];
+}
+export interface ClassPassiveBoard {
+  version: string;
+  me: number | null;
+  effects: ClassBoardEffect[];
+  generated_at: string;
 }
 
 export interface RaidPassiveCatalog {
@@ -48,6 +74,12 @@ export const raidPassiveRpc = {
     const { data, error } = await supabase.rpc('teacher_set_raid_passive_rules', { p_raid_id: raidId, p_enabled: enabled });
     if (error) return { success: false, type: 'SERVER', error: error.message, code: error.code };
     return { success: true, data: data as { raid_id: number; enabled: boolean } };
+  },
+  /** RAID_CLASS_PASSIVE_BOARD_20261214: 반 친구들이 지금 저장한 편성의 반 전체 효과 */
+  classBoard: async (supabase: SupabaseClient): Promise<RpcResult<ClassPassiveBoard>> => {
+    const { data, error } = await supabase.rpc('student_get_class_passive_board');
+    if (error) return { success: false, type: 'SERVER', error: error.message, code: error.code };
+    return { success: true, data: data as ClassPassiveBoard };
   },
   catalog: async (supabase: SupabaseClient): Promise<RpcResult<RaidPassiveCatalog>> => {
     const { data, error } = await supabase.rpc('get_raid_passive_catalog');
