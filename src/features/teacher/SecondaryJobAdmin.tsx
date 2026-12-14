@@ -7,6 +7,7 @@ import { secondaryJobTeacherRpc } from '@/lib/rpc/secondary_job_rpc';
 import { useClassroomId } from '@/stores/auth_store';
 import type { SecondaryJobCategory } from '@/lib/zod_schemas/secondary_job_schemas';
 import { TIER_THRESHOLDS } from '@/constants/tier_thresholds';
+import { SecondaryJobSalesBoard } from '@/features/teacher/SecondaryJobSalesBoard';
 
 const CATEGORY_LABEL: Record<SecondaryJobCategory, string> = {
   STUDY: '📚 학습', CREATIVITY: '🎨 창작', SPORT: '🏃 체육', TECH: '💻 기술', COMFORT: '🌿 생활', CUSTOM: '✨ 자유',
@@ -27,6 +28,8 @@ type Catalog = {
 
 type ActiveJob = {
   id: number;
+  studentId: number;
+  studentRealName: string;
   studentName: string;
   jobName: string;
   description: string | null;
@@ -67,10 +70,10 @@ export default function SecondaryJobAdmin() {
     queryFn: async () => {
       if (!classroomId) return [];
       const { data, error } = await supabase.from('secondary_jobs')
-        .select('id,job_name,description,approved_at,tier_at_approval,student:students!student_id(name,brand_name)')
+        .select('id,student_id,job_name,description,approved_at,tier_at_approval,student:students!student_id(name,brand_name)')
         .eq('classroom_id', classroomId).eq('is_active', true).order('approved_at', { ascending:false });
       if (error) throw error;
-      return (data ?? []).map((r:any)=>({ id:r.id,studentName:r.student?.brand_name||r.student?.name||'학생',jobName:r.job_name,description:r.description,approvedAt:r.approved_at,tierAtApproval:r.tier_at_approval }));
+      return (data ?? []).map((r:any)=>({ id:r.id,studentId:Number(r.student_id),studentRealName:r.student?.name||'학생',studentName:r.student?.brand_name||r.student?.name||'학생',jobName:r.job_name,description:r.description,approvedAt:r.approved_at,tierAtApproval:r.tier_at_approval }));
     },
   });
 
@@ -144,7 +147,7 @@ export default function SecondaryJobAdmin() {
 
     <section><h2 className="font-display text-lg text-white mb-2">카탈로그</h2>{catalogs.isLoading?<LoadingSpinner/>:!catalogs.data?.length?<EmptyState emoji="📭" title="등록된 카탈로그가 없습니다" description="위에서 첫 2차직업 템플릿을 추가하세요."/>:<div className="grid md:grid-cols-2 gap-2.5">{catalogs.data.map(c=><div key={c.id} className="bg-bg-card border border-line rounded-card-md p-3.5"><div className="flex justify-between gap-2"><div><div className="text-2xs text-brand-glow font-black">{CATEGORY_LABEL[c.category]}</div><div className="font-display text-base text-white mt-1">{c.templateName}</div></div><span className={`text-2xs font-black ${c.isActive?'text-success':'text-text-muted'}`}>{c.isActive?'활성':'비활성'}</span></div>{c.templateDescription&&<p className="text-xs text-text-secondary mt-2">{c.templateDescription}</p>}<div className="text-2xs text-text-muted mt-2">해금 {c.unlockTier}{c.suggestedPriceRange?` · 권장 ${c.suggestedPriceRange}`:''}</div><div className="flex gap-2 mt-3">{c.classroomId===classroomId?<><button className="btn-secondary flex-1" onClick={()=>editCatalog(c)}>수정</button><button className="btn-secondary flex-1" onClick={()=>toggleCatalog(c)}>{c.isActive?'비활성화':'활성화'}</button><button className="px-3 py-2 rounded-pill border border-danger/40 text-danger text-xs font-black" onClick={()=>setDeleteCatalog(c)}>삭제</button></>:<div className="text-2xs text-text-muted">공용 템플릿 · 읽기 전용</div>}</div></div>)}</div>}</section>
 
-    <section><div className="flex items-center justify-between mb-2"><h2 className="font-display text-lg text-white">활동 중인 2차직업</h2><a href="/teacher/review" className="text-xs text-brand-glow font-bold underline">신청 검토 큐 →</a></div>{jobs.isLoading?<LoadingSpinner/>:!jobs.data?.length?<EmptyState emoji="💼" title="활동 중인 2차직업이 없습니다"/>:<div className="space-y-2">{jobs.data.map(j=><div key={j.id} className="bg-bg-card border border-line rounded-card-md p-3 flex items-start justify-between gap-3"><div><div className="font-extrabold">{j.studentName} · {j.jobName}</div><div className="text-xs text-text-secondary mt-1">{j.description||'설명 없음'}</div><div className="text-2xs text-text-muted mt-1">승인 당시 {j.tierAtApproval||'티어 기록 없음'}</div></div><button className="px-3 py-1.5 rounded-pill border border-danger/40 text-danger text-xs font-black" onClick={()=>setReleaseJob(j)}>해제</button></div>)}</div>}</section>
+    <section><div className="flex items-center justify-between mb-2"><h2 className="font-display text-lg text-white">활동 중인 2차직업 · 판매 성과</h2><a href="/teacher/review" className="text-xs text-brand-glow font-bold underline">신청 검토 큐 →</a></div>{jobs.isLoading?<LoadingSpinner/>:!jobs.data?.length?<EmptyState emoji="💼" title="활동 중인 2차직업이 없습니다"/>:<SecondaryJobSalesBoard classroomId={classroomId!} jobs={jobs.data} onRelease={(job)=>{const target=jobs.data?.find((x)=>x.id===job.id);if(target)setReleaseJob(target);}}/>}</section>
 
     {releaseJob&&<Modal isOpen onClose={()=>{setReleaseJob(null);setReleaseReason('')}} title="2차직업 해제"><div className="space-y-3"><p className="text-sm"><b>{releaseJob.studentName}</b>의 <b>{releaseJob.jobName}</b>을 해제합니다. 기록은 삭제되지 않습니다.</p><textarea className="input-field w-full resize-none" rows={4} maxLength={500} placeholder="해제 사유를 2자 이상 입력하세요." value={releaseReason} onChange={(e)=>setReleaseReason(e.target.value)}/><div className="flex gap-2"><button className="btn-secondary flex-1" onClick={()=>{setReleaseJob(null);setReleaseReason('')}}>취소</button><button className="btn-danger flex-1" disabled={isLoading||releaseReason.trim().length<2} onClick={release}>해제 확정</button></div></div></Modal>}
     {deleteCatalog&&<Modal isOpen onClose={()=>setDeleteCatalog(null)} title="2차직업 템플릿 삭제"><div className="space-y-3"><p className="text-sm"><b>{deleteCatalog.templateName}</b> 템플릿을 카탈로그에서 완전히 삭제합니다.</p><p className="text-xs text-text-secondary">기존 학생의 신청 기록과 승인된 2차직업 기록은 삭제되지 않습니다.</p><div className="flex gap-2"><button className="btn-secondary flex-1" onClick={()=>setDeleteCatalog(null)}>취소</button><button className="btn-danger flex-1" disabled={isLoading} onClick={removeCatalog}>삭제 확정</button></div></div></Modal>}
