@@ -49,6 +49,7 @@ import { squadHudElementBp, squadHudResonance } from '@/features/raid/squad/raid
 // RAID_SPECIAL_BOSS_V1_20261208: 스페셜 보스(엘리제아) 남은 시간·가호 표시
 import { publicRaidSpecialBoss, raidSpecialStage, raidSpecialStageIdleVideo, raidSpecialWardFor } from '@/features/raid/special/specialBoss';
 import { SpecialBossBattleBadge, SpecialBossWatchOverlay, raidSpecialRemainingMs } from '@/features/raid/special/SpecialBossHud';
+import { SpecialBossCompactHud } from '@/features/raid/special/SpecialBossSlimHud'; // ELYSIA_SLIM_HUD_20261214
 import { SpecialPatternResultToast, SpecialPatternStudentLayer } from '@/features/raid/special/SpecialPatternStudent';
 
 // RAID_V15_E15_BOSS_ATTACK_RUNTIME
@@ -1124,9 +1125,18 @@ export default function RaidBattlePage() {
           <SpecialPatternResultToast last={state.special_last} nowMs={clockNowMs + serverClockOffsetMs} />
         )}
 
-        {!hudV3Enabled && (
+        {/* ELYSIA_SLIM_HUD_20261214: 스페셜 보스는 상자 없는 장미빛 얇은 체력바 */}
+        {!hudV3Enabled && (specialBoss ? (
+          <SpecialBossCompactHud
+            bossName={state.raid.boss_name}
+            hpPercent={hpRatio * 100}
+            config={specialBoss}
+            stage={raidSpecialStage(specialBoss, hpRatio, state.raid.phase?.phase_no ?? null)}
+            placement={targetAwareHudLayout.boss}
+          />
+        ) : (
           <BossHud state={state} hp={hp} hpRatio={hpRatio} placement={targetAwareHudLayout.boss} />
-        )}
+        ))}
 
         {!hudV3Enabled && (
           <BossBarrierHud

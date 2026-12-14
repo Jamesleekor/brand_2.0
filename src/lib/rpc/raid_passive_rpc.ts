@@ -29,6 +29,8 @@ export interface RaidPassive {
   range: RaidPassiveRange;
   class_wide: boolean;
   attack_type: string | null;
+  /** RAID_PASSIVE_V1_OVERLAP_20261214: 겹침 판정용 수치 */
+  value?: number | null;
 }
 
 export interface RaidPassiveCatalog {
@@ -36,6 +38,8 @@ export interface RaidPassiveCatalog {
   /** 우리 반에 패시브가 켜진(준비·로비·전투 중) 레이드가 있으면 true */
   battle_enabled: boolean;
   characters: Record<string, RaidPassive[]>;
+  /** RAID_PASSIVE_V1_OVERLAP_20261214: 같은 패시브는 가장 센 것 1개만 (student = 학생당 1개, squad = 스쿼드마다 1개) */
+  overlap_rules?: { student: string[]; squad: string[] };
 }
 
 export const raidPassiveRpc = {

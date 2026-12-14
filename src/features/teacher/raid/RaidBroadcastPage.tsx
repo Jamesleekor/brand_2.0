@@ -40,6 +40,7 @@ import type { RaidSceneSnapshotInput } from '@/features/raid/scene/useRaidSceneT
 import { formatRaidSpecialClock, publicRaidSpecialBoss, raidSpecialStage, raidSpecialStageIdleVideo, type RaidSpecialBossConfig } from '@/features/raid/special/specialBoss';
 import { SpecialBossWardChip, SpecialEndingStill, raidSpecialRemainingMs, useHeldValue } from '@/features/raid/special/SpecialBossHud';
 import { SpecialPatternBroadcastLayer } from '@/features/raid/special/SpecialPatternBroadcast'; // RAID_SPECIAL_PATTERNS_20261211
+import { SpecialBossSlimHud } from '@/features/raid/special/SpecialBossSlimHud'; // ELYSIA_SLIM_HUD_20261214
 import { isRaidSpecialPatternKind, raidSpecialTimeWarningMs } from '@/features/raid/special/specialPatterns';
 
 // RAID_AUDIO_MIX_20261212: 전투 중 시네마틱 대사(엘리제아 목소리)를 기존보다 50% 크게
@@ -641,8 +642,8 @@ export default function RaidBroadcastPage() {
             {realtimeStatus === 'SUBSCRIBED' ? '● LIVE · REALTIME' : realtimeStatus === 'CONNECTING' ? '◌ 실시간 연결 중' : '● POLLING FALLBACK'}
           </div>
 
-          <div className="mx-auto w-[160px] rounded-card-lg border border-cyan-300/25 bg-[#06111e]/82 px-5 py-4 text-center shadow-[0_0_30px_rgba(34,211,238,0.08)] backdrop-blur-md">
-            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-100">{shownTimer.label}</div>
+          <div className={cn('mx-auto w-[160px] rounded-card-lg border px-5 py-4 text-center backdrop-blur-md', specialBoss ? 'border-[#e9c983]/70 bg-[#1c0911]/85 shadow-[0_0_30px_rgba(244,114,182,0.18)]' : 'border-cyan-300/25 bg-[#06111e]/82 shadow-[0_0_30px_rgba(34,211,238,0.08)]')}>
+            <div className={cn('text-[10px] font-black uppercase tracking-[0.18em]', specialBoss ? 'text-rose-200' : 'text-cyan-100')}>{shownTimer.label}</div>
             <div className="mt-1 font-mono text-3xl font-black tabular-nums text-white lg:text-4xl">{shownTimer.value}</div>
           </div>
 
@@ -658,6 +659,8 @@ export default function RaidBroadcastPage() {
         </header>
 
         {/* RAID_SPECIAL_PATTERNS_V2_20261211: 스페셜 보스는 얼굴을 가리지 않게 체력바 바로 위로 내린다 */}
+        {/* ELYSIA_SLIM_HUD_20261214: 스페셜 보스는 단계·가호·광폭화·그로기를 아래 얇은 체력바 한 줄에 함께 보여 준다 */}
+        {!specialBoss && (
         <div className={cn('pointer-events-none absolute left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2', specialBoss ? 'bottom-[170px]' : 'top-[24%]')}>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <div className="rounded-full border border-white/20 bg-black/55 px-3 py-1 text-xs font-black text-white backdrop-blur">
@@ -677,7 +680,20 @@ export default function RaidBroadcastPage() {
             )}
           </div>
         </div>
+        )}
 
+        {specialBoss ? (
+          <SpecialBossSlimHud
+            bossName={raid.boss_name}
+            hpPercent={hpPercent}
+            config={specialBoss}
+            stage={raidSpecialStage(specialBoss, Number(raid.hp_ratio), raid.phase?.phase_no ?? null)}
+            enrage={Boolean(combat.enrage_active)}
+            groggyMultiplier={combat.groggy_active ? Number(combat.groggy_damage_multiplier || 1) : null}
+            participantCount={combat.barrier_contributor_count || state.summary.participant_count}
+            totalDamage={Number(state.summary.total_damage)}
+          />
+        ) : (
         <section className="pointer-events-none absolute inset-x-[15%] bottom-7 z-30">
           <div className="rounded-card-lg border border-white/18 bg-black/70 p-4 shadow-2xl backdrop-blur-md lg:p-5">
             <div className="flex items-end justify-between gap-5">
@@ -704,6 +720,7 @@ export default function RaidBroadcastPage() {
             </div>
           </div>
         </section>
+        )}
 
         <div className="absolute bottom-4 left-4 z-50 flex flex-col gap-2 lg:left-5">
           {!audioEnabled ? (
