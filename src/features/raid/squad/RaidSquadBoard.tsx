@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase/client';
 import type { RaidElement } from '@/lib/rpc/raid_student_rpc';
 import { friendlySquadError, raidSquadRpc, type RaidSquadCharacter, type RaidSquadState } from '@/lib/rpc/raid_squad_rpc';
 import RaidSquadUnlockDialog from './RaidSquadUnlockDialog';
-import { AttackTypeBadge, CLASS_STANDING_META, ClassPassiveBoardPanel, PassiveDetail, PassiveRoleBadge, computeClassStandings, computePassiveOverlaps, prospectiveStanding, useClassPassiveBoard, useRaidPassiveCatalog } from './RaidPassiveView';
+import { ATTACK_TYPE_META, AttackTypeBadge, CLASS_STANDING_META, attackTypeOf, ClassPassiveBoardPanel, PassiveDetail, PassiveRoleBadge, computeClassStandings, computePassiveOverlaps, prospectiveStanding, useClassPassiveBoard, useRaidPassiveCatalog } from './RaidPassiveView';
 import {
   SQUAD_CELLS,
   SQUAD_ELEMENT_EMOJI,
@@ -104,6 +104,9 @@ export default function RaidSquadBoard({
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortKey>(bossElement ? 'EFFECT' : 'POWER');
   const [filter, setFilter] = useState<ElementFilter>('ALL');
+  // SQUAD_CARD_FILTER_20261215 — 공격 타입(물리·마법) 필터 · '주 속성만' 스위치
+  const [atkFilter, setAtkFilter] = useState<'ALL' | 'PHYSICAL' | 'MAGIC'>('ALL');
+  const [primaryOnly, setPrimaryOnly] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<Msg>(null);
   const drag = useRef<{ kind: 'cell'; index: number } | { kind: 'char'; id: number } | null>(null);
@@ -139,8 +142,9 @@ export default function RaidSquadBoard({
     const q = search.trim().toLocaleLowerCase('ko-KR');
     const list = characters.filter((c) => {
       if (q && !c.name.toLocaleLowerCase('ko-KR').includes(q)) return false;
+      if (atkFilter !== 'ALL' && attackTypeOf(passivesOf(c.character_id)) !== atkFilter) return false;
       if (filter === 'GOOD') return Number(c.element_bp) >= 11000;
-      if (filter !== 'ALL') return c.primary_element === filter || c.secondary_element === filter;
+      if (filter !== 'ALL') return primaryOnly ? c.primary_element === filter : c.primary_element === filter || c.secondary_element === filter;
       return true;
     });
     return list.sort((a, b) => {
@@ -148,7 +152,8 @@ export default function RaidSquadBoard({
       if (sort === 'POWER') return Number(b.raid_power) - Number(a.raid_power) || a.name.localeCompare(b.name, 'ko');
       return effectivePower(b) - effectivePower(a) || a.name.localeCompare(b.name, 'ko');
     });
-  }, [characters, filter, search, sort]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [characters, filter, search, sort, atkFilter, primaryOnly, passiveQuery.data]);
 
   const cells = draft[cur];
   const placedHere = countPlaced(cells);
@@ -412,24 +417,66 @@ export default function RaidSquadBoard({
     </div>
   );
 
+  // SQUAD_CARD_FILTER_20261215 — 속성 칩 · 공격 타입 · 주 속성만 · 보는 수
+  const filterActive = filter !== 'ALL' || atkFilter !== 'ALL' || primaryOnly || search.trim() !== '';
+  const filterSummary = [
+    filter === 'GOOD' ? '유리 속성' : filter !== 'ALL' ? `${primaryOnly ? '주 속성 ' : ''}${SQUAD_ELEMENT_LABELS[filter]} 속성` : '',
+    atkFilter !== 'ALL' ? (atkFilter === 'PHYSICAL' ? '👊 물리' : '🪄 마법') : '',
+    search.trim() ? `"${search.trim()}"` : '',
+  ].filter(Boolean).join(' + ') || '모든 편린';
+  const resetFilters = () => { setFilter('ALL'); setAtkFilter('ALL'); setPrimaryOnly(false); setSearch(''); };
   const toolbar = (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {(['ALL', ...(bossElement ? ['GOOD'] : []), ...SQUAD_ELEMENTS] as ElementFilter[]).map((f) => (
+    <div className="flex flex-col gap-1.5">
+      <div className={`flex gap-1.5 ${mobile ? '-mx-1 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]' : 'flex-wrap'}`}>
+        {(['ALL', ...(bossElement ? ['GOOD'] : []), ...SQUAD_ELEMENTS] as ElementFilter[]).map((f) => (
+          <button
+            key={f}
+            type="button"
+            aria-pressed={filter === f}
+            onClick={() => setFilter(f)}
+            className={`flex-none rounded-full border px-3 py-1.5 text-[12px] font-black ${filter === f ? 'border-yellow-300 bg-yellow-500/25 text-yellow-50' : 'border-white/15 bg-black/30 text-slate-200'}`}
+          >
+            {f === 'ALL' ? '전체' : f === 'GOOD' ? '유리 속성' : `${SQUAD_ELEMENT_EMOJI[f]} ${SQUAD_ELEMENT_LABELS[f]}`}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div role="group" aria-label="공격 타입" className="flex rounded-lg border border-white/15 bg-black/40 p-0.5">
+          {([['ALL', '전체'], ['PHYSICAL', `${ATTACK_TYPE_META.PHYSICAL.icon} 물리`], ['MAGIC', `${ATTACK_TYPE_META.MAGIC.icon} 마법`]] as const).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={atkFilter === k}
+              onClick={() => setAtkFilter(k)}
+              className={`rounded-md px-2.5 py-1 text-[12px] font-black ${atkFilter === k ? 'bg-slate-600 text-white' : 'text-slate-400'}`}
+            >{label}</button>
+          ))}
+        </div>
         <button
-          key={f}
           type="button"
-          onClick={() => setFilter(f)}
-          className={`rounded-full border px-2.5 py-1 text-[11px] font-black ${filter === f ? 'border-yellow-300 bg-yellow-500/25 text-yellow-50' : 'border-white/15 bg-black/30 text-slate-200'}`}
+          aria-pressed={primaryOnly}
+          onClick={() => setPrimaryOnly((v) => !v)}
+          className={`flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-[12px] font-black ${primaryOnly ? 'text-yellow-100' : 'text-slate-300'}`}
+          title="켜면 속성 칩이 주 속성만 봐요"
         >
-          {f === 'ALL' ? '전체' : f === 'GOOD' ? '유리 속성' : `${SQUAD_ELEMENT_EMOJI[f]}${SQUAD_ELEMENT_LABELS[f]}`}
+          <span className={`relative h-[18px] w-8 flex-none rounded-full border border-white/20 ${primaryOnly ? 'bg-yellow-600' : 'bg-slate-800'}`}>
+            <span className={`absolute top-[2px] h-3 w-3 rounded-full bg-white transition-all ${primaryOnly ? 'left-[16px]' : 'left-[2px]'}`} />
+          </span>
+          주 속성만
         </button>
-      ))}
-      <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="rounded border border-white/15 bg-black/40 px-2 py-1 text-[11px] font-bold text-white">
-        <option value="EFFECT">상성 적용 공격력순</option>
-        <option value="POWER">공명력순</option>
-        <option value="NAME">이름순</option>
-      </select>
-      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔍 편린 검색" className="min-w-[100px] flex-1 rounded border border-white/15 bg-black/40 px-2 py-1 text-[11px] text-white" />
+        <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="rounded border border-white/15 bg-black/40 px-2 py-1 text-[12px] font-bold text-white">
+          <option value="EFFECT">상성 적용 공격력순</option>
+          <option value="POWER">공명력순</option>
+          <option value="NAME">이름순</option>
+        </select>
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔍 편린 검색" className="min-w-[100px] flex-1 rounded border border-white/15 bg-black/40 px-2 py-1 text-[12px] text-white" />
+      </div>
+      <div className="flex min-h-[24px] items-center justify-between gap-2 text-[12px] text-slate-400">
+        <span className="truncate"><b className="text-slate-100">{grid.length}명</b> 보는 중 · {filterSummary}</span>
+        {filterActive && (
+          <button type="button" onClick={resetFilters} className="flex-none rounded border border-white/15 px-2 py-0.5 text-[12px] font-black text-yellow-200">필터 풀기</button>
+        )}
+      </div>
     </div>
   );
 
@@ -445,24 +492,40 @@ export default function RaidSquadBoard({
               onClick={() => pick(c.character_id)}
               draggable={!mobile}
               onDragStart={() => { drag.current = { kind: 'char', id: c.character_id }; }}
-              className={`relative block aspect-[4/5] w-full overflow-hidden rounded-lg border text-left ${at ? 'border-yellow-300/80' : 'border-white/10 hover:border-cyan-300/70'}`}
+              className={`relative flex w-full flex-col overflow-hidden rounded-lg border bg-[#131d31] text-left ${at ? 'border-2 border-yellow-300' : 'border-white/10 hover:border-cyan-300/70'}`}
               aria-label={`${c.name} ${multiplierLabel(c.element_bp)}`}
             >
-              <SquadPortrait url={c.image_url} name={c.name} className={at ? 'opacity-40' : ''} />
-              <span className={`absolute left-1 top-1 rounded px-1 font-mono text-[10px] font-black ${squadBadgeTone(c.element_bp)}`}>{multiplierLabel(c.element_bp)}</span>
-              {at && <span className="absolute right-1 top-1 rounded bg-yellow-400 px-1 text-[10px] font-black text-black">S{at.squad + 1}·{cellNo(at.cell)}번</span>}
-              {(() => {
-                const placedSt = at ? standingsOfChar(c.character_id)[0] : null;
-                const status = placedSt ? placedSt.status : prospectiveStanding(passivesOf(c.character_id), classBoard);
-                if (!status) return null;
-                const meta = CLASS_STANDING_META[status];
-                return <span className={`absolute left-1 top-6 rounded px-1 text-[9px] font-black leading-[14px] ${meta.chip}`} title={`반 전체 효과: ${meta.short}`}>🌐{meta.icon}</span>;
-              })()}
-              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-1.5 pb-1 pt-5">
-                <span className="flex items-center gap-0.5 truncate text-[11px] font-black leading-tight"><AttackTypeBadge passives={passivesOf(c.character_id)} /><PassiveRoleBadge passives={passivesOf(c.character_id)} /><span className="truncate">{c.name}</span></span>
-                <span className="flex items-center justify-between text-[10px] leading-tight text-cyan-100">
-                  <span>{elementChips(c)}</span>
-                  <span className="font-mono">{formatPower(effectivePower(c))}</span>
+              {/* SQUAD_CARD_FILTER_20261215 — 그림 위엔 배지만, 이름·타입·속성은 그림 아래 세 줄 */}
+              <span className="relative block aspect-[4/5] w-full overflow-hidden bg-[#1b2740]">
+                <SquadPortrait url={c.image_url} name={c.name} className={at ? 'opacity-60' : ''} />
+                <span className="absolute left-1 top-1 flex flex-col items-start gap-0.5">
+                  {at && <span className="rounded bg-yellow-400 px-1.5 text-[11px] font-black leading-[17px] text-black">S{at.squad + 1}·{cellNo(at.cell)}번</span>}
+                  {Number(c.element_bp || 10000) !== 10000 && <span className={`rounded px-1 font-mono text-[11px] font-black leading-[16px] ${squadBadgeTone(c.element_bp)}`}>{multiplierLabel(c.element_bp)}</span>}
+                </span>
+                {(() => {
+                  const placedSt = at ? standingsOfChar(c.character_id)[0] : null;
+                  const status = placedSt ? placedSt.status : prospectiveStanding(passivesOf(c.character_id), classBoard);
+                  if (!status) return null;
+                  const meta = CLASS_STANDING_META[status];
+                  return <span className={`absolute bottom-1 left-1 rounded-full px-1.5 text-[10px] font-black leading-[16px] ${meta.chip}`} title={`반 전체 효과: ${meta.short}`}>🌐{meta.icon}</span>;
+                })()}
+              </span>
+              <span className="flex flex-col gap-[3px] px-1.5 pb-1.5 pt-1">
+                <span className="truncate text-[13px] font-black leading-tight">{c.name}</span>
+                <span className="flex items-center gap-1">
+                  {(() => {
+                    const t = attackTypeOf(passivesOf(c.character_id));
+                    if (!t) return null;
+                    return <span className={`flex-none rounded px-1 text-[10px] font-black leading-[15px] ${t === 'PHYSICAL' ? 'bg-orange-400/20 text-orange-200' : 'bg-violet-400/20 text-violet-100'}`}>{ATTACK_TYPE_META[t].icon}{t === 'PHYSICAL' ? '물리' : '마법'}</span>;
+                  })()}
+                  <PassiveRoleBadge passives={passivesOf(c.character_id)} />
+                </span>
+                <span className="flex items-center justify-between gap-1 text-[11px] leading-tight text-cyan-100">
+                  <span className="flex min-w-0 gap-1 whitespace-nowrap">
+                    {c.primary_element && <span className={filter === c.primary_element ? 'underline decoration-yellow-300 underline-offset-2' : ''}>{SQUAD_ELEMENT_EMOJI[c.primary_element]}{c.primary_points ?? ''}</span>}
+                    {c.secondary_element && <span className={filter === c.secondary_element && !primaryOnly ? 'underline decoration-yellow-300 underline-offset-2' : ''}>{SQUAD_ELEMENT_EMOJI[c.secondary_element]}{c.secondary_points ?? ''}</span>}
+                  </span>
+                  <span className="flex-none font-mono font-bold">{formatPower(effectivePower(c))}</span>
                 </span>
               </span>
             </button>
@@ -470,9 +533,9 @@ export default function RaidSquadBoard({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); openPassive(c.character_id); }}
-                className="absolute bottom-[34px] right-1 flex h-5 w-5 items-center justify-center rounded-full border border-violet-200/60 bg-black/75 text-[11px] font-black text-violet-100"
+                className="absolute right-0 top-0 flex h-8 w-8 items-center justify-center"
                 aria-label={`${c.name} 패시브 보기`}
-              >i</button>
+              ><span className="flex h-5 w-5 items-center justify-center rounded-full border border-violet-200/70 bg-black/75 text-[11px] font-black text-violet-100">i</span></button>
             )}
             </div>
           );
@@ -616,7 +679,8 @@ export default function RaidSquadBoard({
             <div className="mb-1 text-[11px] text-slate-400">보유 {characters.length}명 · 위에서 칸을 고르고 편린을 눌러 넣어요.</div>
             <div className="mb-1 text-[10px] text-slate-400">👊 물리 · 🪄 마법 · <b className="text-amber-200">겹침</b> = 같은 패시브가 더 센 편린이 있어 효과 없음{overlaps.length > 0 ? ` (지금 ${overlaps.length}개)` : ''} · 🌐✨ 반 전체 효과 켜짐 · 🌐🌑 꺼짐</div>
             <div className="mb-2"><ClassPassiveBoardPanel board={classBoard} standings={classStandings} loading={classBoardQuery.isLoading} collapsible /></div>
-            {list(4)}
+            <div className="mb-2">{toolbar}</div>
+            {list(3)}
           </div>
         </div>
       )}
