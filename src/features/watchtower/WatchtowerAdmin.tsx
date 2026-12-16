@@ -19,6 +19,7 @@ import {
   WT_OUTCOME_LABEL,
   type WtGrade,
   type WtQueueItem,
+  type WtTeacherRoulette,
 } from '@/lib/rpc/watchtower_rpc';
 
 type AdminTab = 'queue' | 'reports' | 'bank' | 'roulette' | 'settings';
@@ -550,20 +551,25 @@ function SettingsPanel() {
 function RoulettePanel() {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ['watchtower', 'teacher', 'roulette'], queryFn: () => watchtowerRpc.teacherRoulette(supabase), retry: false });
-  const [pick, setPick] = useState<string>('');
+  // WATCHTOWER_P3_20261216: 특별 편린 최대 3개 (없는 쪽 우선)
+  const [picks, setPicks] = useState<string[]>(['', '', '']);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const d = query.data;
+  const savedIds = d ? (d.special_character_ids ?? (d.special_character_id ? [d.special_character_id] : [])) : [];
+  const savedKey = savedIds.join(',');
 
   useEffect(() => {
-    if (d) setPick(d.special_character_id ? String(d.special_character_id) : '');
-  }, [d?.special_character_id]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (d) setPicks([0, 1, 2].map((i) => (savedIds[i] ? String(savedIds[i]) : '')));
+  }, [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const chosen = picks.filter(Boolean).map(Number).filter((v, i, arr) => arr.indexOf(v) === i);
 
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      await watchtowerRpc.teacherSetSpecial(supabase, pick ? Number(pick) : null);
+      await watchtowerRpc.teacherSetSpecials(supabase, chosen);
       await queryClient.invalidateQueries({ queryKey: ['watchtower'] });
     } catch (e) {
       setError((e as Error).message);
@@ -574,30 +580,39 @@ function RoulettePanel() {
 
   if (query.isLoading) return <LoadingSpinner />;
   if (!d) return query.isError ? <Banner ok={false} text={(query.error as Error).message} /> : null;
-  const current = d.characters.find((c) => c.id === d.special_character_id) ?? null;
+  const current = savedIds.map((id) => d.characters.find((c) => c.id === id)).filter(Boolean) as WtTeacherRoulette['characters'];
   const counts = d.outcome_counts;
 
   return (
     <div className="space-y-4">
       {error && <Banner ok={false} text={error} />}
-      <section className={cn('rounded-card-lg border p-4', current ? 'border-gold/50 bg-gold/[0.06]' : 'border-danger/60 bg-danger/10')}>
+      <section className={cn('rounded-card-lg border p-4', current.length > 0 ? 'border-gold/50 bg-gold/[0.06]' : 'border-danger/60 bg-danger/10')}>
         <div className="text-base font-black text-white">망루 특별 편린</div>
         <p className="mt-1 text-sm font-bold text-text-secondary">
-          {current
-            ? `지금: ${current.uid} ${current.name}${current.epithet ? ` · ${current.epithet}` : ''}`
+          {current.length > 0
+            ? `지금: ${current.map((c) => `${c.uid} ${c.name}`).join(' · ')}`
             : '아직 지정하지 않았어요. 지정하기 전에는 학생들이 룰렛을 돌릴 수 없어요.'}
         </p>
         <p className="mt-1 text-xs font-bold text-text-secondary">
-          특별 편린을 평소처럼 편린으로 등록한 뒤 여기서 골라 주세요. 이미 가진 학생이 뽑으면 편린 조각 5개로 바뀌어요.
+          최대 3개까지 고를 수 있어요. 특별 편린 칸에 당첨되면 학생이 아직 없는 편린 중에서 하나가 나오고, 모두 가진 학생은 편린 조각 5개를 받아요.
+          상점에서 살 수 없게 하려면 편린 영입 경로를 ‘이벤트 전용’으로 두세요.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <select value={pick} onChange={(e) => setPick(e.target.value)} className="input-field min-w-[260px]">
-            <option value="">— 선택 안 함 —</option>
-            {d.characters.map((c) => (
-              <option key={c.id} value={c.id}>{c.uid} {c.name}{c.epithet ? ` · ${c.epithet}` : ''}</option>
-            ))}
-          </select>
-          <button type="button" disabled={busy || pick === (d.special_character_id ? String(d.special_character_id) : '')} onClick={() => void save()} className="btn-primary disabled:opacity-50">
+          {picks.map((value, idx) => (
+            <select
+              key={idx}
+              value={value}
+              aria-label={`특별 편린 ${idx + 1}`}
+              onChange={(e) => setPicks((prev) => prev.map((p, i) => (i === idx ? e.target.value : p)))}
+              className="input-field min-w-[220px]"
+            >
+              <option value="">— {idx + 1}번 선택 안 함 —</option>
+              {d.characters.map((c) => (
+                <option key={c.id} value={c.id}>{c.uid} {c.name}{c.epithet ? ` · ${c.epithet}` : ''}</option>
+              ))}
+            </select>
+          ))}
+          <button type="button" disabled={busy || chosen.join(',') === savedKey} onClick={() => void save()} className="btn-primary disabled:opacity-50">
             저장
           </button>
         </div>

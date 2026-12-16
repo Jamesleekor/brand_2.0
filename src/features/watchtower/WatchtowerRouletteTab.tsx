@@ -218,7 +218,7 @@ export function WatchtowerRouletteTab() {
               );
             })}
           <div className="mt-2 text-xs font-bold leading-relaxed text-text-secondary">
-            이미 가진 특별 편린이 나오면 편린 조각 5개로 바뀌어요. 장작을 10개 다 보탰다면 장작 칸은 한 번 더로 바뀌어요.
+            특별 편린은 아직 없는 편린이 먼저 나오고, 모두 가지고 있으면 편린 조각 5개로 바뀌어요. 장작을 10개 다 보탰다면 장작 칸은 한 번 더로 바뀌어요.
             ‘한 번 더’는 뽑기권을 쓰지 않아요.
           </div>
         </div>
@@ -269,29 +269,43 @@ export function WatchtowerRouletteTab() {
   );
 }
 
+// WATCHTOWER_P3_20261216: 특별 편린 여러 개 — 아직 없는 편린이 먼저 나온다
 function SpecialCard({ roulette }: { roulette: WtRoulette }) {
-  const sp = roulette.special;
+  const list = roulette.specials && roulette.specials.length > 0 ? roulette.specials : roulette.special ? [roulette.special] : [];
   const weight = roulette.slots.find((s) => s.key === 'SPECIAL')?.weight ?? 10;
+  const allOwned = list.length > 0 && list.every((sp) => sp.owned);
   return (
-    <div className="overflow-hidden rounded-card-lg border border-gold/60 bg-gradient-to-br from-gold/15 to-brand-primary/10">
-      <div className="flex gap-3 p-4">
-        <div className="flex h-24 w-20 flex-none items-center justify-center overflow-hidden rounded-card-md border border-gold/50 bg-bg-deep">
-          {sp?.image_url && sp.resource_kind !== 'EMOJI' ? (
-            <img src={sp.image_url} alt={sp.name} className="h-full w-full object-cover" />
-          ) : (
-            <span className="text-4xl">{sp?.emoji || '🔥'}</span>
-          )}
-        </div>
-        <div className="min-w-0">
-          <span className="rounded-pill bg-gold/25 px-2 py-0.5 text-[11px] font-black text-gold">전설 · {weight}%</span>
-          <div className="mt-1 text-base font-black text-white">{sp ? sp.name : '망루 특별 편린'}</div>
-          {sp?.epithet && <div className="truncate text-xs font-bold text-yellow-100/80">{sp.epithet}</div>}
-          <div className="mt-1 text-xs font-bold leading-relaxed text-text-primary">
-            회고의 망루에서만 얻을 수 있어요. 당첨되면 반 전체에 알림이 가요.
-          </div>
-          {sp?.owned && <div className="mt-1 text-xs font-black text-success">✔ 이미 가지고 있어요</div>}
-        </div>
+    <div className="overflow-hidden rounded-card-lg border border-gold/60 bg-gradient-to-br from-gold/15 to-brand-primary/10 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="rounded-pill bg-gold/25 px-2 py-0.5 text-[11px] font-black text-gold">전설 · {weight}%</span>
+        <span className="text-xs font-black text-yellow-100/80">망루 특별 편린</span>
       </div>
+      {list.length === 0 ? (
+        <div className="mt-3 text-sm font-bold text-text-secondary">선생님이 특별 편린을 준비하고 있어요.</div>
+      ) : (
+        <div className={cn('mt-3 grid gap-2', list.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
+          {list.map((sp) => (
+            <div key={sp.id} className="min-w-0 rounded-card-md border border-gold/40 bg-bg-deep/60 p-2 text-center">
+              <div className="relative mx-auto flex h-28 w-full items-center justify-center overflow-hidden rounded-card-md">
+                {sp.image_url && sp.resource_kind !== 'EMOJI' ? (
+                  <img src={sp.image_url} alt={sp.name} className="h-full w-full object-contain" />
+                ) : (
+                  <span className="text-4xl">{sp.emoji || '🔥'}</span>
+                )}
+                {sp.owned && (
+                  <span className="absolute right-1 top-1 rounded-pill bg-success/90 px-1.5 py-0.5 text-[10px] font-black text-bg-base">보유</span>
+                )}
+              </div>
+              <div className="mt-1 truncate text-sm font-black text-white">{sp.name}</div>
+              {sp.epithet && <div className="truncate text-[11px] font-bold text-yellow-100/80">{sp.epithet}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="mt-3 text-xs font-bold leading-relaxed text-text-primary">
+        회고의 망루에서만 얻을 수 있어요. {list.length > 1 ? '아직 없는 편린이 먼저 나와요. ' : ''}당첨되면 반 전체에 알림이 가요.
+      </div>
+      {allOwned && <div className="mt-1 text-xs font-black text-success">✔ 모두 모았어요! 이제 특별 편린 칸은 편린 조각 5개로 바뀌어요.</div>}
     </div>
   );
 }
@@ -301,6 +315,7 @@ function ResultCard({ result, roulette }: { result: WtSpinResult; roulette: WtRo
   const legendary = result.outcome === 'SPECIAL';
   let title = WT_OUTCOME_LABEL[result.outcome];
   let body = '';
+  let wonImage: string | null = null;
   switch (result.outcome) {
     case 'WOOD':
       title = '봉화 장작 1개!';
@@ -334,10 +349,11 @@ function ResultCard({ result, roulette }: { result: WtSpinResult; roulette: WtRo
     case 'SPECIAL':
       title = `전설! 「${d.character_name ?? roulette.special?.name ?? '특별 편린'}」`;
       body = '망루 특별 편린을 얻었어요! 편린 도감에서 확인해 보세요.';
+      wonImage = (roulette.specials ?? []).find((sp) => sp.id === d.character_id)?.image_url ?? null;
       break;
     case 'SPECIAL_DUP':
-      title = '특별 편린 (중복)';
-      body = `이미 가진 특별 편린이라 편린 조각 5개로 바뀌었어요. (지금 ${d.balance ?? '-'}개)`;
+      title = '특별 편린 (모두 보유)';
+      body = `특별 편린을 이미 모두 가지고 있어서 편린 조각 5개로 바뀌었어요. (지금 ${d.balance ?? '-'}개)`;
       break;
   }
   return (
@@ -350,7 +366,11 @@ function ResultCard({ result, roulette }: { result: WtSpinResult; roulette: WtRo
           : 'border-gold/40 bg-gold/[0.08]',
       )}
     >
-      <div className="text-3xl" aria-hidden="true">{SLOT_LOOK[result.slot].icon}</div>
+      {wonImage ? (
+        <img src={wonImage} alt="" className="mx-auto h-40 w-auto object-contain drop-shadow-[0_0_24px_rgba(255,217,61,0.6)]" />
+      ) : (
+        <div className="text-3xl" aria-hidden="true">{SLOT_LOOK[result.slot].icon}</div>
+      )}
       <div className={cn('mt-1 font-black', legendary ? 'text-2xl text-gold' : 'text-xl text-white')}>{title}</div>
       <div className="mt-1 text-sm font-bold text-text-primary">{body}</div>
       <div className="mt-2 text-xs font-bold text-text-secondary">남은 뽑기권 {result.tickets_left}장</div>

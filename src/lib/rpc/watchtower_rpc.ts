@@ -231,6 +231,8 @@ export interface WtSpinDetail {
   balance?: number;
   item_name?: string;
   character_name?: string;
+  character_id?: number;
+  all_owned?: boolean;
 }
 
 export interface WtRoulette {
@@ -241,6 +243,8 @@ export interface WtRoulette {
   wood_capped: boolean;
   slots: WtSlot[];
   special: WtSpecialCharacter | null;
+  /** 특별 편린 목록 (WATCHTOWER_P3_20261216) — 없는 쪽이 먼저 나옴 */
+  specials?: WtSpecialCharacter[];
   ad_passes: Array<{
     id: number;
     created_at: string;
@@ -260,6 +264,7 @@ export interface WtSpinResult {
 export interface WtTeacherRoulette {
   until: string;
   special_character_id: number | null;
+  special_character_ids?: number[];
   characters: Array<{ id: number; uid: string; name: string; epithet: string | null }>;
   tickets: { granted: number; unspent: number };
   outcome_counts: Partial<Record<WtOutcome, number>>;
@@ -275,7 +280,7 @@ export const WT_OUTCOME_LABEL: Record<WtOutcome, string> = {
   SNACK: '간식 쿠폰',
   ONE_MORE: '한 번 더',
   SPECIAL: '망루 특별 편린',
-  SPECIAL_DUP: '특별 편린 중복 → 편린 조각 ×5',
+  SPECIAL_DUP: '특별 편린 모두 보유 → 편린 조각 ×5',
 };
 
 async function rpc<T>(client: SupabaseClient, name: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -336,6 +341,8 @@ export const watchtowerRpc = {
   teacherRoulette: (c: SupabaseClient) => rpc<WtTeacherRoulette>(c, 'wt_teacher_get_roulette'),
   teacherSetSpecial: (c: SupabaseClient, characterId: number | null) =>
     rpc<WtTeacherRoulette>(c, 'wt_teacher_set_roulette_special', { p_character_id: characterId }),
+  teacherSetSpecials: (c: SupabaseClient, characterIds: number[]) =>
+    rpc<WtTeacherRoulette>(c, 'wt_teacher_set_roulette_specials', { p_character_ids: characterIds }),
 };
 
 /** 정답 표시용 문자열 (내 문제·교사 화면) */
