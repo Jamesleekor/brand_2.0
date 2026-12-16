@@ -1634,8 +1634,16 @@ function CharacterPassivePanel({ characterId }: { characterId: number }) {
         </div>
       )}
       <div className="flex gap-4 rounded-card-lg border border-gold/40 bg-bg-card p-4 md:h-[214px]">
-        <div className="flex-none">
-          <PassiveRangeGrid range={cur.range} size={26} />
+        {/* CHARACTER_DETAIL_PASSIVE_RANGE_20261216: 왼쪽은 범위 그림만(폭 고정), 범위 설명은 오른쪽 설명 아래 흰 글씨로 */}
+        <div className="flex w-[88px] flex-none flex-col items-center">
+          {cur.range.kind === 'CLASS' ? (
+            <div className="flex h-[84px] w-[84px] flex-col items-center justify-center gap-1 rounded-card-md border border-cyan-300/50 bg-cyan-500/15 text-cyan-50">
+              <span className="text-[26px] leading-none">🌐</span>
+              <span className="text-[12px] font-black">반 전체</span>
+            </div>
+          ) : (
+            <PassiveRangeGrid range={{ ...cur.range, note: undefined }} size={26} />
+          )}
         </div>
         <div className="min-w-0 flex-1 overflow-y-auto">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -1645,6 +1653,9 @@ function CharacterPassivePanel({ characterId }: { characterId: number }) {
             {cur.class_wide && <span className="rounded border border-violet-300/55 bg-violet-500/20 px-1.5 text-[11px] font-black text-violet-50">🌐 반 전체</span>}
           </div>
           <p className="mt-2 whitespace-pre-wrap break-words text-[14px] font-semibold leading-6 text-[#F3EEFB]">{cur.description}</p>
+          {cur.range.note && (
+            <p className="mt-2 text-[12px] font-bold leading-5 text-white">📍 적용 범위 · {cur.range.note}</p>
+          )}
         </div>
       </div>
     </div>
