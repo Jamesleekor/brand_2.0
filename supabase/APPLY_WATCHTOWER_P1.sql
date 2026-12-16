@@ -56,7 +56,7 @@ create table if not exists public.watchtower_questions (
   id                  bigserial primary key,
   classroom_id        integer not null references public.classrooms(id),
   author_student_id   integer not null references public.students(id),
-  subject             text not null check (subject in ('국어','수학','사회','과학','영어','도덕','음악','미술','체육','실과','생활')),
+  subject             text not null check (subject in ('국어','수학','사회','과학','영어','도덕','음악','미술','체육','실과','생활','BRAND 세계관')),
   kind                text not null check (kind in ('MCQ5','OX','SHORT')),
   prompt              text not null check (char_length(prompt) between 5 and 500),
   choices             jsonb,
@@ -703,7 +703,7 @@ begin
     raise exception '출제는 망루가 열려 있을 때만 할 수 있어요.' using errcode = 'P0612';
   end if;
 
-  if p_subject is null or p_subject not in ('국어','수학','사회','과학','영어','도덕','음악','미술','체육','실과','생활') then
+  if p_subject is null or p_subject not in ('국어','수학','사회','과학','영어','도덕','음악','미술','체육','실과','생활','BRAND 세계관') then
     raise exception '교과를 골라 주세요.' using errcode = 'P0612';
   end if;
   if p_kind is null or p_kind not in ('MCQ5','OX','SHORT') then

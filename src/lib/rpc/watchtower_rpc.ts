@@ -11,7 +11,7 @@ export type WtKind = 'MCQ5' | 'OX' | 'SHORT';
 export type WtGrade = 'EMBER' | 'BLAZE' | 'PHOENIX';
 export type WtQuestionStatus = 'PENDING' | 'NEEDS_CHECK' | 'APPROVED' | 'REJECTED' | 'RETIRED';
 
-export const WT_SUBJECTS = ['국어', '수학', '사회', '과학', '영어', '도덕', '음악', '미술', '체육', '실과', '생활'] as const;
+export const WT_SUBJECTS = ['국어', '수학', '사회', '과학', '영어', '도덕', '음악', '미술', '체육', '실과', '생활', 'BRAND 세계관'] as const;
 export type WtSubject = (typeof WT_SUBJECTS)[number];
 
 export const WT_GRADE_LABEL: Record<WtGrade, string> = { EMBER: '불씨', BLAZE: '불길', PHOENIX: '불사조' };
