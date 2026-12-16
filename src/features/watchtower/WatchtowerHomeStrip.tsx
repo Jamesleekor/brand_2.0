@@ -38,7 +38,8 @@ export function WatchtowerHomeStrip() {
   } else if (canSolve) {
     text = s.has_open_attempt ? '풀다 만 문제가 기다리고 있어요' : `오늘 풀 수 있는 문제 ${remaining}개가 남았어요`;
   } else if (s.unspent_tickets > 0) {
-    text = `룰렛 뽑기권 ${s.unspent_tickets}장을 모았어요 · 룰렛은 곧 열려요`;
+    text = `룰렛 뽑기권 ${s.unspent_tickets}장이 있어요 · 룰렛 돌리러 가기`;
+    tab = 'roulette';
   }
   if (!text) return null;
 

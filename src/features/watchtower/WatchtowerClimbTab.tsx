@@ -197,7 +197,7 @@ export function WatchtowerClimbTab({ status, onGoAuthor }: { status: WtStatus; o
 
             {question.kind === 'SHORT' && (
               <div>
-                <label htmlFor="wt-short" className="text-sm font-bold text-text-primary">답 (핵심 단어만, 띄어쓰기는 상관없어요)</label>
+                <label htmlFor="wt-short" className="text-sm font-bold text-text-primary">답 (정답만 정확하게 · 띄어쓰기는 상관없어요)</label>
                 <input
                   id="wt-short"
                   value={answer}

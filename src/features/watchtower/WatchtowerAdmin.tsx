@@ -16,11 +16,12 @@ import {
   wtNextOpenText,
   WT_GRADE_LABEL,
   WT_KIND_LABEL,
+  WT_OUTCOME_LABEL,
   type WtGrade,
   type WtQueueItem,
 } from '@/lib/rpc/watchtower_rpc';
 
-type AdminTab = 'queue' | 'reports' | 'bank' | 'settings';
+type AdminTab = 'queue' | 'reports' | 'bank' | 'roulette' | 'settings';
 const GRADES: WtGrade[] = ['EMBER', 'BLAZE', 'PHOENIX'];
 
 export default function WatchtowerAdmin() {
@@ -38,6 +39,7 @@ export default function WatchtowerAdmin() {
     { key: 'queue', label: '검토 대기', badge: q?.queue.length },
     { key: 'reports', label: '오류 제보', badge: q?.open_reports },
     { key: 'bank', label: '문제 은행' },
+    { key: 'roulette', label: '룰렛' },
     { key: 'settings', label: '설정' },
   ];
 
@@ -80,6 +82,7 @@ export default function WatchtowerAdmin() {
         {tab === 'queue' && (queueQuery.isLoading ? <LoadingSpinner /> : q ? <ReviewQueue items={q.queue} weeklyCap={q.weekly_cap} gradeRewards={q.grade_rewards} /> : null)}
         {tab === 'reports' && <ReportsPanel />}
         {tab === 'bank' && <BankPanel />}
+        {tab === 'roulette' && <RoulettePanel />}
         {tab === 'settings' && <SettingsPanel />}
       </div>
     </TeacherShell>
@@ -537,6 +540,91 @@ function SettingsPanel() {
           <span>룰렛 운영: {s.roulette_until}까지</span>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// 룰렛 — 특별 편린 지정, 기록 (WATCHTOWER_P2_20261216)
+// ---------------------------------------------------------------------
+function RoulettePanel() {
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: ['watchtower', 'teacher', 'roulette'], queryFn: () => watchtowerRpc.teacherRoulette(supabase), retry: false });
+  const [pick, setPick] = useState<string>('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const d = query.data;
+
+  useEffect(() => {
+    if (d) setPick(d.special_character_id ? String(d.special_character_id) : '');
+  }, [d?.special_character_id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await watchtowerRpc.teacherSetSpecial(supabase, pick ? Number(pick) : null);
+      await queryClient.invalidateQueries({ queryKey: ['watchtower'] });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (query.isLoading) return <LoadingSpinner />;
+  if (!d) return query.isError ? <Banner ok={false} text={(query.error as Error).message} /> : null;
+  const current = d.characters.find((c) => c.id === d.special_character_id) ?? null;
+  const counts = d.outcome_counts;
+
+  return (
+    <div className="space-y-4">
+      {error && <Banner ok={false} text={error} />}
+      <section className={cn('rounded-card-lg border p-4', current ? 'border-gold/50 bg-gold/[0.06]' : 'border-danger/60 bg-danger/10')}>
+        <div className="text-base font-black text-white">망루 특별 편린</div>
+        <p className="mt-1 text-sm font-bold text-text-secondary">
+          {current
+            ? `지금: ${current.uid} ${current.name}${current.epithet ? ` · ${current.epithet}` : ''}`
+            : '아직 지정하지 않았어요. 지정하기 전에는 학생들이 룰렛을 돌릴 수 없어요.'}
+        </p>
+        <p className="mt-1 text-xs font-bold text-text-secondary">
+          특별 편린을 평소처럼 편린으로 등록한 뒤 여기서 골라 주세요. 이미 가진 학생이 뽑으면 편린 조각 5개로 바뀌어요.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <select value={pick} onChange={(e) => setPick(e.target.value)} className="input-field min-w-[260px]">
+            <option value="">— 선택 안 함 —</option>
+            {d.characters.map((c) => (
+              <option key={c.id} value={c.id}>{c.uid} {c.name}{c.epithet ? ` · ${c.epithet}` : ''}</option>
+            ))}
+          </select>
+          <button type="button" disabled={busy || pick === (d.special_character_id ? String(d.special_character_id) : '')} onClick={() => void save()} className="btn-primary disabled:opacity-50">
+            저장
+          </button>
+        </div>
+      </section>
+
+      <div className="grid gap-2 sm:grid-cols-4">
+        <Stat label="운영 기간" value={`${d.until}까지`} />
+        <Stat label="뽑기권" value={`지급 ${d.tickets.granted} · 남음 ${d.tickets.unspent}`} />
+        <Stat label="광고 게시권" value={`남음 ${d.ad_passes.unused} · 사용 ${d.ad_passes.used}`} />
+        <Stat label="특별 편린 당첨" value={`${counts.SPECIAL ?? 0}명 (중복 ${counts.SPECIAL_DUP ?? 0})`} />
+      </div>
+
+      <section className="rounded-card-lg border border-line bg-bg-card p-4">
+        <div className="mb-2 text-base font-black text-white">최근 룰렛 기록</div>
+        {d.recent.length === 0 && <div className="py-6 text-center text-sm font-bold text-text-secondary">아직 룰렛을 돌린 학생이 없어요.</div>}
+        {d.recent.map((r) => (
+          <div key={r.id} className="flex items-center justify-between border-b border-line/60 py-2 text-sm last:border-0">
+            <span className="font-bold text-white">
+              {r.student_name}
+              <span className="ml-2 font-bold text-text-primary">{WT_OUTCOME_LABEL[r.outcome]}</span>
+              {r.detail?.test_account && <span className="ml-2 text-xs text-text-secondary">(테스트 계정 · 실제 반영 없음)</span>}
+              {r.detail?.reason === 'WOOD_CAPPED' && <span className="ml-2 text-xs text-text-secondary">(장작 상한 → 한 번 더)</span>}
+            </span>
+            <span className="text-xs font-bold text-text-secondary">{formatDateTime(r.created_at)}</span>
+          </div>
+        ))}
+      </section>
     </div>
   );
 }

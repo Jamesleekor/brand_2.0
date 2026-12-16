@@ -42,6 +42,8 @@ export interface WtStatus {
   solve_reward: number;
   grade_rewards: Record<WtGrade, number>;
   short_answer_extra_chars: number;
+  roulette_until?: string;
+  roulette_open?: boolean;
 }
 
 export interface WtQuestion {
@@ -198,6 +200,84 @@ export interface WtSettings {
   is_school_day_today: boolean;
 }
 
+// ---------------------------------------------------------------------
+// 룰렛 (WATCHTOWER_P2_20261216)
+// ---------------------------------------------------------------------
+export type WtSlotKey = 'WOOD' | 'WELFARE' | 'AD_PASS' | 'FRAGMENT4' | 'SNACK' | 'ONE_MORE' | 'SPECIAL';
+export type WtOutcome = WtSlotKey | 'SPECIAL_DUP';
+
+export interface WtSlot {
+  key: WtSlotKey;
+  label: string;
+  weight: number;
+  tier: string;
+}
+
+export interface WtSpecialCharacter {
+  id: number;
+  name: string;
+  epithet: string | null;
+  resource_kind: string;
+  emoji: string | null;
+  image_url: string | null;
+  owned: boolean;
+}
+
+export interface WtSpinDetail {
+  test_account?: boolean;
+  reason?: 'WOOD_CAPPED' | 'NO_SNACK_COUPON_ITEM';
+  my_beacon?: number;
+  amount?: number;
+  balance?: number;
+  item_name?: string;
+  character_name?: string;
+}
+
+export interface WtRoulette {
+  open: boolean;
+  until: string;
+  ready: boolean;
+  tickets: number;
+  wood_capped: boolean;
+  slots: WtSlot[];
+  special: WtSpecialCharacter | null;
+  ad_passes: Array<{
+    id: number;
+    created_at: string;
+    target_ad: { id: number; fee_gold: number; duration_days: number; service_title: string } | null;
+  }>;
+  recent: Array<{ id: number; slot: WtSlotKey; outcome: WtOutcome; detail: WtSpinDetail; created_at: string }>;
+}
+
+export interface WtSpinResult {
+  spin_id: number;
+  slot: WtSlotKey;
+  outcome: WtOutcome;
+  detail: WtSpinDetail;
+  tickets_left: number;
+}
+
+export interface WtTeacherRoulette {
+  until: string;
+  special_character_id: number | null;
+  characters: Array<{ id: number; uid: string; name: string; epithet: string | null }>;
+  tickets: { granted: number; unspent: number };
+  outcome_counts: Partial<Record<WtOutcome, number>>;
+  ad_passes: { unused: number; used: number };
+  recent: Array<{ id: number; student_name: string; slot: WtSlotKey; outcome: WtOutcome; detail: WtSpinDetail; created_at: string }>;
+}
+
+export const WT_OUTCOME_LABEL: Record<WtOutcome, string> = {
+  WOOD: '봉화 장작 1개',
+  WELFARE: '복지기금 기부권',
+  AD_PASS: '2차직업 광고 게시권',
+  FRAGMENT4: '편린 조각 ×4',
+  SNACK: '간식 쿠폰',
+  ONE_MORE: '한 번 더',
+  SPECIAL: '망루 특별 편린',
+  SPECIAL_DUP: '특별 편린 중복 → 편린 조각 ×5',
+};
+
 async function rpc<T>(client: SupabaseClient, name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await client.rpc(name, args);
   if (error) throw new Error(error.message);
@@ -248,6 +328,14 @@ export const watchtowerRpc = {
   teacherSettings: (c: SupabaseClient) => rpc<WtSettings>(c, 'wt_teacher_get_settings'),
   teacherSetOperation: (c: SupabaseClient, isEnabled: boolean | null, forceClosed: boolean | null) =>
     rpc<WtSettings>(c, 'wt_teacher_set_operation', { p_is_enabled: isEnabled, p_force_closed: forceClosed }),
+
+  roulette: (c: SupabaseClient) => rpc<WtRoulette>(c, 'wt_get_roulette'),
+  spin: (c: SupabaseClient) => rpc<WtSpinResult>(c, 'wt_spin_roulette'),
+  useAdPass: (c: SupabaseClient, passId: number) =>
+    rpc<{ refunded_gold: number; ad_id: number }>(c, 'wt_use_ad_pass', { p_pass_id: passId }),
+  teacherRoulette: (c: SupabaseClient) => rpc<WtTeacherRoulette>(c, 'wt_teacher_get_roulette'),
+  teacherSetSpecial: (c: SupabaseClient, characterId: number | null) =>
+    rpc<WtTeacherRoulette>(c, 'wt_teacher_set_roulette_special', { p_character_id: characterId }),
 };
 
 /** 정답 표시용 문자열 (내 문제·교사 화면) */

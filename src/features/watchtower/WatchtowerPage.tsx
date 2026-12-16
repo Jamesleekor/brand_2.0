@@ -14,14 +14,16 @@ import { watchtowerRpc, wtNextOpenText, type WtMyQuestion, type WtStatus } from 
 import { WatchtowerClimbTab } from './WatchtowerClimbTab';
 import { WatchtowerAuthorTab } from './WatchtowerAuthorTab';
 import { WatchtowerMyQuestionsTab } from './WatchtowerMyQuestionsTab';
+import { WatchtowerRouletteTab } from './WatchtowerRouletteTab'; // WATCHTOWER_P2_20261216
 
 export const WT_STATUS_KEY = ['watchtower', 'status'] as const;
 
-type TabKey = 'climb' | 'author' | 'mine';
+type TabKey = 'climb' | 'author' | 'mine' | 'roulette';
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: 'climb', label: '오르기' },
   { key: 'author', label: '출제하기' },
   { key: 'mine', label: '내 문제' },
+  { key: 'roulette', label: '룰렛' },
 ];
 
 export default function WatchtowerPage() {
@@ -75,10 +77,10 @@ export default function WatchtowerPage() {
 
         {status && status.enabled && (
           <>
-            <BeaconPanel status={status} />
+            <BeaconPanel status={status} onGoRoulette={() => goTab('roulette')} />
 
             <nav aria-label="망루 메뉴" className="flex gap-1 border-b border-line">
-              {TABS.map((t) => {
+              {TABS.filter((t) => t.key !== 'roulette' || status.roulette_open || status.unspent_tickets > 0).map((t) => {
                 const active = tab === t.key;
                 return (
                   <button
@@ -91,6 +93,11 @@ export default function WatchtowerPage() {
                     )}
                   >
                     {t.label}
+                    {t.key === 'roulette' && status.unspent_tickets > 0 && (
+                      <span className="ml-1.5 rounded-pill bg-gold px-1.5 py-0.5 text-[10px] font-black text-bg-base">
+                        {status.unspent_tickets}
+                      </span>
+                    )}
                     {t.key === 'mine' && status.rejected_count > 0 && (
                       <span className="ml-1.5 rounded-pill bg-danger/80 px-1.5 py-0.5 text-[10px] font-black text-white">
                         {status.rejected_count}
@@ -101,7 +108,7 @@ export default function WatchtowerPage() {
               })}
             </nav>
 
-            {tab !== 'mine' && !status.is_open && <ClosedCard status={status} />}
+            {(tab === 'climb' || tab === 'author') && !status.is_open && <ClosedCard status={status} />}
             {tab === 'climb' && status.is_open && <WatchtowerClimbTab status={status} onGoAuthor={() => goTab('author')} />}
             {tab === 'author' && status.is_open && (
               <WatchtowerAuthorTab
@@ -112,6 +119,7 @@ export default function WatchtowerPage() {
               />
             )}
             {tab === 'mine' && <WatchtowerMyQuestionsTab status={status} onEdit={startEdit} />}
+            {tab === 'roulette' && <WatchtowerRouletteTab />}
           </>
         )}
       </div>
@@ -145,7 +153,7 @@ function ClosedCard({ status }: { status: WtStatus }) {
   );
 }
 
-function BeaconPanel({ status }: { status: WtStatus }) {
+function BeaconPanel({ status, onGoRoulette }: { status: WtStatus; onGoRoulette: () => void }) {
   const thresholds = status.beacon_thresholds.length > 0 ? status.beacon_thresholds : [100, 200, 300];
   const total = status.beacon_total;
   const nextIndex = thresholds.findIndex((t) => total < t);
@@ -211,9 +219,14 @@ function BeaconPanel({ status }: { status: WtStatus }) {
       </div>
 
       {status.unspent_tickets > 0 && (
-        <div className="mt-3 rounded-card-md border border-gold/50 bg-gold/10 px-3 py-2 text-sm font-black text-gold">
-          🎟️ 룰렛 뽑기권 {status.unspent_tickets}장을 모았어요 · 룰렛은 곧 열려요
-        </div>
+        <button
+          type="button"
+          onClick={onGoRoulette}
+          className="mt-3 flex w-full items-center justify-between rounded-card-md border border-gold/50 bg-gold/10 px-3 py-2 text-left text-sm font-black text-gold transition hover:bg-gold/20"
+        >
+          <span>🎟️ 룰렛 뽑기권 {status.unspent_tickets}장이 있어요</span>
+          <span>돌리러 가기 →</span>
+        </button>
       )}
     </section>
   );

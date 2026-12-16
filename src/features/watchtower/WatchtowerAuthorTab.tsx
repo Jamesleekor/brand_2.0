@@ -256,7 +256,10 @@ export function WatchtowerAuthorTab({
                 />
               ))}
             </div>
-            <div className="text-xs font-bold text-text-secondary">띄어쓰기는 상관없지만 철자가 틀리면 오답이에요.</div>
+            <div className="text-xs font-bold leading-relaxed text-text-secondary">
+              친구의 답이 허용 정답과 똑같아야 정답이에요. (띄어쓰기·영어 대소문자는 상관없음)
+              다르게 써도 맞다고 할 답은 칸에 모두 적어 주세요. 예: 8 / 8개
+            </div>
           </fieldset>
         )}
 
