@@ -70,6 +70,7 @@ const NAV_GROUPS: readonly TeacherNavGroup[] = [
       { to: '/teacher/dimensional-gate', icon: '🌀', label: '차원관문' },
       { to: '/teacher/operations', icon: '🚨', label: '이벤트' },
       { to: '/teacher/toolbox', icon: '🧰', label: '모험가 도구함' },
+      { to: '/teacher/watchtower', icon: '🔥', label: '회고의 망루' },
     ],
   },
   {

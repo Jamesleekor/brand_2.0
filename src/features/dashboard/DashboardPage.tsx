@@ -48,6 +48,7 @@ import { HomeServiceAdStrip } from '@/features/dashboard/HomeServiceAdStrip';
 import { EmergencyQuestDetailModal, type EmergencyQuestDetail } from '@/features/dashboard/EmergencyQuestDetailModal';
 import { newbieSupportRpc, type NewbieSummary } from '@/lib/rpc/newbie_support_rpc';
 import { expeditionRpc } from '@/lib/rpc/expedition_rpc';
+import { WatchtowerHomeStrip, useWatchtowerHomeStatus } from '@/features/watchtower/WatchtowerHomeStrip'; // WATCHTOWER_P1_20261216
 import { MONTHLY_CELEBRATION_BUTTON_LABEL, MonthlyCelebrationModal, shouldOpenMonthlyCelebration } from '@/features/dashboard/MonthlyCelebrationModal';
 
 // =====================================================================
@@ -379,6 +380,9 @@ export default function DashboardPage() {
             markerEmoji={equippedCharacterQuery.character?.resourceKind === 'EMOJI' ? equippedCharacterQuery.character.emoji : null}
           />
 
+          {/* WATCHTOWER_P1_20261216: 할 일이 있을 때만 보이는 망루 알림 띠 */}
+          <WatchtowerHomeStrip />
+
           <FutureHomeShortcuts />
         </div>
 
@@ -466,6 +470,10 @@ function FutureHomeShortcuts() {
     refetchOnWindowFocus: true,
   });
   const expeditionEnabled = expeditionBoardQuery.data?.enabled === true;
+  // WATCHTOWER_P1_20261216: 네 번째 관문 — 회고의 망루 (열려 있으면 초록 점)
+  const watchtowerQuery = useWatchtowerHomeStatus();
+  const watchtowerEnabled = watchtowerQuery.data?.enabled === true;
+  const watchtowerOpen = watchtowerEnabled && watchtowerQuery.data?.is_open === true;
   const shortcuts = [
     {
       emoji: '🔮',
@@ -485,12 +493,18 @@ function FutureHomeShortcuts() {
       enabled: expeditionEnabled,
       to: '/characters?tab=expedition',
     },
+    {
+      emoji: '🔥',
+      label: '회고의 망루',
+      enabled: watchtowerEnabled,
+      to: '/watchtower',
+    },
   ] as const;
 
   return (
     <div
       aria-label="B.R.A.N.D 콘텐츠 관문"
-      className="relative z-10 mx-4 mb-1 grid grid-cols-3 gap-2 lg:mx-0"
+      className="relative z-10 mx-4 mb-1 grid grid-cols-4 gap-1.5 sm:gap-2 lg:mx-0"
     >
       {teaserRose && <TeaserStyles />}
       {shortcuts.map((shortcut) => {
@@ -511,6 +525,9 @@ function FutureHomeShortcuts() {
               {shortcut.to === '/raid' && teaserRose ? <TeaserRoseIcon state={teaserRose} size={16} /> : shortcut.emoji}
             </span>
             <span className="whitespace-nowrap">{shortcut.label}</span>
+            {shortcut.to === '/watchtower' && watchtowerOpen && (
+              <span aria-label="개방 중" className="h-1.5 w-1.5 flex-none rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
+            )}
           </button>
         );
       })}

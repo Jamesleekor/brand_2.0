@@ -64,6 +64,8 @@ import SecondaryJobReviewAdmin from '@/features/teacher/SecondaryJobReviewAdmin'
 import ClassroomControl from '@/features/teacher/ClassroomControl';
 import EqualizationContributionAdmin from '@/features/teacher/EqualizationContributionAdmin';
 import CommunityFundingAdmin from '@/features/community-funding/CommunityFundingAdmin';
+import WatchtowerPage from '@/features/watchtower/WatchtowerPage'; // WATCHTOWER_P1_20261216
+import WatchtowerAdmin from '@/features/watchtower/WatchtowerAdmin'; // WATCHTOWER_P1_20261216
 import AssetArrearsAdmin from '@/features/teacher/AssetArrearsAdmin';
 import AuctionAdmin from '@/features/teacher/AuctionAdmin';
 import AuctionBroadcastPage from '@/features/auction/AuctionBroadcastPage';
@@ -214,6 +216,7 @@ export default function App() {
           path="/arcade"
           element={<AppShell><ArcadePage /></AppShell>}
         />
+        <Route path="/watchtower" element={<AppShell><WatchtowerPage /></AppShell>} />
         <Route path="/raid/:raidId/lobby" element={<RaidLobbyPage />} />
         <Route path="/raid" element={<RaidPortalPage />} />
         <Route path="/raid/squad" element={<RaidSquadPage />} />
@@ -278,6 +281,7 @@ export default function App() {
         />
         <Route path="/teacher/equalization" element={<EqualizationContributionAdmin />} />
         <Route path="/teacher/community-funding" element={<CommunityFundingAdmin />} />
+        <Route path="/teacher/watchtower" element={<WatchtowerAdmin />} />
         <Route path="/teacher/arrears" element={<AssetArrearsAdmin />} />
         <Route path="/teacher/control/history" element={<ClassroomControl />} />
         <Route 
