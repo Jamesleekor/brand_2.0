@@ -25,6 +25,8 @@ import { homePersonalizationRpc } from '@/lib/rpc/home_personalization_rpc';
 import { cn } from '@/lib/utils/cn';
 import { characterSealRpc, resolveSealImageUrl, type SealedCharacterTeaser } from '@/lib/rpc/character_seal_rpc';
 import { EXPEDITION_ASSETS } from './expedition/expeditionAssets';
+// CHARACTER_DETAIL_PASSIVE_20261216 — 편린 영입 창에 레이드 패시브 표시 (B안: 패시브 버튼 + 상세 한 칸)
+import { ATTACK_TYPE_META, PASSIVE_ROLE_META, PassiveRangeGrid, attackTypeOf, useRaidPassiveCatalog } from '@/features/raid/squad/RaidPassiveView';
 
 // =====================================================================
 // B.R.A.N.D 2.0 — Character Collection C2 + C4-C + S1 + E1-A
@@ -1096,9 +1098,19 @@ function CharacterDetailModal({
                   <p className="text-xs font-black text-brand-primary">
                     {character.epithet || 'B.R.A.N.D 편린'}
                   </p>
-                  <h2 className="mt-1 font-display text-2xl text-text-primary lg:text-3xl">
-                    {character.name}
-                  </h2>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <h2 className="font-display text-2xl text-text-primary lg:text-3xl">
+                      {character.name}
+                    </h2>
+                    {(() => {
+                      const pill = detailStatusPill(character, recruitment);
+                      return (
+                        <span className={cn('rounded-pill border px-2.5 py-0.5 text-[12px] font-black', pill.tone)}>
+                          {pill.label}
+                        </span>
+                      );
+                    })()}
+                  </div>
                 </div>
                 <button
                   onClick={closeDetail}
@@ -1110,33 +1122,26 @@ function CharacterDetailModal({
               </div>
 
               <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-5">
-                <DetailStatusPanel character={character} recruitment={recruitment} />
+                {/* CHARACTER_DETAIL_PASSIVE_20261216: 상태 카드 대신 이름 옆 표시 · 영입 조건 한 줄 · 패시브 · 소개(3줄 + 더 보기) */}
+                {!character.is_owned && (
+                  <div className="flex items-center gap-3 rounded-card-lg border border-line bg-bg-card px-4 py-2.5">
+                    <span className="flex-none text-[12px] font-black text-[#D9CBB7]">영입 조건</span>
+                    <span className="min-w-0 flex-1 text-[14px] font-black leading-5 text-[#FFF7ED]">
+                      {character.policy_status === 'DRAFT'
+                        ? '영입 조건 준비 중'
+                        : character.source_condition_text || '조건 없음'}
+                    </span>
+                    {character.policy_status === 'ACTIVE' && (
+                      <span className={cn('flex-none text-[12px] font-black', character.is_eligible ? 'text-success' : 'text-text-secondary')}>
+                        {character.is_eligible ? '✓ 달성' : '아직 못 해요'}
+                      </span>
+                    )}
+                  </div>
+                )}
 
-                <div className="mt-4 rounded-card-lg border border-line bg-bg-card p-4">
-                  <div className="text-[14px] font-black uppercase tracking-[0.13em] text-[#FFD58A]">영입 조건</div>
-                  <p className="mt-2 text-[18px] font-black leading-7 text-[#FFF7ED]">
-                    {character.policy_status === 'DRAFT'
-                      ? '영입 조건 준비 중'
-                      : character.source_condition_text || '조건 없음'}
-                  </p>
-                  {!character.is_owned && character.policy_status === 'ACTIVE' && (
-                    <p className={cn(
-                      'mt-2 text-xs font-bold',
-                      character.is_eligible ? 'text-success' : 'text-text-secondary',
-                    )}>
-                      {character.is_eligible
-                        ? '✓ 현재 영입 조건을 달성했습니다.'
-                        : '아직 영입 조건을 달성하지 못했습니다.'}
-                    </p>
-                  )}
-                </div>
+                <CharacterPassivePanel characterId={character.character_id} />
 
-                <div className="mt-3 rounded-card-lg border border-line bg-bg-card p-4">
-                  <div className="text-[14px] font-black uppercase tracking-[0.13em] text-[#FFD58A]">편린 소개</div>
-                  <p className="mt-2 whitespace-pre-wrap break-words text-[18px] font-semibold leading-7 text-[#FFF7ED]">
-                    {character.description?.trim() || '아직 등록된 소개가 없습니다.'}
-                  </p>
-                </div>
+                <CharacterIntroPanel key={character.character_id} text={character.description?.trim() || '아직 등록된 소개가 없습니다.'} />
 
                 {character.is_owned && (
                   <CharacterProfileVisualSelector
@@ -1564,6 +1569,103 @@ function DetailStatusPanel({
     <div className="rounded-card-lg border border-line bg-bg-card p-4">
       <p className="text-sm font-black text-text-primary">◇ 영입 경로 준비 중</p>
       <p className="mt-1 text-xs font-semibold text-[#F2EADB]">편린의 이름은 공개되지만 아직 Season 2 영입 경로가 열리지 않았습니다.</p>
+    </div>
+  );
+}
+
+// ── CHARACTER_DETAIL_PASSIVE_20261216 ─────────────────────────────
+function detailStatusPill(
+  character: StudentCharacterCollectionRow,
+  recruitment: StudentCharacterRecruitmentRow | null,
+): { label: string; tone: string } {
+  if (character.is_equipped) return { label: '✦ 장착 중', tone: 'border-gold/50 bg-gold/10 text-gold' };
+  if (character.is_owned) return { label: '✓ 보유 중', tone: 'border-success/50 bg-success-bg text-success' };
+  if (recruitment?.can_self_recruit) return { label: '현재 영입 가능', tone: 'border-success/50 bg-success/10 text-success' };
+  switch (recruitment?.availability_code) {
+    case 'TEACHER_ONLY': return { label: '운영국 지급 전용', tone: 'border-crystal/45 bg-crystal/10 text-crystal' };
+    case 'EVENT_ONLY': return { label: '이벤트 전용', tone: 'border-gold/50 bg-gold/10 text-gold' };
+    case 'REVOKED_TEACHER_RESTORE_REQUIRED': return { label: '복원 확인 필요', tone: 'border-warning/50 bg-warning/10 text-warning' };
+    case 'REQUIREMENT_NOT_MET': return { label: '조건 미달성', tone: 'border-line-strong bg-bg-deep text-text-secondary' };
+    default: return { label: '영입 경로 준비 중', tone: 'border-line-strong bg-bg-deep text-text-secondary' };
+  }
+}
+
+function CharacterPassivePanel({ characterId }: { characterId: number }) {
+  const catalogQuery = useRaidPassiveCatalog();
+  const passives = catalogQuery.data?.characters?.[String(characterId)] ?? [];
+  const [sel, setSel] = useState(0);
+  useEffect(() => { setSel(0); }, [characterId]);
+
+  if (catalogQuery.isLoading) {
+    return <div className="mt-3 rounded-card-lg border border-line bg-bg-card p-4 text-xs font-bold text-text-secondary">패시브 효과를 불러오는 중...</div>;
+  }
+  if (passives.length === 0) return null;
+
+  const cur = passives[Math.min(sel, passives.length - 1)];
+  const role = PASSIVE_ROLE_META[cur.role];
+  const atk = attackTypeOf(passives);
+  return (
+    <div className="mt-3">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="text-[14px] font-black text-[#FFD58A]">패시브 효과 {passives.length}</span>
+        {atk && <span className="text-[12px] font-bold text-[#D9CBB7]">{ATTACK_TYPE_META[atk].icon} {atk === 'PHYSICAL' ? '물리' : '마법'} 대미지</span>}
+      </div>
+      {passives.length > 1 && (
+        <div role="tablist" className="mb-2 flex gap-1.5">
+          {passives.map((p, i) => {
+            const on = i === Math.min(sel, passives.length - 1);
+            return (
+              <button
+                key={p.slot_no}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setSel(i)}
+                className={cn(
+                  'flex min-h-[44px] min-w-0 flex-1 items-center gap-1.5 rounded-card-md border px-2.5 text-[13px] font-black transition',
+                  on ? 'border-gold bg-gold/15 text-[#FFF3D0]' : 'border-line bg-bg-card text-[#CFC6DE] hover:border-line-strong',
+                )}
+              >
+                <span className={cn('flex h-5 w-5 flex-none items-center justify-center rounded-full text-[11px]', on ? 'bg-gold text-[#241500]' : 'bg-bg-deep text-[#E7E0F0]')}>{i + 1}</span>
+                <span className="truncate">{p.skill_name || p.display_name}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="flex gap-4 rounded-card-lg border border-gold/40 bg-bg-card p-4 md:h-[214px]">
+        <div className="flex-none">
+          <PassiveRangeGrid range={cur.range} size={26} />
+        </div>
+        <div className="min-w-0 flex-1 overflow-y-auto">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[17px] font-black text-white">{cur.skill_name || cur.display_name}</span>
+            {cur.tier && <span className="rounded border border-gold/50 px-1.5 text-[11px] font-black text-[#F5D48B]">{cur.tier}</span>}
+            {role && <span className={cn('rounded border px-1.5 text-[11px] font-black', role.chip)}>{role.icon} {role.label}</span>}
+            {cur.class_wide && <span className="rounded border border-violet-300/55 bg-violet-500/20 px-1.5 text-[11px] font-black text-violet-50">🌐 반 전체</span>}
+          </div>
+          <p className="mt-2 whitespace-pre-wrap break-words text-[14px] font-semibold leading-6 text-[#F3EEFB]">{cur.description}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CharacterIntroPanel({ text }: { text: string }) {
+  const [more, setMore] = useState(false);
+  return (
+    <div className="mt-3 rounded-card-lg border border-line bg-bg-card p-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[12px] font-black text-[#D9CBB7]">편린 소개</div>
+        <button
+          type="button"
+          onClick={() => setMore((v) => !v)}
+          className="rounded-card-md border border-line px-2 py-0.5 text-[12px] font-black text-[#FFD58A]"
+        >{more ? '접기' : '더 보기'}</button>
+      </div>
+      <p className={cn('mt-2 whitespace-pre-wrap break-words text-[15px] font-semibold leading-7 text-[#FFF7ED]', !more && 'line-clamp-3')}>
+        {text}
+      </p>
     </div>
   );
 }
