@@ -90,7 +90,7 @@ export default function GrandmasterTrialAdmin() {
         <div>
           <h1 className="text-2xl font-black text-white">🌌 그랜드마스터의 시련</h1>
           <p className="mt-1 text-sm font-bold text-text-primary">
-            BV 100,000에 도달하면 시련이 자동으로 시작됩니다. 정점의 시련은 1분마다 자동 판정, 마감은 12월 31일 23:59.
+            BV 100,000에 도달하면 시련이 자동으로 시작됩니다. 정점의 시련(최근 7일 +3,000 BV 이상이면서 1위)은 1분마다 자동 판정, 마감은 12월 31일 23:59.
             우편·전역 알림·전직은 자동으로 처리됩니다.
           </p>
         </div>

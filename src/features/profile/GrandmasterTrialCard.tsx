@@ -3,7 +3,7 @@
 // 2026-12-07
 // =====================================================================
 import type { MyGmTrial } from '@/lib/rpc/grandmaster_trial_rpc';
-import { formatDateTime, formatNumber } from '@/lib/utils/format';
+import { formatDateTime, formatDelta, formatNumber } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 
 function daysLeft(iso: string): number {
@@ -32,6 +32,15 @@ function TrialRow({
       </span>
     </div>
   );
+}
+
+// 정점의 시련: 최근 7일 +3,000 BV 이상이면서 반 1위일 때 통과 (2026-12-17)
+function apexDetail(trial: MyGmTrial): string {
+  const min = trial.apex_min_delta ?? 3000;
+  const mine = trial.my_weekly_delta;
+  const base = `내 최근 7일 ${formatDelta(mine)} BV · +${formatNumber(min)} 이상 & 1위면 통과`;
+  if (trial.is_top_now && mine >= min) return `${base} · 지금 1위!`;
+  return base;
 }
 
 export function GrandmasterTrialCard({ trial }: { trial: MyGmTrial }) {
@@ -76,7 +85,7 @@ export function GrandmasterTrialCard({ trial }: { trial: MyGmTrial }) {
       <TrialRow no="②" name="각인의 시련" passed={trial.inscription_passed} usedThisWeek={trial.inscription_used_this_week}
         detail={!trial.inscription_passed && !trial.inscription_used_this_week ? '각인 설계서를 선생님께 제출하세요' : undefined} />
       <TrialRow no="③" name="정점의 시련" passed={trial.apex_passed}
-        detail={!trial.apex_passed ? `내 최근 7일 +${formatNumber(trial.my_weekly_delta)} BV${trial.is_top_now ? ' · 지금 1위!' : ''}` : undefined} />
+        detail={!trial.apex_passed ? apexDetail(trial) : undefined} />
     </div>
   );
 }

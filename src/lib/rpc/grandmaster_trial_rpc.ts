@@ -20,6 +20,8 @@ export interface MyGmTrial {
   inscription_used_this_week: boolean;
   my_weekly_delta: number;
   is_top_now: boolean;
+  /** 정점의 시련 최소 기준(최근 7일 BV). 2026-12-17 추가, SQL 적용 전에는 없을 수 있음 */
+  apex_min_delta?: number;
 }
 
 export interface GmInscription {

@@ -1,0 +1,115 @@
+// =====================================================================
+// B.R.A.N.D 2.0 — 그랜드마스터의 시련 RPC
+// 2026-12-07 · DB: supabase/migrations/20261207_01_grandmaster_trials.sql
+// =====================================================================
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+export type GmTrialStatus = 'IN_PROGRESS' | 'PASSED' | 'FAILED_FINAL';
+
+export interface MyGmTrial {
+  status: GmTrialStatus;
+  started_at: string;
+  deadline_at: string;
+  week_no: number;
+  week_end: string;
+  memory_passed: boolean;
+  inscription_passed: boolean;
+  apex_passed: boolean;
+  promoted_at: string | null;
+  memory_used_this_week: boolean;
+  inscription_used_this_week: boolean;
+  my_weekly_delta: number;
+  is_top_now: boolean;
+}
+
+export interface GmInscription {
+  name: string;
+  condition: string;
+  origin_quote: string;
+  record?: string;
+  verify?: string;
+  why?: string;
+  student?: string;
+}
+
+export interface GmTrialEvent {
+  id: number;
+  type: string;
+  week_no: number | null;
+  result: 'PASS' | 'FAIL' | null;
+  score: number | null;
+  set_no: number | null;
+  detail: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface TeacherGmTrial {
+  trial_id: number;
+  student_id: number;
+  student_name: string;
+  brand_name: string | null;
+  status: GmTrialStatus;
+  started_at: string;
+  deadline_at: string;
+  week_no: number;
+  week_start: string;
+  week_end: string;
+  memory_passed_at: string | null;
+  inscription_passed_at: string | null;
+  apex_passed_at: string | null;
+  apex_evidence: Record<string, unknown> | null;
+  promoted_at: string | null;
+  inscription: GmInscription | null;
+  created_achievement_id: number | null;
+  memory_used_this_week: boolean;
+  inscription_used_this_week: boolean;
+  weekly_delta: number | null;
+  class_top_delta: number;
+  used_memory_sets: number[];
+  events: GmTrialEvent[];
+}
+
+export interface TeacherGmBoard {
+  classroom_id: number;
+  now: string;
+  trials: TeacherGmTrial[];
+}
+
+export interface GmChecklist {
+  clear: boolean;
+  factual: boolean;
+  repeatable: boolean;
+  name_rule: boolean;
+}
+
+export type GmAchievementGrade = '희귀' | '유니크' | '에픽' | '초월' | '유일' | '히든';
+
+async function call<T>(supabase: SupabaseClient, fn: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.rpc(fn, args ?? {});
+  if (error) throw new Error(error.message || '요청을 처리하지 못했습니다.');
+  return data as T;
+}
+
+export const grandmasterTrialRpc = {
+  getMine: (supabase: SupabaseClient) => call<MyGmTrial | null>(supabase, 'student_get_my_gm_trial'),
+  getBadges: (supabase: SupabaseClient) =>
+    call<Array<{ student_id: number; status: GmTrialStatus }>>(supabase, 'get_classroom_gm_trial_badges'),
+  teacherBoard: (supabase: SupabaseClient, classroomId: number | null) =>
+    call<TeacherGmBoard>(supabase, 'teacher_get_gm_trials', { p_classroom_id: classroomId }),
+  recordMemory: (supabase: SupabaseClient, trialId: number, score: number, setNo: number, note?: string) =>
+    call<{ ok: boolean; passed: boolean }>(supabase, 'teacher_record_gm_memory', {
+      p_trial_id: trialId, p_score: score, p_set_no: setNo, p_note: note?.trim() || null,
+    }),
+  reviewInscription: (supabase: SupabaseClient, trialId: number, checklist: GmChecklist, inscription: GmInscription, note?: string) =>
+    call<{ ok: boolean; passed: boolean }>(supabase, 'teacher_review_gm_inscription', {
+      p_trial_id: trialId, p_checklist: checklist, p_inscription: inscription, p_note: note?.trim() || null,
+    }),
+  correct: (supabase: SupabaseClient, trialId: number, action: 'PASS_APEX' | 'VOID_ATTEMPT', reason: string, eventId?: number) =>
+    call<{ ok: boolean }>(supabase, 'teacher_correct_gm_trial', {
+      p_trial_id: trialId, p_action: action, p_reason: reason, p_event_id: eventId ?? null,
+    }),
+  registerAchievement: (supabase: SupabaseClient, trialId: number, grade: GmAchievementGrade) =>
+    call<{ ok: boolean; achievement_id: number; achievement_uid: string }>(supabase, 'teacher_register_gm_achievement', {
+      p_trial_id: trialId, p_grade: grade,
+    }),
+};

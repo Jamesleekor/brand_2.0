@@ -1,0 +1,446 @@
+// =====================================================================
+// B.R.A.N.D 2.0 — 그랜드마스터의 시련 관리 (교사)
+// 2026-12-07 · ① 기억 점수 기록 ② 각인 설계서 판정 ③ 정점 자동 판정 확인
+//             + 정정 + 전직 후 새 업적 등록
+// 통과/실패 우편, 전역 알림, 전직 처리는 모두 DB에서 자동으로 일어난다.
+// =====================================================================
+import { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { TeacherShell } from '@/components/teacher/TeacherShell';
+import { LoadingSpinner } from '@/components/shared/components';
+import { supabase } from '@/lib/supabase/client';
+import { useClassroomId } from '@/stores/auth_store';
+import { formatDateTime, formatNumber } from '@/lib/utils/format';
+import { cn } from '@/lib/utils/cn';
+import {
+  grandmasterTrialRpc,
+  type GmAchievementGrade,
+  type GmChecklist,
+  type GmInscription,
+  type GmTrialEvent,
+  type TeacherGmBoard,
+  type TeacherGmTrial,
+} from '@/lib/rpc/grandmaster_trial_rpc';
+
+const SET_NUMBERS = Array.from({ length: 14 }, (_, i) => i + 1);
+const GRADES: GmAchievementGrade[] = ['희귀', '유니크', '에픽', '초월', '유일', '히든'];
+
+const CHECK_ITEMS: Array<{ key: keyof GmChecklist; label: string }> = [
+  { key: 'clear', label: '조건이 애매하지 않다 (누가 봐도 달성/미달성이 갈린다)' },
+  { key: 'factual', label: 'B.R.A.N.D 기록으로 확인할 수 있다' },
+  { key: 'repeatable', label: '다음 세대도 도전할 수 있다 (지금만 가능한 조건이 아님)' },
+  { key: 'name_rule', label: '업적 이름에 학생 본인 이름이 들어 있다' },
+];
+
+const EVENT_LABEL: Record<string, string> = {
+  STARTED: '시련 시작',
+  MEMORY_ATTEMPT: '기억의 시련 응시',
+  INSCRIPTION_REVIEW: '각인 설계서 판정',
+  APEX_REACHED: '정점 도달 (자동)',
+  PROMOTED: '그랜드마스터 전직',
+  EXPIRED: '마감',
+  TEACHER_CORRECTION: '교사 정정',
+  ACHIEVEMENT_REGISTERED: '새 업적 등록',
+};
+
+const STATUS_LABEL = { IN_PROGRESS: '시련 중', PASSED: '전직 완료', FAILED_FINAL: '마감 (천상의 마스터)' } as const;
+
+function daysLeft(iso: string): number {
+  return Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000));
+}
+
+function stripBrackets(value: string): string {
+  return value.replace(/[「」]/g, '').trim();
+}
+
+function parseInscription(raw: string): { value: GmInscription | null; error: string | null } {
+  const text = raw.trim();
+  if (!text) return { value: null, error: null };
+  try {
+    const obj = JSON.parse(text) as Partial<GmInscription>;
+    const value: GmInscription = {
+      name: stripBrackets(String(obj.name ?? '')),
+      condition: String(obj.condition ?? '').trim(),
+      origin_quote: String(obj.origin_quote ?? '').trim(),
+      record: obj.record ? String(obj.record) : undefined,
+      verify: obj.verify ? String(obj.verify) : undefined,
+      why: obj.why ? String(obj.why) : undefined,
+      student: obj.student ? String(obj.student) : undefined,
+    };
+    return { value, error: null };
+  } catch {
+    return { value: null, error: '각인 설계서의 「교사 패널용 복사」 버튼으로 복사한 내용을 그대로 붙여 넣으세요.' };
+  }
+}
+
+export default function GrandmasterTrialAdmin() {
+  const classroomId = useClassroomId();
+  const boardQuery = useQuery<TeacherGmBoard>({
+    queryKey: ['teacher-gm-trials', classroomId],
+    queryFn: () => grandmasterTrialRpc.teacherBoard(supabase, classroomId),
+    enabled: classroomId !== null,
+    staleTime: 10_000,
+    refetchInterval: 30_000,
+  });
+  const trials = boardQuery.data?.trials ?? [];
+
+  return (
+    <TeacherShell>
+      <div className="mx-auto max-w-5xl space-y-4 p-4">
+        <div>
+          <h1 className="text-2xl font-black text-white">🌌 그랜드마스터의 시련</h1>
+          <p className="mt-1 text-sm font-bold text-text-primary">
+            BV 100,000에 도달하면 시련이 자동으로 시작됩니다. 정점의 시련은 1분마다 자동 판정, 마감은 12월 31일 23:59.
+            우편·전역 알림·전직은 자동으로 처리됩니다.
+          </p>
+        </div>
+
+        {boardQuery.isLoading && <div className="flex justify-center py-10"><LoadingSpinner /></div>}
+        {boardQuery.isError && (
+          <div className="rounded-card-md border border-danger/60 bg-danger/15 p-3 text-sm font-bold text-white">
+            불러오지 못했습니다: {(boardQuery.error as Error).message}
+          </div>
+        )}
+        {!boardQuery.isLoading && !boardQuery.isError && trials.length === 0 && (
+          <div className="rounded-card-lg border border-line bg-bg-card p-6 text-center">
+            <div className="text-3xl">⏳</div>
+            <div className="mt-2 text-base font-black text-white">아직 시련을 시작한 학생이 없습니다</div>
+            <div className="mt-1 text-sm font-bold text-gold">BV 100,000에 도달하는 순간 이곳에 나타납니다.</div>
+          </div>
+        )}
+
+        {trials.map((trial) => <TrialPanel key={trial.trial_id} trial={trial} />)}
+      </div>
+    </TeacherShell>
+  );
+}
+
+function StepPill({ label, at }: { label: string; at: string | null }) {
+  return (
+    <div className={cn(
+      'rounded-card-md border px-3 py-2',
+      at ? 'border-success/60 bg-success/15' : 'border-line bg-bg-deep',
+    )}>
+      <div className="text-xs font-black text-white">{at ? '✓ ' : ''}{label}</div>
+      <div className={cn('text-2xs font-bold', at ? 'text-success' : 'text-gold')}>
+        {at ? formatDateTime(at) : '미통과'}
+      </div>
+    </div>
+  );
+}
+
+function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
+  const queryClient = useQueryClient();
+  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inProgress = trial.status === 'IN_PROGRESS';
+
+  const run = async (label: string, fn: () => Promise<unknown>, okText: (r: any) => string) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await fn();
+      setMessage({ kind: 'ok', text: okText(result) });
+      await queryClient.invalidateQueries({ queryKey: ['teacher-gm-trials'] });
+    } catch (e) {
+      setMessage({ kind: 'error', text: `${label} 실패: ${(e as Error).message}` });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="space-y-3 rounded-card-lg border border-gold/50 bg-bg-card p-4">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="text-lg font-black text-white">
+            {trial.student_name}
+            {trial.brand_name && <span className="ml-2 text-sm font-bold text-gold">{trial.brand_name}</span>}
+          </div>
+          <div className="text-xs font-bold text-text-primary">
+            시작 {formatDateTime(trial.started_at)} · {STATUS_LABEL[trial.status]}
+          </div>
+        </div>
+        {inProgress && (
+          <div className="text-right">
+            <div className="text-xl font-black text-gold">D-{daysLeft(trial.deadline_at)}</div>
+            <div className="text-2xs font-bold text-text-primary">
+              {trial.week_no}주차: {formatDateTime(trial.week_start)} ~ {formatDateTime(trial.week_end)}
+            </div>
+          </div>
+        )}
+      </header>
+
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <StepPill label="① 기억의 시련" at={trial.memory_passed_at} />
+        <StepPill label="② 각인의 시련" at={trial.inscription_passed_at} />
+        <StepPill label="③ 정점의 시련" at={trial.apex_passed_at} />
+      </div>
+
+      {message && (
+        <div className={cn(
+          'rounded-card-md border p-2.5 text-sm font-bold text-white',
+          message.kind === 'ok' ? 'border-success/60 bg-success/15' : 'border-danger/60 bg-danger/15',
+        )}>
+          {message.text}
+        </div>
+      )}
+
+      {inProgress && !trial.apex_passed_at && (
+        <div className="rounded-card-md border border-line bg-bg-deep p-3 text-sm font-bold text-white">
+          정점 현황 · 최근 7일 +BV: <span className="text-gold">{formatNumber(trial.weekly_delta ?? 0)}</span>
+          {' '}/ 학급 최고 <span className="text-gold">{formatNumber(trial.class_top_delta)}</span>
+          {(trial.weekly_delta ?? 0) > 0 && (trial.weekly_delta ?? 0) >= trial.class_top_delta
+            ? <span className="ml-2 text-success">지금 1위 (다음 자동 판정에서 통과)</span>
+            : <span className="ml-2 text-gold">차이 {formatNumber(Math.max(0, trial.class_top_delta - (trial.weekly_delta ?? 0)))}</span>}
+        </div>
+      )}
+
+      {inProgress && !trial.memory_passed_at && (
+        <MemoryForm trial={trial} busy={busy} onSubmit={(score, setNo, note) => run(
+          '기억의 시련 기록',
+          () => grandmasterTrialRpc.recordMemory(supabase, trial.trial_id, score, setNo, note),
+          (r) => r?.passed ? `기억의 시련 통과 (${score}/10). 학생에게 우편이 갔습니다.` : `기억의 시련 실패 (${score}/10). 다음 주에 재도전할 수 있습니다.`,
+        )} />
+      )}
+
+      {inProgress && !trial.inscription_passed_at && (
+        <InscriptionForm trial={trial} busy={busy} onSubmit={(checklist, inscription, note) => run(
+          '각인 설계서 판정',
+          () => grandmasterTrialRpc.reviewInscription(supabase, trial.trial_id, checklist, inscription, note),
+          (r) => r?.passed ? '각인의 시련 통과. 학생에게 우편이 갔습니다.' : '반려했습니다. 반려 사유가 우편으로 전달되었습니다.',
+        )} />
+      )}
+
+      {trial.status === 'PASSED' && (
+        <RegisterAchievement trial={trial} busy={busy} onSubmit={(grade) => run(
+          '새 업적 등록',
+          () => grandmasterTrialRpc.registerAchievement(supabase, trial.trial_id, grade),
+          (r) => `업적 ${r?.achievement_uid ?? ''} 등록 및 ${trial.student_name} 학생에게 1호 지급 완료.`,
+        )} />
+      )}
+
+      <EventLog trial={trial} busy={busy}
+        onVoid={(eventId, reason) => run('시도 무효화',
+          () => grandmasterTrialRpc.correct(supabase, trial.trial_id, 'VOID_ATTEMPT', reason, eventId),
+          () => '해당 시도를 무효로 했습니다. 이번 주에 다시 응시할 수 있습니다.')}
+        onPassApex={(reason) => run('정점 통과 정정',
+          () => grandmasterTrialRpc.correct(supabase, trial.trial_id, 'PASS_APEX', reason),
+          () => '정점의 시련을 통과 처리했습니다.')}
+      />
+    </section>
+  );
+}
+
+function MemoryForm({ trial, busy, onSubmit }: {
+  trial: TeacherGmTrial; busy: boolean; onSubmit: (score: number, setNo: number, note: string) => void;
+}) {
+  const used = new Set(trial.used_memory_sets ?? []);
+  const firstFree = SET_NUMBERS.find((n) => !used.has(n)) ?? 1;
+  const [setNo, setSetNo] = useState(firstFree);
+  const [score, setScore] = useState<number | ''>('');
+  const [note, setNote] = useState('');
+
+  if (trial.memory_used_this_week) {
+    return <div className="rounded-card-md border border-line bg-bg-deep p-3 text-sm font-bold text-white">① 기억의 시련: 이번 주 응시 완료 (다음 시련 주간에 재도전)</div>;
+  }
+  const valid = score !== '' && score >= 0 && score <= 10 && !used.has(setNo);
+  return (
+    <div className="space-y-2 rounded-card-md border border-line bg-bg-deep p-3">
+      <div className="text-sm font-black text-white">① 기억의 시련 결과 기록 <span className="text-gold">(8점 이상 통과)</span></div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="text-xs font-bold text-white">세트
+          <select value={setNo} onChange={(e) => setSetNo(Number(e.target.value))}
+            className="ml-1 rounded-md border border-line bg-bg-card px-2 py-1 text-white">
+            {SET_NUMBERS.map((n) => (
+              <option key={n} value={n} disabled={used.has(n)}>{n}번{used.has(n) ? ' (사용함)' : ''}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-xs font-bold text-white">점수
+          <input type="number" min={0} max={10} value={score}
+            onChange={(e) => setScore(e.target.value === '' ? '' : Math.max(0, Math.min(10, Number(e.target.value))))}
+            className="ml-1 w-16 rounded-md border border-line bg-bg-card px-2 py-1 text-white" />
+          <span className="ml-1">/ 10</span>
+        </label>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="메모 (선택)"
+          className="min-w-[160px] flex-1 rounded-md border border-line bg-bg-card px-2 py-1 text-sm text-white placeholder:text-white/60" />
+        <button disabled={!valid || busy}
+          onClick={() => {
+            if (score === '') return;
+            if (!window.confirm(`${trial.student_name} · 세트 ${setNo}번 · ${score}점을 기록할까요? 이번 주 응시 1회가 사용됩니다.`)) return;
+            onSubmit(score, setNo, note);
+          }}
+          className="rounded-md bg-gold px-3 py-1.5 text-sm font-black text-bg-deep disabled:opacity-40">
+          기록
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function InscriptionForm({ trial, busy, onSubmit }: {
+  trial: TeacherGmTrial; busy: boolean;
+  onSubmit: (checklist: GmChecklist, inscription: GmInscription, note: string) => void;
+}) {
+  const [raw, setRaw] = useState('');
+  const [checklist, setChecklist] = useState<GmChecklist>({ clear: false, factual: false, repeatable: false, name_rule: false });
+  const [note, setNote] = useState('');
+  const parsed = useMemo(() => parseInscription(raw), [raw]);
+  const nameHasStudent = parsed.value ? parsed.value.name.includes(trial.student_name) : false;
+  const allChecked = Object.values(checklist).every(Boolean);
+
+  if (trial.inscription_used_this_week) {
+    return <div className="rounded-card-md border border-line bg-bg-deep p-3 text-sm font-bold text-white">② 각인의 시련: 이번 주 판정 완료 (다음 시련 주간에 재제출)</div>;
+  }
+  return (
+    <div className="space-y-2 rounded-card-md border border-line bg-bg-deep p-3">
+      <div className="text-sm font-black text-white">② 각인 설계서 판정 <span className="text-gold">(4개 모두 체크해야 통과 · 반려하면 이번 주 실패)</span></div>
+      <textarea value={raw} onChange={(e) => setRaw(e.target.value)} rows={3}
+        placeholder='각인 설계서 화면의 「교사 패널용 복사」 결과를 붙여 넣기 ({"name": ...})'
+        className="w-full rounded-md border border-line bg-bg-card p-2 font-mono text-xs text-white placeholder:text-white/60" />
+      {parsed.error && <div className="text-xs font-bold text-danger">{parsed.error}</div>}
+      {parsed.value && (
+        <div className="space-y-1 rounded-md border border-gold/40 bg-bg-card p-2 text-sm text-white">
+          <div><b className="text-gold">업적 이름</b> 「{parsed.value.name || '—'}」
+            {!nameHasStudent && <span className="ml-2 text-xs font-bold text-danger">학생 이름({trial.student_name})이 없음</span>}</div>
+          <div><b className="text-gold">달성 조건</b> {parsed.value.condition || '—'}</div>
+          <div><b className="text-gold">한 문장</b> “{parsed.value.origin_quote || '—'}”</div>
+          {parsed.value.record && <div className="text-xs"><b className="text-gold">기록 근거</b> {parsed.value.record}</div>}
+          {parsed.value.verify && <div className="text-xs"><b className="text-gold">확인 방법</b> {parsed.value.verify}</div>}
+          {parsed.value.why && <div className="text-xs"><b className="text-gold">이 업적을 남기는 이유</b> {parsed.value.why}</div>}
+        </div>
+      )}
+      <div className="grid gap-1">
+        {CHECK_ITEMS.map((item) => (
+          <label key={item.key} className="flex items-center gap-2 text-sm font-bold text-white">
+            <input type="checkbox" checked={checklist[item.key]}
+              onChange={(e) => setChecklist((c) => ({ ...c, [item.key]: e.target.checked }))} />
+            {item.label}
+          </label>
+        ))}
+      </div>
+      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="반려 사유 (반려할 때 학생 우편에 그대로 들어갑니다)"
+        className="w-full rounded-md border border-line bg-bg-card px-2 py-1 text-sm text-white placeholder:text-white/60" />
+      <div className="flex flex-wrap gap-2">
+        <button disabled={busy || !parsed.value || !allChecked || !nameHasStudent}
+          onClick={() => {
+            if (!parsed.value) return;
+            if (!window.confirm(`「${parsed.value.name}」 각인 설계서를 통과 처리할까요?`)) return;
+            onSubmit(checklist, parsed.value, note);
+          }}
+          className="rounded-md bg-success px-3 py-1.5 text-sm font-black text-bg-deep disabled:opacity-40">
+          통과
+        </button>
+        <button disabled={busy || !parsed.value || allChecked || !note.trim()}
+          onClick={() => {
+            if (!parsed.value) return;
+            if (!window.confirm('반려하면 이번 시련 주간의 각인의 시련은 실패로 기록됩니다. 진행할까요?')) return;
+            onSubmit(checklist, parsed.value, note);
+          }}
+          className="rounded-md bg-danger px-3 py-1.5 text-sm font-black text-white disabled:opacity-40">
+          반려
+        </button>
+        <span className="self-center text-2xs font-bold text-gold">반려는 체크 항목이 하나 이상 비어 있고 사유가 있을 때만 가능합니다.</span>
+      </div>
+    </div>
+  );
+}
+
+function RegisterAchievement({ trial, busy, onSubmit }: {
+  trial: TeacherGmTrial; busy: boolean; onSubmit: (grade: GmAchievementGrade) => void;
+}) {
+  const [grade, setGrade] = useState<GmAchievementGrade>('초월');
+  if (trial.created_achievement_id) {
+    return <div className="rounded-card-md border border-success/60 bg-success/15 p-3 text-sm font-bold text-white">
+      새 업적 「{trial.inscription?.name}」 등록 완료 (업적 ID {trial.created_achievement_id})
+    </div>;
+  }
+  return (
+    <div className="space-y-2 rounded-card-md border border-gold/60 bg-bg-deep p-3">
+      <div className="text-sm font-black text-white">새 업적 등록 · 「{trial.inscription?.name ?? '—'}」</div>
+      <div className="text-xs font-bold text-text-primary">조건: {trial.inscription?.condition ?? '—'}</div>
+      <div className="flex items-center gap-2">
+        <select value={grade} onChange={(e) => setGrade(e.target.value as GmAchievementGrade)}
+          className="rounded-md border border-line bg-bg-card px-2 py-1 text-white">
+          {GRADES.map((g) => <option key={g} value={g}>{g}</option>)}
+        </select>
+        <button disabled={busy}
+          onClick={() => { if (window.confirm(`「${trial.inscription?.name}」을 ${grade} 등급으로 등록하고 ${trial.student_name} 학생에게 1호로 지급할까요?`)) onSubmit(grade); }}
+          className="rounded-md bg-gold px-3 py-1.5 text-sm font-black text-bg-deep disabled:opacity-40">
+          등록 + 1호 지급
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function eventSummary(e: GmTrialEvent): string {
+  const d = (e.detail ?? {}) as Record<string, any>;
+  if (e.type === 'MEMORY_ATTEMPT') return `세트 ${e.set_no}번 · ${e.score}/10${d.note ? ` · ${d.note}` : ''}`;
+  if (e.type === 'INSCRIPTION_REVIEW') return d.note ? `사유: ${d.note}` : '';
+  if (e.type === 'APEX_REACHED') return d.weekly_delta != null ? `최근 7일 +${formatNumber(Number(d.weekly_delta))} BV` : '';
+  if (e.type === 'TEACHER_CORRECTION') return `${d.action === 'VOID_ATTEMPT' ? '시도 무효' : '정점 통과'} · ${d.reason ?? ''}`;
+  if (e.type === 'ACHIEVEMENT_REGISTERED') return `${d.uid ?? ''} · ${d.grade ?? ''}`;
+  return '';
+}
+
+function EventLog({ trial, busy, onVoid, onPassApex }: {
+  trial: TeacherGmTrial; busy: boolean;
+  onVoid: (eventId: number, reason: string) => void;
+  onPassApex: (reason: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const voided = new Set(
+    trial.events
+      .filter((e) => e.type === 'TEACHER_CORRECTION' && (e.detail as any)?.action === 'VOID_ATTEMPT')
+      .map((e) => Number((e.detail as any)?.voided_event_id)),
+  );
+  const inProgress = trial.status === 'IN_PROGRESS';
+
+  return (
+    <div className="rounded-card-md border border-line bg-bg-deep">
+      <button onClick={() => setOpen((v) => !v)} className="w-full px-3 py-2 text-left text-sm font-black text-white">
+        {open ? '▾' : '▸'} 기록 · 정정 ({trial.events.length})
+      </button>
+      {open && (
+        <div className="space-y-1 border-t border-line p-3">
+          {trial.events.map((e) => {
+            const canVoid = inProgress && (e.type === 'MEMORY_ATTEMPT' || e.type === 'INSCRIPTION_REVIEW')
+              && e.result === 'FAIL' && !voided.has(e.id);
+            return (
+              <div key={e.id} className="flex flex-wrap items-center gap-2 text-xs text-white">
+                <span className="font-bold text-gold">{formatDateTime(e.created_at)}</span>
+                {e.week_no != null && <span className="font-bold">{e.week_no}주차</span>}
+                <span className="font-black">{EVENT_LABEL[e.type] ?? e.type}</span>
+                {e.result && <span className={cn('font-black', e.result === 'PASS' ? 'text-success' : 'text-danger')}>{e.result === 'PASS' ? '통과' : '실패'}</span>}
+                <span>{eventSummary(e)}</span>
+                {voided.has(e.id) && <span className="font-black text-gold">(무효 처리됨)</span>}
+                {canVoid && (
+                  <button disabled={busy}
+                    onClick={() => {
+                      const reason = window.prompt('이 시도를 무효로 하는 사유 (예: 점수 입력 실수)');
+                      if (reason && reason.trim()) onVoid(e.id, reason.trim());
+                    }}
+                    className="rounded border border-gold/60 px-1.5 py-0.5 font-black text-gold disabled:opacity-40">
+                    무효로
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          {inProgress && !trial.apex_passed_at && (
+            <button disabled={busy}
+              onClick={() => {
+                const reason = window.prompt('정점의 시련을 직접 통과 처리하는 근거 (예: 12/10 09:12 랭킹 화면 캡처로 1위 확인)');
+                if (reason && reason.trim()) onPassApex(reason.trim());
+              }}
+              className="mt-2 rounded-md border border-gold/60 px-2.5 py-1 text-xs font-black text-gold disabled:opacity-40">
+              정점의 시련 수동 통과 (자동 판정이 놓쳤을 때만)
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
