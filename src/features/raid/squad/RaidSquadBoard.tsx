@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase/client';
 import type { RaidElement } from '@/lib/rpc/raid_student_rpc';
 import { friendlySquadError, raidSquadRpc, type RaidSquadCharacter, type RaidSquadState } from '@/lib/rpc/raid_squad_rpc';
 import RaidSquadUnlockDialog from './RaidSquadUnlockDialog';
+import RaidScarecrowSimulator from './RaidScarecrowSimulator'; // RAID_SCARECROW_V1_20261218
 import { ATTACK_TYPE_META, AttackTypeBadge, CLASS_STANDING_META, attackTypeOf, ClassPassiveBoardPanel, PassiveDetail, PassiveRoleBadge, computeClassStandings, computePassiveOverlaps, prospectiveStanding, useClassPassiveBoard, useRaidPassiveCatalog } from './RaidPassiveView';
 import {
   SQUAD_CELLS,
@@ -115,6 +116,7 @@ export default function RaidSquadBoard({
   const battleEnabled = Boolean(passiveQuery.data?.battle_enabled);
   const [inspectId, setInspectId] = useState<number | null>(null);
   const [passiveSheet, setPassiveSheet] = useState(false);
+  const [scarecrow, setScarecrow] = useState(false); // RAID_SCARECROW_V1_20261218
   const openPassive = (id: number) => { setInspectId(id); if (mobile) setPassiveSheet(true); };
 
   // 저장 안 된 편성이 없을 때만 서버 저장본으로 다시 맞춘다
@@ -690,7 +692,20 @@ export default function RaidSquadBoard({
       )}
 
       {/* 바닥: 합계 + 저장 */}
-      <Footer preview={preview} rules={state.rules} dirty={dirty} saving={saving} onSave={() => void save()} upgrade={upgrade} onUpgrade={(n) => setUnlockSquad(n)} />
+      <Footer preview={preview} rules={state.rules} dirty={dirty} saving={saving} onSave={() => void save()} upgrade={upgrade} onUpgrade={(n) => setUnlockSquad(n)} onScarecrow={() => setScarecrow(true)} />
+
+      {/* RAID_SCARECROW_V1_20261218: 허수아비 시뮬레이터 (저장 전 편성으로도 바로 때려 볼 수 있어요) */}
+      {scarecrow && (
+        <RaidScarecrowSimulator
+          characters={state.characters ?? []}
+          draft={draft}
+          unlocked={unlocked}
+          rules={state.rules}
+          defaultElement={bossElement}
+          classBoard={classBoard}
+          onClose={() => setScarecrow(false)}
+        />
+      )}
 
       {/* 휴대폰: 전체 화면 편린 목록 */}
       {mobile && picker && (
@@ -725,7 +740,7 @@ export default function RaidSquadBoard({
   );
 }
 
-function Footer({ preview, rules, dirty, saving, onSave, upgrade, onUpgrade }: {
+function Footer({ preview, rules, dirty, saving, onSave, upgrade, onUpgrade, onScarecrow }: {
   preview: SquadPreview;
   rules: RaidSquadState['rules'];
   dirty: boolean;
@@ -733,6 +748,7 @@ function Footer({ preview, rules, dirty, saving, onSave, upgrade, onUpgrade }: {
   onSave: () => void;
   upgrade: { squadNo: 2 | 3; gain: number } | null;
   onUpgrade: (squadNo: 2 | 3) => void;
+  onScarecrow: () => void;
 }) {
   return (
     <div className="flex-none border-t border-white/10 bg-[#0a111d] px-3 py-2">
@@ -752,6 +768,7 @@ function Footer({ preview, rules, dirty, saving, onSave, upgrade, onUpgrade }: {
             스쿼드 합계 {formatPower(preview.squadPower)} × 보유 보너스 +{Math.round(preview.benchBonus * 100)}% (쉬는 편린 {preview.benchCount}명 · 1명당 +{Math.round(Number(rules?.bench_bonus_per ?? 0.015) * 1000) / 10}%, 최대 {Math.round(Number(rules?.bench_bonus_cap ?? 0.6) * 100)}%)
           </div>
         </div>
+        <button type="button" onClick={onScarecrow} className="flex-none rounded-card-md border border-cyan-300/60 bg-cyan-500/15 px-3 py-2.5 text-sm font-black text-cyan-50" title="허수아비 시뮬레이터">🎯 허수아비</button>
         <button type="button" disabled={saving || !dirty} onClick={onSave} className="flex-none rounded-card-md border border-yellow-300/70 bg-yellow-500/30 px-5 py-2.5 text-sm font-black text-yellow-50 disabled:opacity-50">
           {saving ? '저장 중...' : dirty ? '저장' : '저장됨'}
         </button>
