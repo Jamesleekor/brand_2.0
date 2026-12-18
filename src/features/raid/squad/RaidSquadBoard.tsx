@@ -577,7 +577,8 @@ export default function RaidSquadBoard({
       {notice && !mobile && <div className="flex-none border-b border-white/10 bg-cyan-500/5 px-3 py-1.5 text-[11px] font-bold text-cyan-100">{notice}</div>}
 
       {!mobile ? (
-        <>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {/* SQUAD_DESKTOP_SCROLL_20261218: 위 배치판과 아래 편린 목록이 한 화면처럼 같이 스크롤돼요 */}
           {/* 위: 스쿼드 탭 · 배치판 · 요약 */}
           <div className="flex-none border-b border-white/10 bg-[#121c30] px-3 py-3">
             <div className="flex items-stretch gap-4">
@@ -622,7 +623,7 @@ export default function RaidSquadBoard({
                     </>
                   )}
                 </div>
-                <ClassPassiveBoardPanel board={classBoard} standings={classStandings} loading={classBoardQuery.isLoading} />
+                <ClassPassiveBoardPanel board={classBoard} standings={classStandings} loading={classBoardQuery.isLoading} collapsible />
                 <div className="flex flex-wrap gap-1.5">
                   <button type="button" onClick={fillByPower} className="rounded border border-cyan-300/40 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-black text-cyan-100">빈칸 채우기</button>
                   <button type="button" onClick={clearSquad} className="rounded border border-white/15 bg-black/30 px-2.5 py-1.5 text-[11px] font-black text-slate-200">이 스쿼드 비우기</button>
@@ -630,12 +631,15 @@ export default function RaidSquadBoard({
               </div>
             </div>
           </div>
-          <div className="flex-none px-3 py-2">{toolbar}</div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+          <div className="sticky top-0 z-20 border-b border-white/10 bg-[#0e1626] px-3 py-2">
+            {toolbar}
+            {message && <div className={`mt-1 text-[11px] font-bold ${msgTone(message)}`}>{message.text}</div>}
+          </div>
+          <div className="px-3 pb-3 pt-2">
             <div className="mb-1 text-[11px] text-slate-400">보유 {characters.length}명 · 편린을 눌러 선택한 칸에 넣거나, 칸으로 끌어다 놓으세요. · 👊 물리 · 🪄 마법</div>
             {list(listCols)}
           </div>
-        </>
+        </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {/* 휴대폰: 가로 탭 · 작은 배치판 · 목록 — 배치판과 목록이 한 화면처럼 같이 스크롤돼요 (SQUAD_MOBILE_SCROLL_20261214) */}
