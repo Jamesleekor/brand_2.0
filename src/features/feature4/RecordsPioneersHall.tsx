@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Coins,
@@ -7,7 +8,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { HallOfGloryEntry } from '@/lib/rpc/records_history_rpc';
-import { RECORDS_TIER_ICONS_2023 } from '@/features/feature4/records_hall_assets';
+import { RECORDS_TIER_ICONS_2023, grandmasterIconForYear } from '@/features/feature4/records_hall_assets';
 
 type EmblemKind = 'MASTER' | 'CELESTIAL' | 'GRANDMASTER';
 
@@ -423,18 +424,70 @@ function VacantFirstRelic({ entry }: { entry: HallOfGloryEntry }) {
 }
 
 function GrandmasterLineage({ rows }: { rows: HallOfGloryEntry[] }) {
-  if (rows.length === 0) return null;
+  const [pickedYear, setPickedYear] = useState<number | null>(null);
+
+  // 그랜드마스터가 나온 해 + 올해. (기록이 없는 2024·2025년은 탭을 만들지 않는다)
+  const thisYear = currentSchoolYear();
+  const yearsWithRows = [...new Set(rows.map(lineageYear))].sort((a, b) => a - b);
+  const years = [...new Set([...yearsWithRows, thisYear])].sort((a, b) => a - b);
+  const latestYear = yearsWithRows[yearsWithRows.length - 1] ?? thisYear;
+  const year = pickedYear !== null && years.includes(pickedYear) ? pickedYear : latestYear;
+  const yearRows = rows.filter((entry) => lineageYear(entry) === year);
+  const nextOrder = rows.reduce((max, entry) => Math.max(max, metadataNumber(entry, 'attained_order') ?? 0), 0) + 1;
 
   return (
-    <section className="relative -mx-1 overflow-hidden rounded-[34px] border border-amber-100/30 bg-[#070812] shadow-[0_28px_76px_rgba(0,0,0,0.38),0_0_34px_rgba(229,176,91,0.09)] lg:min-h-[690px] xl:min-h-[720px]">
+    <div>
+      <div role="tablist" aria-label="그랜드마스터 계보 연도" className="mb-4 flex flex-wrap justify-center gap-2">
+        {years.map((tabYear) => {
+          const selected = tabYear === year;
+          const count = rows.filter((entry) => lineageYear(entry) === tabYear).length;
+          return (
+            <button
+              key={tabYear}
+              type="button"
+              role="tab"
+              id={`grandmaster-tab-${tabYear}`}
+              aria-selected={selected}
+              aria-controls="grandmaster-lineage-panel"
+              onClick={() => setPickedYear(tabYear)}
+              className={`grandmaster-serif inline-flex min-h-[44px] items-center gap-2 rounded-full border px-5 py-2 text-base font-extrabold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200 ${
+                selected
+                  ? 'border-amber-200/70 bg-amber-200/[0.16] text-amber-50 shadow-[0_0_20px_rgba(237,192,103,0.18)]'
+                  : 'border-amber-200/25 bg-black/20 text-amber-100/85 hover:border-amber-200/50 hover:bg-amber-100/[0.06]'
+              }`}
+            >
+              {tabYear}년
+              <span className="text-xs font-bold text-amber-200">{count > 0 ? `${count}명` : '공석'}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <GrandmasterStage year={year} rows={yearRows} nextOrder={nextOrder} totalCount={rows.length} />
+    </div>
+  );
+}
+
+function GrandmasterStage({ year, rows, nextOrder, totalCount }: {
+  year: number;
+  rows: HallOfGloryEntry[];
+  nextOrder: number;
+  totalCount: number;
+}) {
+  return (
+    <section
+      role="tabpanel"
+      id="grandmaster-lineage-panel"
+      aria-labelledby={`grandmaster-tab-${year}`}
+      className="relative -mx-1 overflow-hidden rounded-[34px] border border-amber-100/30 bg-[#070812] shadow-[0_28px_76px_rgba(0,0,0,0.38),0_0_34px_rgba(229,176,91,0.09)] lg:min-h-[690px] xl:min-h-[720px]">
       <img
         src={GRANDMASTER_LINEAGE_BG}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center lg:object-contain"
+        className={`pointer-events-none absolute inset-0 h-full w-full object-cover object-center ${rows.length > 6 ? '' : 'lg:object-contain'}`}
       />
 
-      {/* 중앙의 6개 명예석만 읽기 쉽게 눌러 주고, 좌우 네 신수는 최대한 살린다. */}
+      {/* 중앙의 명예석만 읽기 쉽게 눌러 주고, 좌우 네 신수는 최대한 살린다. */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(5,6,16,0.66)_0%,rgba(5,6,16,0.52)_36%,rgba(5,6,16,0.28)_62%,rgba(5,6,16,0.10)_82%,rgba(5,6,16,0.05)_100%)]"
@@ -452,7 +505,7 @@ function GrandmasterLineage({ rows }: { rows: HallOfGloryEntry[] }) {
         <div className="mx-auto max-w-4xl text-center">
           <div className="inline-flex items-center rounded-full border border-amber-100/28 bg-[#080914]/66 px-4 py-1.5 shadow-[0_0_20px_rgba(237,192,103,0.09)] backdrop-blur-[2px]">
             <span className="text-[10px] font-black tracking-[0.28em] text-amber-200/92 sm:text-[11px]">
-              GRANDMASTER ROLL · 2023
+              GRANDMASTER ROLL · {year}
             </span>
           </div>
           <h4
@@ -468,25 +521,43 @@ function GrandmasterLineage({ rows }: { rows: HallOfGloryEntry[] }) {
             그랜드마스터 명예의 계보
           </h4>
           <p className="grandmaster-serif mx-auto mt-2 max-w-3xl text-[12px] font-bold leading-6 text-amber-50/90 [word-break:keep-all] sm:text-sm">
-            역사에 영원히 새겨진 6명의 그랜드마스터
+            {rows.length > 0
+              ? `${year}년에 새겨진 ${rows.length}명 · 역대 ${totalCount}명의 그랜드마스터`
+              : `${year}년의 첫 이름이 새겨질 순간을 기다리고 있습니다`}
           </p>
         </div>
 
-        <div className="mx-auto mt-5 grid w-full max-w-[900px] flex-1 content-center gap-3.5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-4 lg:gap-y-4">
+        <div className="mx-auto mt-5 flex w-full max-w-[900px] flex-1 flex-wrap content-center justify-center gap-4">
           {rows.map((entry) => (
-            <GrandmasterRelic key={entry.id} entry={entry} />
+            <GrandmasterRelic key={entry.id} entry={entry} iconSrc={grandmasterIconForYear(year)} />
           ))}
+          {rows.length === 0 && <VacantGrandmasterRelic order={nextOrder} />}
         </div>
       </div>
     </section>
   );
 }
 
-function GrandmasterRelic({ entry }: { entry: HallOfGloryEntry }) {
+const GRANDMASTER_CARD_WIDTH = 'w-full sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)]';
+
+function VacantGrandmasterRelic({ order }: { order: number }) {
+  return (
+    <article className={`relative flex min-h-[244px] flex-col items-center justify-center rounded-[24px] border border-dashed border-amber-100/40 bg-[linear-gradient(180deg,rgba(18,18,27,0.54),rgba(7,8,15,0.72))] px-4 py-6 text-center backdrop-blur-[2px] sm:min-h-[250px] ${GRANDMASTER_CARD_WIDTH}`}>
+      <div className="flex h-20 w-20 items-center justify-center rounded-full border border-dashed border-amber-200/45 bg-black/20">
+        <Crown aria-hidden="true" className="h-9 w-9 text-amber-100/75" strokeWidth={1.3} />
+      </div>
+      <div className="grandmaster-serif mt-5 text-lg font-extrabold text-amber-100">{order}번째 그랜드마스터</div>
+      <p className="grandmaster-serif mt-2 text-sm font-bold text-amber-50/90 [word-break:keep-all]">아직 주인이 없는 자리</p>
+    </article>
+  );
+}
+
+function GrandmasterRelic({ entry, iconSrc }: { entry: HallOfGloryEntry; iconSrc: string }) {
   const period = displayDate(entry);
+  const order = metadataNumber(entry, 'attained_order');
 
   return (
-    <article className="grandmaster-legend-card group relative min-h-[244px] overflow-hidden rounded-[24px] border border-amber-100/32 bg-[linear-gradient(180deg,rgba(18,18,27,0.54),rgba(7,8,15,0.72))] px-3 pb-3.5 pt-2.5 text-center shadow-[0_12px_34px_rgba(0,0,0,0.28)] backdrop-blur-[2px] sm:min-h-[250px] sm:px-4 sm:pt-3">
+    <article className={`grandmaster-legend-card group relative min-h-[244px] overflow-hidden rounded-[24px] border border-amber-100/32 bg-[linear-gradient(180deg,rgba(18,18,27,0.54),rgba(7,8,15,0.72))] px-3 pb-3.5 pt-2.5 text-center shadow-[0_12px_34px_rgba(0,0,0,0.28)] backdrop-blur-[2px] sm:min-h-[250px] sm:px-4 sm:pt-3 ${GRANDMASTER_CARD_WIDTH}`}>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-[1px] rounded-[22px] border border-white/[0.045]"
@@ -501,16 +572,16 @@ function GrandmasterRelic({ entry }: { entry: HallOfGloryEntry }) {
       />
 
       <div className="relative flex h-full flex-col items-center">
-        <div className="relative flex h-[168px] w-[168px] items-center justify-center sm:h-[176px] sm:w-[176px]">
+        <div className="relative flex h-[148px] w-[148px] items-center justify-center sm:h-[152px] sm:w-[152px]">
           <div
             aria-hidden="true"
             className="grandmaster-emblem-aura absolute inset-[2px] rounded-full border border-amber-100/18 bg-[radial-gradient(circle,rgba(255,226,155,0.13),rgba(88,67,143,0.04)_45%,transparent_72%)] shadow-[0_0_32px_rgba(255,207,107,0.18),0_0_58px_rgba(105,82,180,0.10)]"
           />
           <img
-            src={RECORDS_TIER_ICONS_2023.GRAND_MASTER}
+            src={iconSrc}
             alt=""
             aria-hidden="true"
-            className="relative z-10 h-[156px] w-[156px] object-contain drop-shadow-[0_0_14px_rgba(255,218,138,0.36)] sm:h-[164px] sm:w-[164px]"
+            className="relative z-10 h-[138px] w-[138px] object-contain drop-shadow-[0_0_14px_rgba(255,218,138,0.36)] sm:h-[142px] sm:w-[142px]"
           />
         </div>
 
@@ -520,8 +591,14 @@ function GrandmasterRelic({ entry }: { entry: HallOfGloryEntry }) {
           <span className="h-px flex-1 bg-gradient-to-l from-transparent to-amber-100/38" />
         </div>
 
+        {order !== null && (
+          <div className="grandmaster-serif mt-2 whitespace-nowrap text-[13px] font-extrabold tracking-[-0.01em] text-amber-200 sm:text-sm">
+            {order}번째 그랜드마스터
+          </div>
+        )}
+
         <div
-          className="grandmaster-serif mt-2.5 whitespace-nowrap text-[1.46rem] font-extrabold leading-none tracking-[-0.035em] sm:text-[1.56rem]"
+          className="grandmaster-serif mt-2 whitespace-nowrap text-[1.46rem] font-extrabold leading-none tracking-[-0.035em] sm:text-[1.56rem]"
           style={{
             color: '#f7e9bb',
             textShadow:
@@ -531,6 +608,12 @@ function GrandmasterRelic({ entry }: { entry: HallOfGloryEntry }) {
         >
           {entry.subject_display_name}
         </div>
+
+        {entry.subject_brand_name && (
+          <div className="grandmaster-serif mt-1.5 max-w-full truncate text-xs font-bold text-amber-50/90">
+            {entry.subject_brand_name}
+          </div>
+        )}
 
         {period && (
           <div
@@ -546,6 +629,18 @@ function GrandmasterRelic({ entry }: { entry: HallOfGloryEntry }) {
       </div>
     </article>
   );
+}
+
+/** 학년도 기준: 1·2월은 아직 지난 학년도로 본다. */
+function currentSchoolYear() {
+  const now = new Date();
+  return now.getMonth() < 2 ? now.getFullYear() - 1 : now.getFullYear();
+}
+
+function lineageYear(entry: HallOfGloryEntry) {
+  if (entry.school_year != null) return entry.school_year;
+  const year = Number(entry.occurred_on?.slice(0, 4));
+  return Number.isFinite(year) && year > 0 ? year : currentSchoolYear();
 }
 
 function GlassReflections() {
