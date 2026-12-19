@@ -10,7 +10,8 @@ import './prestigeFrameSignature.css';
 export type PrestigeFrameVariant =
   | 'friend' | 'guild' | 'rankingChampion' | 'rankingPodium'
   | 'rankingElite' | 'rankingTopTen' | 'rankingStandard'
-  | 'raidLobby' | 'raidBroadcast';
+  | 'raidLobby' | 'raidBroadcast'
+  | 'rankingMobile'; // RANKING_MOBILE_V1_20261218: 휴대폰 랭킹 카드(테두리를 카드 자리 안에서만 그림)
 
 type PrestigeFrameProps = {
   border: OwnedPrestigeBorder | null | undefined;

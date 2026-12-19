@@ -1,0 +1,39 @@
+/*
+ * RANKING_MOBILE_V1_20261218 — 휴대폰 랭킹 카드의 명예 테두리.
+ * 카드마다 10px '테두리 자리'(.ranking-mobile__slot, p-2.5)가 있고, 테두리 그림이 그 자리 밖으로 나가지 않게
+ * 레일·장식 크기를 줄인다. 그림을 늘리거나 찌그러뜨리지 않고, 원래 비율 그대로 작게만 그린다.
+ */
+.prestige-composite-frame[data-prestige-variant='rankingMobile'] {
+  --prestige-rail-box: 20px;
+  --prestige-rail-h-size: 60px 20px;
+  --prestige-rail-v-size: 20px 60px;
+  --prestige-ornament-size: 46px;
+  --prestige-corner-size: 26px;
+  padding: 5px;
+  border-radius: 14px;
+}
+.prestige-composite-frame[data-prestige-variant='rankingMobile'] .prestige-composite-frame__ornament {
+  left: -8px;
+  top: -9px;
+}
+.prestige-composite-frame[data-prestige-variant='rankingMobile'] .prestige-composite-frame__corner {
+  right: -5px;
+  bottom: -5px;
+}
+
+.carcosa-frame[data-carcosa-variant='rankingMobile'] {
+  --carcosa-thickness: 8px;
+  --carcosa-moon-size: 46px;
+  --carcosa-orb-size: 28px;
+  padding: 5px;
+  border-radius: 14px;
+}
+.carcosa-frame[data-carcosa-variant='rankingMobile'] .carcosa-frame__ornament--moon { left: -8px; top: -9px; }
+.carcosa-frame[data-carcosa-variant='rankingMobile'] .carcosa-frame__ornament--orb { right: -7px; bottom: -7px; }
+
+/* 이름표 효과(빛줄기·조각 등)가 화면 옆으로 넘쳐 가로 스크롤이 생기지 않게 */
+.ranking-mobile { overflow-x: clip; }
+.prestige-composite-frame[data-prestige-kind='frost'][data-prestige-variant='rankingMobile'] .prestige-composite-frame__ornament {
+  left: -8px;
+  top: -9px;
+}

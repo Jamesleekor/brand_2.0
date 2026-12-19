@@ -389,6 +389,11 @@ function RankingList({ type, collectionMode }: { type: RankingType; collectionMo
           ? <span className="inline-block max-w-full break-keep rounded-pill border border-gold/70 bg-gold/15 px-1.5 font-black text-gold"><span className="whitespace-nowrap">⚔️ 그랜드마스터의</span>{' '}<span className="whitespace-nowrap">시련 중</span></span>
           : undefined,
         privateDetail: row.exact_bv === null ? undefined : <>내 BV {formatNumber(row.exact_bv)}</>,
+        // RANKING_MOBILE_V1_20261218: 휴대폰 화면은 '최근 7일' 설명과 숫자를 나눠서, 시련 표시는 작은 배지로
+        mobileMetricLabel: '최근 7일',
+        mobileMetricValue: <span className={row.weekly_delta >= 0 ? 'text-bv-100' : 'text-danger'}>{signedNumber(row.weekly_delta)}<span className="ml-1 text-[0.6em]">BV</span></span>,
+        mobileChip: gmTrialStudentIds.has(Number(row.student_id)) ? { short: '시련 중', long: '그랜드마스터의 시련 중' } : null,
+        mobileDetail: null,
       };
     });
 
@@ -412,6 +417,8 @@ function RankingList({ type, collectionMode }: { type: RankingType; collectionMo
     const ranks: RankingV2VisualEntry[] = board.asset_ranks.map((row) => ({
       ...visualIdentity(row),
       metric: <AssetRankDelta value={row.rank_delta} />,
+      mobileMetricLabel: '지난주 대비', // RANKING_MOBILE_V1_20261218
+      mobileMetricValue: <AssetRankDeltaValue value={row.rank_delta} />,
       detail: <span>{assetStyleLabel(row.asset_style)}</span>,
       privateDetail: row.exact_total_asset === null ? undefined : <>내 총자산 {formatNumber(row.exact_total_asset)} GOLD</>,
     }));
@@ -516,6 +523,14 @@ function AssetDistributionPanel({ buckets, selfAsset }: { buckets: RankingV2Asse
       )}
     </section>
   );
+}
+
+// RANKING_MOBILE_V1_20261218: 휴대폰 화면용 (설명 없이 숫자만)
+function AssetRankDeltaValue({ value }: { value: number | null }) {
+  if (value === null) return <span className="text-crystal-100">NEW</span>;
+  if (value > 0) return <span className="text-success">▲ {formatNumber(value)}</span>;
+  if (value < 0) return <span className="text-danger">▼ {formatNumber(Math.abs(value))}</span>;
+  return <span className="text-slate-300">-</span>;
 }
 
 function AssetRankDelta({ value }: { value: number | null }) {

@@ -9,6 +9,7 @@ import type { OwnedNameplateEffect } from '@/hooks/useNameplateEffects';
 import { cn } from '@/lib/utils/cn';
 import type { EquippedAchievementTitle } from '@/lib/rpc/achievement_a1_rpc';
 import type { Tier } from '@/types/database_types';
+import { RankingMobileBoard, type RankingMobileChip } from './RankingMobileBoard'; // RANKING_MOBILE_V1_20261218
 
 export type RankingV2VisualEntry = {
   rank: number;
@@ -28,6 +29,11 @@ export type RankingV2VisualEntry = {
   privateDetail?: ReactNode;
   groupBanner?: ReactNode;
   onClick?: () => void;
+  /** RANKING_MOBILE_V1_20261218: 휴대폰 화면 전용 (없으면 metric/detail 을 그대로 씀) */
+  mobileMetricLabel?: ReactNode;
+  mobileMetricValue?: ReactNode;
+  mobileChip?: RankingMobileChip | null;
+  mobileDetail?: ReactNode | null;
 };
 
 type Props = {
@@ -86,6 +92,35 @@ export function RankingV2Showcase({ ranks, achievementTitles, heading, beforeRan
   return (
     <div className="mx-auto max-w-6xl space-y-7 pb-8">
       {beforeRanks}
+
+      {/* RANKING_MOBILE_V1_20261218: 휴대폰은 새 화면, PC(640px 이상)는 아래 기존 화면 그대로 */}
+      <div className="sm:hidden">
+        <RankingMobileBoard
+          heading={heading}
+          achievementTitles={achievementTitles}
+          ranks={ranks.map((item) => ({
+            rank: item.rank,
+            studentId: item.studentId,
+            name: item.name,
+            isMe: item.isMe,
+            guildName: item.guildName,
+            guildLogoUrl: item.guildLogoUrl,
+            equippedCharacterUrl: item.equippedCharacterUrl,
+            characterEmoji: item.characterEmoji,
+            prestigeBorder: item.prestigeBorder,
+            nameplateEffect: item.nameplateEffect,
+            metricLabel: item.mobileMetricLabel,
+            metricValue: item.mobileMetricValue ?? item.metric,
+            chip: item.mobileChip,
+            detail: item.mobileDetail === undefined ? item.detail : item.mobileDetail,
+            privateDetail: item.privateDetail,
+            groupBanner: item.groupBanner,
+            onClick: item.onClick,
+          }))}
+        />
+      </div>
+
+      <div className="hidden space-y-7 sm:block">
 
       <section aria-labelledby="ranking-v2-hall-heading" className="pt-2">
         <SectionHeading
@@ -182,6 +217,7 @@ export function RankingV2Showcase({ ranks, achievementTitles, heading, beforeRan
           </div>
         </section>
       )}
+      </div>
     </div>
   );
 }
@@ -223,7 +259,7 @@ function IdentityMeta({
               className="max-w-full !px-2.5 !py-1.5 !text-xs sm:!text-sm"
             />
           ) : (
-            <span className="text-[11px] font-bold text-slate-300">칭호 미장착</span>
+            null /* RANKING_MOBILE_V1_20261218: 칭호가 없으면 숨김 */
           )}
         </div>
       </>
@@ -246,9 +282,7 @@ function IdentityMeta({
           className="max-w-full !px-2.5 !py-1 !text-[12px]"
         />
       ) : (
-        <span className="rounded-pill border border-line bg-bg-deep px-2.5 py-1 text-[12px] font-bold text-slate-400">
-          칭호 미장착
-        </span>
+        null /* RANKING_MOBILE_V1_20261218: 칭호가 없으면 숨김 */
       )}
     </div>
   );
@@ -350,7 +384,7 @@ function TopTenCard({ item, achievementTitle }: { item: RankingV2VisualEntry; ac
               className="max-w-full !px-2.5 !py-1 !text-[12px]"
             />
           ) : (
-            <span className="rounded-pill border border-line bg-bg-deep px-2.5 py-1 text-[12px] font-bold text-slate-400">칭호 미장착</span>
+            null /* RANKING_MOBILE_V1_20261218: 칭호가 없으면 숨김 */
           )}
           <div className="flex min-w-0 items-center gap-1.5 sm:justify-center">
             <span className="truncate text-[17px] font-black text-white sm:text-xl">{item.name}</span>

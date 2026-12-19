@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils/cn';
 import { formatNumber } from '@/lib/utils/format';
 import type { EquippedAchievementTitle } from '@/lib/rpc/achievement_a1_rpc';
 import type { Tier } from '@/types/database_types';
+import { RankingMobileBoard } from './RankingMobileBoard'; // RANKING_MOBILE_V1_20261218
 
 export type AchievementRankingEntry = {
   studentId: number;
@@ -76,6 +77,34 @@ export function AchievementRankingShowcase({ ranks, achievementTitles }: Props) 
 
   return (
     <div className="mx-auto max-w-6xl space-y-7 pb-8">
+      {/* RANKING_MOBILE_V1_20261218: 휴대폰은 새 화면, PC(640px 이상)는 아래 기존 화면 그대로 */}
+      <div className="sm:hidden">
+        <RankingMobileBoard
+          heading={{
+            eyebrow: '최상위 업적 랭킹',
+            title: '업적 명예의 전당',
+            description: '가장 많은 업적을 달성한 모험가들',
+            top10Description: '우리 반 업적 상위 10인',
+          }}
+          achievementTitles={achievementTitles}
+          ranks={ranks.map((item, index) => ({
+            rank: index + 1,
+            studentId: item.studentId,
+            name: item.name,
+            isMe: item.isMe,
+            guildName: item.guildName,
+            guildLogoUrl: item.guildLogoUrl,
+            equippedCharacterUrl: item.equippedCharacterUrl || item.profileImageUrl || null,
+            characterEmoji: item.characterEmoji,
+            prestigeBorder: item.prestigeBorder,
+            nameplateEffect: item.nameplateEffect,
+            metricLabel: '달성 업적',
+            metricValue: <span className="text-success">{formatNumber(item.value)}<span className="ml-0.5 text-[0.65em]">개</span></span>,
+          }))}
+        />
+      </div>
+
+      <div className="hidden space-y-7 sm:block">
       <section aria-labelledby="achievement-hall-heading" className="pt-2">
         <SectionHeading
           id="achievement-hall-heading"
@@ -172,6 +201,7 @@ export function AchievementRankingShowcase({ ranks, achievementTitles }: Props) 
           </div>
         </section>
       )}
+      </div>
     </div>
   );
 }
@@ -266,7 +296,7 @@ function PodiumCard({
             )}
           />
         ) : (
-          <span className="text-[8px] sm:text-[9px] font-bold italic text-slate-300">칭호 미장착</span>
+          null /* RANKING_MOBILE_V1_20261218: 칭호가 없으면 숨김 */
         )}
       </div>
 
@@ -313,7 +343,7 @@ function EliteRankCard({
             {achievementTitle?.title ? (
               <AchievementTitleBadge title={achievementTitle.title} grade={achievementTitle.grade} prominent className="max-w-full !px-2.5 !py-1 !text-[12px]" />
             ) : (
-              <span className="rounded-pill border border-line bg-bg-deep px-2.5 py-1 text-[12px] font-bold text-slate-400">칭호 미장착</span>
+              null /* RANKING_MOBILE_V1_20261218: 칭호가 없으면 숨김 */
             )}
           </div>
           <div className="mt-1.5 flex min-w-0 items-center gap-1.5">
@@ -352,7 +382,7 @@ function TopTenCard({
           {achievementTitle?.title ? (
             <AchievementTitleBadge title={achievementTitle.title} grade={achievementTitle.grade} prominent className="max-w-full !px-2.5 !py-1 !text-[12px]" />
           ) : (
-            <span className="rounded-pill border border-line bg-bg-deep px-2.5 py-1 text-[12px] font-bold text-slate-400">칭호 미장착</span>
+            null /* RANKING_MOBILE_V1_20261218: 칭호가 없으면 숨김 */
           )}
           <div className="flex min-w-0 items-center gap-1.5 sm:justify-center">
             <span className="truncate text-[17px] font-black text-white sm:text-xl">{item.name}</span>
@@ -392,7 +422,7 @@ function StandardRankRow({
             prominent
             className="max-w-full !px-2.5 !py-1 !text-[12px]"
           />
-          {!achievementTitle?.title && <span className="text-[12px] font-bold text-slate-300">칭호 미장착</span>}
+          {!achievementTitle?.title && null /* RANKING_MOBILE_V1_20261218: 칭호가 없으면 숨김 */}
         </div>
         <div className="mt-1 flex min-w-0 items-center gap-1.5">
           <span className="truncate text-base font-black text-white sm:text-lg">{item.name}</span>
