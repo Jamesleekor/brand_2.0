@@ -28,10 +28,17 @@ const ordinalWord = (n: number) => ORDINAL_WORD[n] ?? String(n);
 const countWord = (n: number) => COUNT_WORD[n] ?? String(n);
 
 const TRIALS = [
-  { numeral: 'Ⅰ', name: '기억의 시련', epithet: '이 세계의 역사를 기억한 자', from: { x: 6, y: 104 } },
-  { numeral: 'Ⅱ', name: '각인의 시련', epithet: '자신의 이름을 이 세계에 설계한 자', from: { x: 50, y: 108 } },
-  { numeral: 'Ⅲ', name: '정점의 시련', epithet: '마지막 일주일, 모두의 위에 선 자', from: { x: 94, y: 104 } },
+  // rgb: 시련마다 고유한 빛깔 (기억=달빛 은청, 각인=자수정, 정점=태양 금빛)
+  { numeral: 'Ⅰ', name: '기억의 시련', epithet: '이 세계의 역사를 기억한 자', from: { x: 6, y: 104 }, rgb: [176, 208, 255] },
+  { numeral: 'Ⅱ', name: '각인의 시련', epithet: '자신의 이름을 이 세계에 설계한 자', from: { x: 50, y: 108 }, rgb: [200, 158, 255] },
+  { numeral: 'Ⅲ', name: '정점의 시련', epithet: '마지막 일주일, 모두의 위에 선 자', from: { x: 94, y: 104 }, rgb: [255, 212, 112] },
 ] as const;
+
+// 선대가 한 명씩 강림하는 간격 (초)
+const LINEAGE_FIRST_S = 1.3;
+const LINEAGE_STEP_S = 0.6;
+const ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ', 'Ⅺ', 'Ⅻ'];
+const romanNumeral = (n: number) => ROMAN[n] ?? String(n);
 
 const TRIAL_STEP_MS = 1500;
 const FLASH_MS = 700;
@@ -46,9 +53,11 @@ function engraveWords(text: string): Array<{ chars: Array<{ ch: string; index: n
   }));
 }
 
-function slotPosition(index: number, total: number): { x: number; y: number } {
+function slotPosition(index: number, total: number, narrow = false): { x: number; y: number } {
   const t = total <= 1 ? 0.5 : index / (total - 1);
-  return { x: 9 + 82 * t, y: 25 - Math.sin(Math.PI * t) * 11 };
+  // 좁은 세로 화면(휴대폰)에서는 위아래로 엇갈려 배치해 이름이 겹치지 않게 한다
+  if (narrow) return { x: 9 + 82 * t, y: 17 - Math.sin(Math.PI * t) * 4 + (index % 2 === 1 ? 8 : 0) };
+  return { x: 9 + 82 * t, y: 23 - Math.sin(Math.PI * t) * 9 };
 }
 
 function yearOf(payload: GmAscensionPayload): number {
@@ -120,12 +129,19 @@ function AscensionRun({
     [payload.lineage, ordinal],
   );
   const totalSlots = lineage.length + 1;
-  const newSlot = slotPosition(totalSlots - 1, totalSlots);
+  const narrow = viewport.w < 640;
+  const newSlot = slotPosition(totalSlots - 1, totalSlots, narrow);
   const year = yearOf(payload);
   const emblemUrl = grandmasterIconForYear(year);
   const achievementName = payload.inscription?.name?.replace(/[「」]/g, '').trim() || null;
   const quote = payload.inscription?.origin_quote?.trim() || null;
   const condition = payload.inscription?.condition?.trim() || null;
+
+  // 휘장 이미지를 문 화면에서 미리 받아 둔다 (선대가 강림할 때 빈칸으로 보이지 않게)
+  useEffect(() => {
+    const urls = new Set([emblemUrl, ...lineage.map((e) => grandmasterIconForYear(e.year ?? 2023))]);
+    urls.forEach((url) => { const img = new Image(); img.src = url; });
+  }, [emblemUrl, lineage]);
 
   const clearTimers = useCallback(() => {
     timers.current.forEach((id) => window.clearTimeout(id));
@@ -139,7 +155,7 @@ function AscensionRun({
 
   const begin = () => {
     clearTimers();
-    const lineageMs = 1600 + lineage.length * 380 + 2000;
+    const lineageMs = Math.round((LINEAGE_FIRST_S + lineage.length * LINEAGE_STEP_S) * 1000) + 2600;
     const trialsStart = lineageMs;
     const flashStart = trialsStart + TRIALS.length * TRIAL_STEP_MS + 300;
     const crownStart = flashStart + FLASH_MS;
@@ -191,7 +207,7 @@ function AscensionRun({
       aria-modal="true"
       aria-label={`${ordinalWord(ordinal)} 번째 그랜드마스터 전직 연출`}
     >
-      <div className={`${styles.bg} ${phase !== 'gate' ? styles.bgOn : ''} ${phase === 'crown' || phase === 'finale' ? styles.bgBright : ''}`} />
+      <div className={`${styles.bg} ${phase !== 'gate' ? styles.bgOn : ''} ${phase === 'crown' || phase === 'finale' || (phase === 'trials' && charge >= 2) ? styles.bgBright : ''}`} />
       <EmberField burstKey={burstKey} reduced={reduced} intense={phase !== 'gate'} />
       <div className={styles.vignette} />
 
@@ -246,47 +262,116 @@ function AscensionRun({
             exit={{ opacity: 0, y: -40, transition: { duration: 0.5 } }}
             transition={{ duration: 0.8 }}
           >
+            {/* 계보 제목 */}
+            <motion.div
+              className={styles.lineageTitle}
+              initial={{ opacity: 0, letterSpacing: '1em' }}
+              animate={{ opacity: 1, letterSpacing: '0.55em' }}
+              transition={{ delay: phase === 'lineage' ? 0.4 : 0.2, duration: 1.4, ease: 'easeOut' }}
+            >
+              그랜드마스터의 계보
+            </motion.div>
+
+            {/* 별자리 선: 선대끼리 이어지고, 마지막에 새 그랜드마스터가 이어진다 */}
+            <svg
+              className={styles.constellation}
+              width={viewport.w}
+              height={viewport.h}
+              viewBox={`0 0 ${viewport.w} ${viewport.h}`}
+              aria-hidden
+            >
+              {lineage.slice(1).map((entry, k) => {
+                const a = slotPosition(k, totalSlots, narrow);
+                const b = slotPosition(k + 1, totalSlots, narrow);
+                return (
+                  <motion.line
+                    key={`link-${entry.order}`}
+                    className={styles.constellationLine}
+                    x1={(a.x / 100) * viewport.w} y1={(a.y / 100) * viewport.h}
+                    x2={(b.x / 100) * viewport.w} y2={(b.y / 100) * viewport.h}
+                    initial={phase === 'finale' ? false : { pathLength: 0, opacity: 0 }}
+                    animate={{ pathLength: 1, opacity: 1 }}
+                    transition={{ delay: phase === 'lineage' ? LINEAGE_FIRST_S + (k + 1) * LINEAGE_STEP_S : 0, duration: 0.6, ease: 'easeOut' }}
+                  />
+                );
+              })}
+              {lineage.length > 0 && (() => {
+                const a = slotPosition(lineage.length - 1, totalSlots, narrow);
+                const line = {
+                  x1: (a.x / 100) * viewport.w, y1: (a.y / 100) * viewport.h,
+                  x2: (newSlot.x / 100) * viewport.w, y2: (newSlot.y / 100) * viewport.h,
+                };
+                return phase === 'finale' ? (
+                  <motion.line
+                    key="link-new"
+                    className={styles.constellationNew}
+                    {...line}
+                    initial={{ pathLength: 0 }}
+                    animate={{ pathLength: 1 }}
+                    transition={{ delay: 0.5, duration: 1.1, ease: 'easeInOut' }}
+                  />
+                ) : (
+                  <motion.line
+                    key="link-pending"
+                    className={styles.constellationPending}
+                    {...line}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: phase === 'lineage' ? LINEAGE_FIRST_S + lineage.length * LINEAGE_STEP_S : 0, duration: 0.8 }}
+                  />
+                );
+              })()}
+            </svg>
+
+            {/* 선대 그랜드마스터 — 각자 그 시대의 휘장으로 */}
             {lineage.map((entry, i) => {
-              const pos = slotPosition(i, totalSlots);
+              const pos = slotPosition(i, totalSlots, narrow);
+              const arriving = phase === 'lineage';
+              const delay = arriving ? LINEAGE_FIRST_S + i * LINEAGE_STEP_S : 0;
               return (
                 <motion.div
                   key={`${entry.order}-${entry.name}`}
-                  className={styles.star}
+                  className={styles.legend}
                   style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-                  initial={phase === 'finale' ? false : { opacity: 0, scale: 0.2 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: phase === 'lineage' ? 1.2 + i * 0.38 : 0, duration: 0.7, ease: 'easeOut' }}
+                  initial={phase === 'finale' ? false : { opacity: 0, scale: 1.7, filter: 'blur(10px)' }}
+                  animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+                  transition={{ delay, duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
                 >
-                  <div className={styles.starCore} />
-                  <div className={styles.starLabel}>
-                    <div className={styles.starName}>{entry.name}</div>
-                    {entry.year && <div className={styles.starYear}>{entry.year}</div>}
+                  <div className={styles.legendHalo} style={{ animationDelay: `${-i * 0.8}s` }} />
+                  {arriving && <div className={styles.legendArrival} style={{ animationDelay: `${delay + 0.15}s` }} />}
+                  <img className={styles.legendEmblem} src={grandmasterIconForYear(entry.year ?? 2023)} alt="" draggable={false} />
+                  <div className={styles.legendLabel}>
+                    <div className={styles.legendName}>{entry.name}</div>
+                    <div className={styles.legendMeta}>{romanNumeral(entry.order)}{entry.year ? ` · ${entry.year}` : ''}</div>
                   </div>
                 </motion.div>
               );
             })}
 
-            <div className={styles.star} style={{ left: `${newSlot.x}%`, top: `${newSlot.y}%` }}>
+            {/* 새 그랜드마스터의 자리 */}
+            <div className={`${styles.legend} ${styles.legendNew}`} style={{ left: `${newSlot.x}%`, top: `${newSlot.y}%` }}>
               {phase === 'finale' ? (
                 <motion.div
+                  style={{ position: 'absolute', inset: 0 }}
                   initial={{ scale: 0.3, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
-                  transition={{ duration: 1, ease: 'easeOut' }}
-                  style={{ position: 'relative', display: 'grid', placeItems: 'center' }}
+                  transition={{ delay: 1.3, duration: 1, ease: [0.16, 1, 0.3, 1] }}
                 >
-                  <div className={styles.starNewRays} />
-                  <div className={styles.starNew} />
-                  <div className={styles.starLabel} style={{ top: 'calc(100% + 10px)' }}>
-                    <div className={styles.starNewName}>{name}</div>
-                    <div className={styles.starYear}>{year}</div>
+                  <div className={styles.legendNewRays} />
+                  <div className={styles.legendHalo} />
+                  <div className={styles.legendArrival} style={{ animationDelay: '1.4s' }} />
+                  <img className={styles.legendEmblem} src={emblemUrl} alt="" draggable={false} />
+                  <div className={styles.legendLabel}>
+                    <div className={styles.legendName}>{name}</div>
+                    <div className={styles.legendMeta}>{romanNumeral(ordinal)} · {year}</div>
                   </div>
                 </motion.div>
               ) : (
                 <motion.div
                   initial={{ opacity: 0, scale: 0.4 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 1.2 + lineage.length * 0.38 + 0.3, duration: 0.8 }}
-                  className={`${styles.slotEmpty} ${charge >= 3 ? styles.slotCharge3 : charge === 2 ? styles.slotCharge2 : charge === 1 ? styles.slotCharge1 : ''}`}
+                  transition={{ delay: phase === 'lineage' ? LINEAGE_FIRST_S + lineage.length * LINEAGE_STEP_S + 0.3 : 0, duration: 0.8 }}
+                  className={`${styles.slotLegend} ${charge >= 3 ? styles.slotCharge3 : charge === 2 ? styles.slotCharge2 : charge === 1 ? styles.slotCharge1 : ''}`}
                 >
                   {charge < 3 ? '?' : ''}
                 </motion.div>
@@ -313,7 +398,7 @@ function AscensionRun({
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ delay: 1.6 + lineage.length * 0.38, duration: 0.9 }}
+              transition={{ delay: LINEAGE_FIRST_S + lineage.length * LINEAGE_STEP_S + 0.6, duration: 0.9 }}
               style={{ marginTop: '0.6em', fontSize: '0.82em' }}
             >
               그리고 오늘, <em>{ordinalWord(ordinal)} 번째 자리</em>가 깨어납니다.
@@ -324,43 +409,21 @@ function AscensionRun({
 
       {/* ---------------- 세 개의 시련 ---------------- */}
       {phase === 'trials' && (
-        <svg
-          className={styles.beams}
-          width={viewport.w}
-          height={viewport.h}
-          viewBox={`0 0 ${viewport.w} ${viewport.h}`}
-          aria-hidden
-        >
-          {TRIALS.map((trial, i) => {
-            if (i > trialStep) return null;
-            // 화면 픽셀 좌표로 곡선을 그린다 (화면 비율이 달라도 선이 끊기지 않게)
-            const sx = (trial.from.x / 100) * viewport.w;
-            const sy = (trial.from.y / 100) * viewport.h;
-            const tx = (newSlot.x / 100) * viewport.w;
-            const ty = (newSlot.y / 100) * viewport.h;
-            const cx = (sx + tx) / 2 - (i - 1) * viewport.w * 0.12;
-            const cy = Math.min(sy, ty) + viewport.h * 0.32;
-            const d = `M ${sx} ${sy} Q ${cx} ${cy} ${tx} ${ty}`;
-            return (
-              <g key={trial.name}>
-                <motion.path
-                  d={d}
-                  className={styles.beamGlow}
-                  initial={{ pathLength: 0, opacity: 0.95 }}
-                  animate={{ pathLength: 1, opacity: i < charge ? 0.22 : 0.95 }}
-                  transition={{ pathLength: { duration: 1.05, ease: 'easeIn' }, opacity: { duration: 0.6 } }}
-                />
-                <motion.path
-                  d={d}
-                  className={styles.beamCore}
-                  initial={{ pathLength: 0, opacity: 1 }}
-                  animate={{ pathLength: 1, opacity: i < charge ? 0.3 : 1 }}
-                  transition={{ pathLength: { duration: 1.05, ease: 'easeIn' }, opacity: { duration: 0.6 } }}
-                />
-              </g>
-            );
-          })}
-        </svg>
+        <>
+          {/* 하늘에서 내려오는 빛기둥 — 시련의 빛이 모일수록 굵고 밝아진다 */}
+          <div
+            className={styles.pillar}
+            data-charge={charge}
+            style={{ left: `${newSlot.x}%`, height: `calc(${newSlot.y}% + clamp(30px, 3.6vw, 76px))` }}
+            aria-hidden
+          />
+          <TrialLightField
+            launched={trialStep + 1}
+            viewport={viewport}
+            target={{ x: (newSlot.x / 100) * viewport.w, y: (newSlot.y / 100) * viewport.h }}
+            reduced={reduced}
+          />
+        </>
       )}
       <AnimatePresence mode="wait">
         {phase === 'trials' && trialStep >= 0 && (
@@ -372,7 +435,7 @@ function AscensionRun({
             exit={{ opacity: 0, scale: 1.04, filter: 'blur(6px)', transition: { duration: 0.28 } }}
             transition={{ duration: 0.45, ease: 'easeOut' }}
           >
-            <div className={styles.trialNumeral}>{TRIALS[trialStep].numeral}</div>
+            <div className={styles.trialNumeral} style={{ color: `rgb(${TRIALS[trialStep].rgb.join(',')})` }}>{TRIALS[trialStep].numeral}</div>
             <div className={styles.trialName}>{TRIALS[trialStep].name}</div>
             <div className={styles.trialEpithet}>{TRIALS[trialStep].epithet}</div>
           </motion.div>
@@ -552,6 +615,219 @@ function AscensionRun({
       )}
     </div>
   );
+}
+
+// =====================================================================
+// 세 개의 시련 — 빛의 혼(혜성)이 새 그랜드마스터의 자리로 날아든다
+//  · 긴 꼬리 + 빛나는 머리 + 십자 섬광 + 흩날리는 빛가루
+//  · 도착하면 충격파 고리와 빛 폭발, 지나온 길은 잠시 은은하게 남는다
+// =====================================================================
+const COMET_FLIGHT_MS = 1050;
+
+interface Spark {
+  x: number; y: number; vx: number; vy: number;
+  life: number; max: number; size: number; rgb: readonly number[];
+}
+
+function rgba(rgb: readonly number[], a: number, white = 0): string {
+  const m = (c: number) => Math.round(c + (255 - c) * white);
+  return `rgba(${m(rgb[0])},${m(rgb[1])},${m(rgb[2])},${Math.max(0, Math.min(1, a))})`;
+}
+
+function TrialLightField({ launched, viewport, target, reduced }: {
+  launched: number;
+  viewport: { w: number; h: number };
+  target: { x: number; y: number };
+  reduced: boolean;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const launchedRef = useRef(launched);
+  launchedRef.current = launched;
+  const geomRef = useRef({ viewport, target });
+  geomRef.current = { viewport, target };
+
+  useEffect(() => {
+    if (reduced) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    let w = 0;
+    let h = 0;
+    const resize = () => {
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const starts: number[] = [];
+    const arrived: boolean[] = [];
+    const rings: Array<{ t0: number; rgb: readonly number[] }> = [];
+    const sparks: Spark[] = [];
+
+    const curve = (i: number, t: number) => {
+      const { viewport: v, target: tg } = geomRef.current;
+      const tr = TRIALS[i];
+      const sx = (tr.from.x / 100) * v.w;
+      const sy = (tr.from.y / 100) * v.h;
+      const cx = (sx + tg.x) / 2 - (i - 1) * v.w * 0.12;
+      const cy = Math.min(sy, tg.y) + v.h * 0.32;
+      const u = 1 - t;
+      return { x: u * u * sx + 2 * u * t * cx + t * t * tg.x, y: u * u * sy + 2 * u * t * cy + t * t * tg.y };
+    };
+    const ease = (e: number) => 0.3 * e + 0.7 * e * e; // 점점 빨라지며 꽂힌다
+    const circle = (x: number, y: number, r: number) => {
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(0.1, r), 0, Math.PI * 2);
+      ctx.fill();
+    };
+    // 곡선의 일부(t0~t1)를 한 번의 획으로 그린다
+    const strokeCurve = (i: number, t0: number, t1: number, width: number, style: string) => {
+      if (t1 - t0 <= 0.001) return;
+      const steps = Math.max(8, Math.ceil((t1 - t0) * 120));
+      ctx.beginPath();
+      for (let k = 0; k <= steps; k++) {
+        const p = curve(i, t0 + ((t1 - t0) * k) / steps);
+        if (k === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.lineWidth = width;
+      ctx.strokeStyle = style;
+      ctx.stroke();
+    };
+
+    let raf = 0;
+    const loop = (now: number) => {
+      while (starts.length < launchedRef.current) { starts.push(now); arrived.push(false); }
+      const scale = Math.max(0.6, Math.min(1.6, Math.min(w, h) / 760));
+      const tg = geomRef.current.target;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'lighter';
+
+      starts.forEach((s, i) => {
+        const rgb = TRIALS[i].rgb;
+        const el = (now - s) / COMET_FLIGHT_MS;
+        if (el < 1) {
+          const t = ease(el);
+          // 꼬리: 길이가 다른 빛줄기를 여러 겹 겹쳐 머리 쪽이 가장 굵고 밝게 (끊김 없는 연속 획)
+          const L = 0.46;
+          const K = 9;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          for (let j = 0; j < K; j++) {
+            const q = j / (K - 1); // 0 = 가장 긴 겹, 1 = 머리 바로 뒤 짧은 겹
+            strokeCurve(i, Math.max(0, t - L * (1 - q * 0.85)), t, (4 + 46 * Math.pow(q, 1.6)) * scale, rgba(rgb, 0.075));
+          }
+          for (let j = 0; j < K; j++) {
+            const q = j / (K - 1);
+            strokeCurve(i, Math.max(0, t - L * 0.8 * (1 - q * 0.85)), t, (1 + 8 * Math.pow(q, 1.6)) * scale, rgba(rgb, 0.28, 0.7));
+          }
+          // 머리: 둥근 광휘 + 십자 섬광
+          const p = curve(i, t);
+          const R = 100 * scale;
+          const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
+          g.addColorStop(0, 'rgba(255,255,255,0.95)');
+          g.addColorStop(0.12, rgba(rgb, 0.85, 0.6));
+          g.addColorStop(0.4, rgba(rgb, 0.25));
+          g.addColorStop(1, rgba(rgb, 0));
+          ctx.fillStyle = g;
+          circle(p.x, p.y, R);
+          const flare = 110 * scale;
+          const lg = ctx.createLinearGradient(p.x - flare, p.y, p.x + flare, p.y);
+          lg.addColorStop(0, rgba(rgb, 0));
+          lg.addColorStop(0.5, 'rgba(255,255,255,0.75)');
+          lg.addColorStop(1, rgba(rgb, 0));
+          ctx.fillStyle = lg;
+          ctx.fillRect(p.x - flare, p.y - 1.2 * scale, flare * 2, 2.4 * scale);
+          const vg = ctx.createLinearGradient(p.x, p.y - flare * 0.7, p.x, p.y + flare * 0.7);
+          vg.addColorStop(0, rgba(rgb, 0));
+          vg.addColorStop(0.5, 'rgba(255,255,255,0.6)');
+          vg.addColorStop(1, rgba(rgb, 0));
+          ctx.fillStyle = vg;
+          ctx.fillRect(p.x - 1 * scale, p.y - flare * 0.7, 2 * scale, flare * 1.4);
+          // 흩날리는 빛가루
+          for (let n = 0; n < 2; n++) {
+            sparks.push({
+              x: p.x + (Math.random() - 0.5) * 12 * scale, y: p.y + (Math.random() - 0.5) * 12 * scale,
+              vx: (Math.random() - 0.5) * 1.2, vy: (Math.random() - 0.5) * 1.2 - 0.2,
+              life: 0, max: 35 + Math.random() * 45, size: (0.5 + Math.random() * 1.1) * scale, rgb,
+            });
+          }
+        } else {
+          if (!arrived[i]) {
+            arrived[i] = true;
+            rings.push({ t0: now, rgb });
+            for (let n = 0; n < 70; n++) {
+              const ang = Math.random() * Math.PI * 2;
+              const sp = (1.5 + Math.random() * 7) * scale;
+              sparks.push({
+                x: tg.x, y: tg.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+                life: 0, max: 40 + Math.random() * 45, size: (0.6 + Math.random() * 1.3) * scale, rgb,
+              });
+            }
+          }
+          // 지나온 길의 잔광 (한 획으로 은은하게)
+          const fade = Math.exp(-(now - s - COMET_FLIGHT_MS) / 1500);
+          if (fade > 0.03) {
+            ctx.lineCap = 'round';
+            strokeCurve(i, 0, 1, 16 * scale, rgba(rgb, 0.06 * fade));
+            strokeCurve(i, 0.35, 1, 6 * scale, rgba(rgb, 0.12 * fade, 0.3));
+            strokeCurve(i, 0.55, 1, 1.4 * scale, rgba(rgb, 0.5 * fade, 0.7));
+          }
+        }
+      });
+
+      // 도착 충격파
+      for (let r = rings.length - 1; r >= 0; r--) {
+        const age = (now - rings[r].t0) / 950;
+        if (age >= 1) { rings.splice(r, 1); continue; }
+        const rad = (18 + 240 * (1 - Math.pow(1 - age, 3))) * scale;
+        ctx.lineWidth = 16 * scale;
+        ctx.strokeStyle = rgba(rings[r].rgb, (1 - age) * 0.28);
+        ctx.beginPath(); ctx.arc(tg.x, tg.y, rad, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 2.4 * scale;
+        ctx.strokeStyle = rgba(rings[r].rgb, (1 - age) * 0.95, 0.7);
+        ctx.beginPath(); ctx.arc(tg.x, tg.y, rad, 0, Math.PI * 2); ctx.stroke();
+        const core = ctx.createRadialGradient(tg.x, tg.y, 0, tg.x, tg.y, 120 * scale);
+        core.addColorStop(0, `rgba(255,255,255,${(1 - age) * 0.9})`);
+        core.addColorStop(0.3, rgba(rings[r].rgb, (1 - age) * 0.45, 0.4));
+        core.addColorStop(1, rgba(rings[r].rgb, 0));
+        ctx.fillStyle = core;
+        circle(tg.x, tg.y, 120 * scale);
+      }
+
+      // 빛가루
+      for (let n = sparks.length - 1; n >= 0; n--) {
+        const sp = sparks[n];
+        sp.life += 1;
+        sp.x += sp.vx; sp.y += sp.vy;
+        sp.vx *= 0.955; sp.vy = sp.vy * 0.955 - 0.01;
+        const t = sp.life / sp.max;
+        if (t >= 1) { sparks.splice(n, 1); continue; }
+        const a = Math.sin(Math.PI * t) * (0.65 + 0.35 * Math.sin(sp.life * 0.6 + n));
+        ctx.fillStyle = rgba(sp.rgb, a * 0.12);
+        circle(sp.x, sp.y, sp.size * 2.4);
+        ctx.fillStyle = rgba(sp.rgb, a, 0.75);
+        circle(sp.x, sp.y, sp.size);
+      }
+
+      ctx.globalCompositeOperation = 'source-over';
+      raf = window.requestAnimationFrame(loop);
+    };
+    raf = window.requestAnimationFrame(loop);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+    };
+  }, [reduced]);
+
+  if (reduced) return null;
+  return <canvas ref={canvasRef} className={styles.particles} aria-hidden />;
 }
 
 // =====================================================================

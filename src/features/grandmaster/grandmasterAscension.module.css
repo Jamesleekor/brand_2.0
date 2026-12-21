@@ -182,9 +182,9 @@
   animation: ringPulse 1.6s ease-in-out infinite;
   transition: box-shadow .5s ease, background .5s ease;
 }
-.slotCharge1 { box-shadow: 0 0 18px rgba(244, 212, 136, .4); background: rgba(244, 212, 136, .1); }
-.slotCharge2 { box-shadow: 0 0 34px rgba(244, 212, 136, .6); background: rgba(244, 212, 136, .22); }
-.slotCharge3 { box-shadow: 0 0 60px rgba(255, 241, 196, .95); background: rgba(255, 241, 196, .5); }
+.slotCharge1 { box-shadow: 0 0 28px rgba(255, 241, 196, .6), inset 0 0 18px rgba(255, 241, 196, .35); background: rgba(255, 241, 196, .14); }
+.slotCharge2 { box-shadow: 0 0 52px rgba(255, 241, 196, .8), inset 0 0 26px rgba(255, 241, 196, .5); background: rgba(255, 241, 196, .3); }
+.slotCharge3 { box-shadow: 0 0 90px rgba(255, 255, 255, 1), 0 0 160px rgba(255, 241, 196, .8), inset 0 0 30px #fff; background: rgba(255, 250, 235, .85); border-color: #fff; }
 .starNew {
   width: clamp(18px, 2.6vmin, 26px);
   aspect-ratio: 1;
@@ -205,6 +205,144 @@
   animation: spin 18s linear infinite;
 }
 .starNewName { font-size: clamp(13px, 1.8vw, 18px); font-weight: 900; color: var(--gold-hi); text-shadow: 0 0 12px rgba(244,212,136,.6), 0 1px 6px #000; }
+
+/* ---------- 선대 그랜드마스터: 전설의 별자리 ---------- */
+.lineageTitle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: max(2.6%, 14px);
+  text-align: center;
+  font-size: clamp(11px, 1.05vw, 17px);
+  font-weight: 900;
+  letter-spacing: .55em;
+  padding-left: .55em;
+  color: var(--gold);
+  text-shadow: 0 0 14px rgba(244, 212, 136, .5), 0 1px 6px #000;
+}
+.lineageTitle::before,
+.lineageTitle::after {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: clamp(24px, 6vw, 120px);
+  height: 1px;
+  margin: 0 .9em;
+  background: linear-gradient(90deg, transparent, rgba(244, 212, 136, .8));
+}
+.lineageTitle::after { background: linear-gradient(90deg, rgba(244, 212, 136, .8), transparent); }
+.constellation { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.constellationLine { stroke: rgba(244, 212, 136, .55); stroke-width: 1.4; fill: none; filter: drop-shadow(0 0 4px rgba(244, 212, 136, .7)); }
+.constellationPending { stroke: rgba(244, 212, 136, .35); stroke-width: 1.2; stroke-dasharray: 3 7; fill: none; }
+.constellationNew { stroke: rgba(255, 241, 196, .95); stroke-width: 2.2; fill: none; filter: drop-shadow(0 0 7px rgba(255, 241, 196, .95)); }
+
+.legend {
+  position: absolute;
+  width: var(--legend-size);
+  height: var(--legend-size);
+  margin-left: calc(var(--legend-size) / -2);
+  margin-top: calc(var(--legend-size) / -2);
+  --legend-size: clamp(40px, 5.2vw, 108px);
+}
+.legendHalo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 210%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 241, 196, .5) 0%, rgba(244, 212, 136, .24) 24%, rgba(143, 123, 255, .16) 44%, transparent 68%);
+  animation: legendBreath 5.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes legendBreath { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+.legendArrival {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 241, 196, .9);
+  box-shadow: 0 0 24px rgba(255, 241, 196, .8);
+  transform: translate(-50%, -50%) scale(.6);
+  opacity: 0;
+  animation: legendArrival 1.3s ease-out both;
+  pointer-events: none;
+}
+@keyframes legendArrival {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(.6); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.6); }
+}
+.legendEmblem {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 10px rgba(244, 212, 136, .55)) drop-shadow(0 4px 10px rgba(0, 0, 0, .7));
+}
+.legendLabel {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + clamp(4px, .6vw, 10px));
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-align: center;
+  line-height: 1.2;
+}
+.legendName {
+  font-size: clamp(12px, 1.3vw, 24px);
+  font-weight: 900;
+  letter-spacing: .06em;
+  background: linear-gradient(180deg, #ffffff 0%, var(--gold-hi) 45%, var(--gold) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 8px rgba(244, 212, 136, .45)) drop-shadow(0 1px 3px #000);
+}
+.legendMeta {
+  margin-top: 2px;
+  font-size: clamp(9px, .78vw, 14px);
+  font-weight: 700;
+  letter-spacing: .22em;
+  padding-left: .22em;
+  color: var(--gold);
+  opacity: .9;
+  text-shadow: 0 1px 4px #000;
+}
+.legendNew { --legend-size: clamp(52px, 6.8vw, 140px); }
+.legendNew .legendHalo {
+  width: 260%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .7) 0%, rgba(255, 241, 196, .45) 22%, rgba(244, 212, 136, .25) 42%, rgba(143, 123, 255, .18) 56%, transparent 72%);
+}
+.legendNewRays {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 300%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(from 0deg, rgba(255, 241, 196, .5) 0deg 2deg, transparent 2deg 22deg);
+  -webkit-mask: radial-gradient(circle, #000 0%, transparent 66%);
+  mask: radial-gradient(circle, #000 0%, transparent 66%);
+  animation: spin 24s linear infinite;
+  pointer-events: none;
+}
+.legendNew .legendName { font-size: clamp(14px, 1.6vw, 30px); }
+.slotLegend {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(244, 212, 136, .75);
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  font-size: clamp(14px, 1.6vw, 30px);
+  font-weight: 900;
+  animation: ringPulse 1.6s ease-in-out infinite;
+  transition: box-shadow .5s ease, background .5s ease;
+}
 
 /* ---------- 중앙 자막 ---------- */
 .caption {
@@ -229,6 +367,44 @@
 .beams { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
 .beamGlow { stroke: rgba(244, 212, 136, .32); stroke-width: 12; fill: none; stroke-linecap: round; }
 .beamCore { stroke: #fff6d8; stroke-width: 2.4; fill: none; stroke-linecap: round; }
+/* 하늘에서 새 그랜드마스터의 자리로 내려오는 빛기둥 */
+.pillar {
+  position: absolute;
+  top: 0;
+  width: clamp(60px, 7vw, 150px);
+  transform: translateX(-50%);
+  pointer-events: none;
+  opacity: .2;
+  transition: opacity .8s ease, width .8s ease;
+  background: linear-gradient(180deg, rgba(255, 250, 235, .05) 0%, rgba(255, 241, 196, .32) 30%, rgba(255, 241, 196, .7) 70%, rgba(255, 255, 255, 1) 82%, rgba(255, 255, 255, 0) 100%);
+  -webkit-mask: linear-gradient(90deg, transparent 0%, #000 38%, #000 62%, transparent 100%);
+  mask: linear-gradient(90deg, transparent 0%, #000 38%, #000 62%, transparent 100%);
+  mix-blend-mode: screen;
+  overflow: hidden;
+}
+.pillar::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 14%;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .1) 0%, rgba(255, 255, 255, .85) 68%, #fff 82%, rgba(255, 255, 255, 0) 100%);
+  filter: blur(2px);
+}
+.pillar::after {
+  content: '';
+  position: absolute;
+  inset: -40px 0 0;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0) 0 22px, rgba(255, 255, 255, .22) 22px 24px);
+  animation: pillarFlow 1.1s linear infinite;
+}
+@keyframes pillarFlow { from { transform: translateY(0); } to { transform: translateY(24px); } }
+.pillar[data-charge='1'] { opacity: .6; }
+.pillar[data-charge='2'] { opacity: .85; width: clamp(84px, 10vw, 220px); }
+.pillar[data-charge='3'] { opacity: 1; width: clamp(120px, 15vw, 310px); }
+
 .trialCard {
   position: absolute;
   left: 0;
@@ -500,5 +676,18 @@
 .previewBar button[data-active='true'] { background: #ffe1da; color: #3c1010; }
 
 @media (prefers-reduced-motion: reduce) {
-  .bg, .gateRing, .gateRing::before, .gateRing::after, .emblemRays, .starNewRays, .gateButton, .slotEmpty { animation: none; }
+  .bg, .gateRing, .gateRing::before, .gateRing::after, .emblemRays, .starNewRays, .gateButton, .slotEmpty,
+  .legendHalo, .legendNewRays, .slotLegend, .pillar::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 14%;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .1) 0%, rgba(255, 255, 255, .85) 68%, #fff 82%, rgba(255, 255, 255, 0) 100%);
+  filter: blur(2px);
+}
+.pillar::after { animation: none; }
+  .legendArrival { display: none; }
 }
