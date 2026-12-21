@@ -13,6 +13,7 @@ import { useAuthStore } from '@/stores/auth_store';
 import { FontThemeProvider } from '@/features/font/FontThemeProvider';
 import { StudentPresenceTracker } from '@/features/presence/StudentPresenceTracker';
 import { PeerReviewEnforcementGate } from '@/features/guild/PeerReviewEnforcementGate';
+import { GrandmasterAscensionHost } from '@/features/grandmaster/GrandmasterAscensionHost'; // GM_ASCENSION_CINEMATIC_20261221
 import { supabase } from '@/lib/supabase/client';
 
 // =====================================================================
@@ -75,6 +76,7 @@ export function ProtectedRoute({ children, requireTeacher = false }: ProtectedRo
     return <FontThemeProvider supabase={supabase} studentId={context.studentId}>
         <StudentPresenceTracker>
           <PeerReviewEnforcementGate>{children}</PeerReviewEnforcementGate>
+          <GrandmasterAscensionHost />
         </StudentPresenceTracker>
       </FontThemeProvider>;
   }

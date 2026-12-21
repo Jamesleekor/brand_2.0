@@ -21,6 +21,9 @@ import {
   type TeacherGmBoard,
   type TeacherGmTrial,
 } from '@/lib/rpc/grandmaster_trial_rpc';
+// GM_ASCENSION_CINEMATIC_20261221 — 전직 공통 연출 미리보기
+import type { GmAscensionPayload } from '@/lib/rpc/grandmaster_trial_rpc';
+import { GrandmasterAscension, type GmAscensionPerspective } from '@/features/grandmaster/GrandmasterAscension';
 
 const SET_NUMBERS = Array.from({ length: 14 }, (_, i) => i + 1);
 const GRADES: GmAchievementGrade[] = ['희귀', '유니크', '에픽', '초월', '유일', '히든'];
@@ -134,6 +137,30 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const inProgress = trial.status === 'IN_PROGRESS';
+  // GM_ASCENSION_CINEMATIC_20261221 — 전직 연출 미리보기 (학생 화면에는 나가지 않음)
+  const [preview, setPreview] = useState<{ payload: GmAscensionPayload; perspective: GmAscensionPerspective } | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const openPreview = async (inscriptionOverride: GmInscription | null) => {
+    setPreviewLoading(true);
+    try {
+      const payload = await grandmasterTrialRpc.teacherPreviewAscension(supabase, trial.trial_id);
+      if (!payload) throw new Error('미리보기 데이터를 찾지 못했습니다.');
+      const source = inscriptionOverride ?? trial.inscription;
+      setPreview({
+        perspective: 'witness',
+        payload: {
+          ...payload,
+          inscription: source
+            ? { name: stripBrackets(source.name ?? ''), condition: source.condition ?? null, origin_quote: source.origin_quote ?? null }
+            : payload.inscription,
+        },
+      });
+    } catch (e) {
+      setMessage({ kind: 'error', text: `연출 미리보기 실패: ${(e as Error).message}` });
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
 
   const run = async (label: string, fn: () => Promise<unknown>, okText: (r: any) => string) => {
     setBusy(true);
@@ -171,6 +198,19 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
         )}
       </header>
 
+      {/* GM_ASCENSION_CINEMATIC_20261221 */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" disabled={previewLoading} onClick={() => { void openPreview(null); }}
+          className="rounded-md border border-gold/70 bg-gold/15 px-3 py-1.5 text-sm font-black text-gold disabled:opacity-40">
+          🌌 전직 연출 미리보기
+        </button>
+        <span className="text-2xs font-bold text-text-primary">
+          {trial.status === 'PASSED'
+            ? '학생들이 본 연출과 같은 화면입니다.'
+            : '전직하는 순간 반 전체 화면에 나갈 연출입니다. 미리보기는 학생에게 보이지 않습니다.'}
+        </span>
+      </div>
+
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <StepPill label="① 기억의 시련" at={trial.memory_passed_at} />
         <StepPill label="② 각인의 시련" at={trial.inscription_passed_at} />
@@ -205,7 +245,7 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
       )}
 
       {inProgress && !trial.inscription_passed_at && (
-        <InscriptionForm trial={trial} busy={busy} onSubmit={(checklist, inscription, note) => run(
+        <InscriptionForm trial={trial} busy={busy} onPreview={(inscription) => { void openPreview(inscription); }} onSubmit={(checklist, inscription, note) => run(
           '각인 설계서 판정',
           () => grandmasterTrialRpc.reviewInscription(supabase, trial.trial_id, checklist, inscription, note),
           (r) => r?.passed ? '각인의 시련 통과. 학생에게 우편이 갔습니다.' : '반려했습니다. 반려 사유가 우편으로 전달되었습니다.',
@@ -228,6 +268,16 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
           () => grandmasterTrialRpc.correct(supabase, trial.trial_id, 'PASS_APEX', reason),
           () => '정점의 시련을 통과 처리했습니다.')}
       />
+
+      {preview && (
+        <GrandmasterAscension
+          preview
+          payload={preview.payload}
+          perspective={preview.perspective}
+          onPerspectiveChange={(perspective) => setPreview((p) => (p ? { ...p, perspective } : p))}
+          onClose={() => setPreview(null)}
+        />
+      )}
     </section>
   );
 }
@@ -279,9 +329,11 @@ function MemoryForm({ trial, busy, onSubmit }: {
   );
 }
 
-function InscriptionForm({ trial, busy, onSubmit }: {
+function InscriptionForm({ trial, busy, onSubmit, onPreview }: {
   trial: TeacherGmTrial; busy: boolean;
   onSubmit: (checklist: GmChecklist, inscription: GmInscription, note: string) => void;
+  /** GM_ASCENSION_CINEMATIC_20261221 — 붙여 넣은 각인으로 전직 연출 미리보기 */
+  onPreview?: (inscription: GmInscription) => void;
 }) {
   const [raw, setRaw] = useState('');
   const [checklist, setChecklist] = useState<GmChecklist>({ clear: false, factual: false, repeatable: false, name_rule: false });
@@ -309,6 +361,12 @@ function InscriptionForm({ trial, busy, onSubmit }: {
           {parsed.value.record && <div className="text-xs"><b className="text-gold">기록 근거</b> {parsed.value.record}</div>}
           {parsed.value.verify && <div className="text-xs"><b className="text-gold">확인 방법</b> {parsed.value.verify}</div>}
           {parsed.value.why && <div className="text-xs"><b className="text-gold">이 업적을 남기는 이유</b> {parsed.value.why}</div>}
+          {onPreview && (
+            <button type="button" onClick={() => { if (parsed.value) onPreview(parsed.value); }}
+              className="mt-1 rounded-md border border-gold/70 bg-gold/15 px-3 py-1.5 text-sm font-black text-gold">
+              🌌 이 각인으로 전직 연출 미리보기
+            </button>
+          )}
         </div>
       )}
       <div className="grid gap-1">

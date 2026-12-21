@@ -86,6 +86,28 @@ export interface GmChecklist {
 
 export type GmAchievementGrade = '희귀' | '유니크' | '에픽' | '초월' | '유일' | '히든';
 
+/** GM_ASCENSION_CINEMATIC_20261221 — 그랜드마스터 전직 공통 연출 데이터 */
+export interface GmAscensionLineageEntry {
+  order: number;
+  name: string;
+  year: number | null;
+  date: string | null;
+}
+
+export interface GmAscensionPayload {
+  trial_id: number;
+  student_id: number;
+  student_name: string;
+  brand_name: string | null;
+  /** 역대 몇 번째 그랜드마스터인지 (2023년 6명 포함) */
+  ordinal: number;
+  promoted_at: string | null;
+  is_preview: boolean;
+  inscription: { name: string | null; condition: string | null; origin_quote: string | null } | null;
+  /** 이 학생보다 앞선 그랜드마스터 계보 */
+  lineage: GmAscensionLineageEntry[];
+}
+
 async function call<T>(supabase: SupabaseClient, fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args ?? {});
   if (error) throw new Error(error.message || '요청을 처리하지 못했습니다.');
@@ -114,4 +136,9 @@ export const grandmasterTrialRpc = {
     call<{ ok: boolean; achievement_id: number; achievement_uid: string }>(supabase, 'teacher_register_gm_achievement', {
       p_trial_id: trialId, p_grade: grade,
     }),
+  // GM_ASCENSION_CINEMATIC_20261221
+  studentAscension: (supabase: SupabaseClient, trialId: number) =>
+    call<GmAscensionPayload | null>(supabase, 'student_get_gm_ascension', { p_trial_id: trialId }),
+  teacherPreviewAscension: (supabase: SupabaseClient, trialId: number) =>
+    call<GmAscensionPayload | null>(supabase, 'teacher_preview_gm_ascension', { p_trial_id: trialId }),
 };
