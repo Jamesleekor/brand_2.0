@@ -362,6 +362,19 @@
   word-break: keep-all;
 }
 .caption em { font-style: normal; color: var(--gold-hi); font-weight: 900; }
+/* '이제 — N 번째 별이 깨어납니다' — 클라이맥스 직전, 더 크고 금빛으로 */
+.captionDawn {
+  width: min(96vw, 1200px);
+  font-size: clamp(26px, 5.2vw, 60px);
+  font-weight: 900;
+  line-height: 1.38;
+  letter-spacing: .02em;
+  margin-top: -0.5em;
+}
+.captionDawn > div:last-child {
+  color: #fff6dc;
+  text-shadow: 0 0 22px rgba(244, 212, 136, .75), 0 0 54px rgba(244, 212, 136, .4), 0 2px 18px rgba(0,0,0,.9);
+}
 
 /* ---------- 세 개의 시련 ---------- */
 .beams { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
@@ -484,6 +497,7 @@
   filter: drop-shadow(0 0 26px rgba(244, 212, 136, .55)) drop-shadow(0 0 60px rgba(143, 123, 255, .35));
 }
 .name {
+  position: relative;
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
@@ -493,13 +507,52 @@
   line-height: 1.04;
   letter-spacing: .04em;
 }
+/* 이름 뒤에서 은은하게 숨 쉬는 빛 */
+.name::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 130%;
+  height: 120%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse at center, rgba(255, 226, 150, .34) 0%, rgba(244, 212, 136, .14) 38%, transparent 70%);
+  filter: blur(8px);
+  opacity: 0;
+  animation: nameAura 3.6s ease-in-out 3.4s infinite;
+  pointer-events: none;
+}
+@keyframes nameAura {
+  0%, 100% { opacity: .55; transform: translate(-50%, -50%) scale(.96); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+}
+.nameCharWrap { display: inline-block; }
 .nameChar {
+  position: relative;
   display: inline-block;
-  background: linear-gradient(180deg, #ffffff 0%, var(--gold-hi) 34%, var(--gold) 66%, var(--gold-deep) 100%);
+  /* 글자 아래가 잘리지 않도록 위아래 여유 (배경을 글자 모양으로 자르는 방식이라 여유가 없으면 끝이 잘린다) */
+  padding: .06em .03em .14em;
+  margin: -.06em -.03em -.14em;
+  background:
+    linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .95) 48%, rgba(255, 255, 255, .95) 52%, transparent 62%) no-repeat,
+    linear-gradient(180deg, #ffffff 0%, var(--gold-hi) 34%, var(--gold) 66%, var(--gold-deep) 100%);
+  background-size: 260% 100%, 100% 100%;
+  background-position: 160% 0, 0 0;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 24px rgba(244, 212, 136, .5)) drop-shadow(0 4px 10px rgba(0, 0, 0, .8));
+  filter: drop-shadow(0 0 10px rgba(255, 236, 180, .75)) drop-shadow(0 0 28px rgba(244, 212, 136, .55)) drop-shadow(0 4px 10px rgba(0, 0, 0, .8));
+  animation:
+    nameShine 3.6s ease-in-out var(--glow-delay, 3s) infinite,
+    nameGlow 3.6s ease-in-out var(--glow-delay, 3s) infinite;
+}
+@keyframes nameShine {
+  0% { background-position: 160% 0, 0 0; }
+  45%, 100% { background-position: -60% 0, 0 0; }
+}
+@keyframes nameGlow {
+  0%, 100% { filter: drop-shadow(0 0 10px rgba(255, 236, 180, .7)) drop-shadow(0 0 28px rgba(244, 212, 136, .5)) drop-shadow(0 4px 10px rgba(0, 0, 0, .8)); }
+  30% { filter: drop-shadow(0 0 16px rgba(255, 246, 214, 1)) drop-shadow(0 0 46px rgba(244, 212, 136, .85)) drop-shadow(0 4px 10px rgba(0, 0, 0, .8)); }
 }
 .brand {
   margin-top: clamp(6px, 1.2vh, 14px);
@@ -523,7 +576,7 @@
   gap: clamp(10px, 2vh, 20px);
 }
 .inscriptionEmblem {
-  width: clamp(84px, 15vmin, 140px);
+  width: clamp(126px, 22.5vmin, 210px); /* 전보다 50% 크게 */
   aspect-ratio: 1;
   object-fit: contain;
   filter: drop-shadow(0 0 22px rgba(244, 212, 136, .5));
@@ -858,4 +911,9 @@
 @media (prefers-reduced-motion: reduce) {
   .tremble { animation: none; }
   .legendAwake .legendHalo { animation: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nameChar { animation: none; }
+  .name::before { animation: none; opacity: .7; }
 }

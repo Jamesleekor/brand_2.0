@@ -468,10 +468,12 @@ function InscriptionForm({ trial, busy, onSubmit, onPreview }: {
       <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="반려 사유 (반려할 때 학생 우편에 그대로 들어갑니다)"
         className="w-full rounded-md border border-line bg-bg-card px-2 py-1 text-sm text-white placeholder:text-white/60" />
       <div className="flex flex-wrap gap-2">
-        <button disabled={busy || !inscriptionComplete || !allChecked || !nameHasStudent}
+        {/* GM_INSCRIPTION_NAME_RULE_20261221 — 학생 이름이 없어도 교사 판단으로 통과 가능 (경고 문구만 표시) */}
+        <button disabled={busy || !inscriptionComplete || !allChecked}
           onClick={() => {
             if (!inscription || !inscriptionComplete) return;
-            if (!window.confirm(`「${inscription.name}」 각인 설계서를 통과 처리할까요?\n\n달성 조건: ${inscription.condition}`)) return;
+            const nameWarn = nameHasStudent ? '' : `\n\n※ 업적 이름에 학생 이름(${trial.student_name})이 그대로 들어가 있지 않습니다.`;
+            if (!window.confirm(`「${inscription.name}」 각인 설계서를 통과 처리할까요?\n\n달성 조건: ${inscription.condition}${nameWarn}`)) return;
             onSubmit(checklist, inscription, note);
           }}
           className="rounded-md bg-success px-3 py-1.5 text-sm font-black text-bg-deep disabled:opacity-40">

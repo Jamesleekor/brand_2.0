@@ -58,8 +58,8 @@ const HYMN_RIGHT = [
   '그대에게 무한한 경의를',
   '오직 그대에게, 불멸의 찬가를',
 ];
-// 시간 배치: 음악(약 3:33)이 3:27부터 잦아들어 3:33에 멈춘다 →
-// 앞의 여덟 줄은 음악 위에서, 마지막 줄 '오직 그대에게, 불멸의 찬가를'은 음악이 멎은 정적 속에서 홀 잔향과 함께 울린다.
+// 시간 배치: 피날레 2:46 → 찬가 아홉 줄이 음악 위에서 이어지고, 마지막 줄 '오직 그대에게, 불멸의 찬가를'이 3:23쯤
+// 늘인 으뜸화음 위에서 울린 뒤 음악이 약 10초 더 남았다가 사라진다 (3:42).
 const HYMN_START_S = 1.2; // 피날레 시작 후 찬가가 시작되는 시점 (새 별이 켜진 뒤)
 const HYMN_RISE_S = 2.6; // 한 줄이 아래에서 떠오르는 시간
 const HYMN_VOICE_DELAY_MS = 350; // 글자가 떠오르기 시작한 뒤 목소리가 나오기까지
@@ -96,45 +96,49 @@ const hymnVoiceUrl = (lineIndex: number, ordinal: number): string => {
 const TRIAL_STEP_MS = 1500;
 
 // =====================================================================
-// 음악 큐 시트 (초) — Silians Theme 파형 분석 기준
-//  0:00 고요한 도입 → 0:13~0:37 첫 상승(선대 강림) → 0:58~1:15 첫 클라이맥스(세 시련, 1:14 최강박)
-//  → 1:48~2:06 정적의 골짜기(선대가 바라봄) → 2:06 재진입(계승) → 2:33.7 최대 클라이맥스(섬광·전직, 2:39.5 최강박)
-//  → 2:46 각인 → 2:58 피날레·찬가 → 3:33 음악 끝
+// 음악 큐 시트 (초) — 연출용으로 편집한 Silians Theme (theme.mp3, 약 3:42) 기준
+//  편집 내용 (2026-12-22):
+//   · 자막만 나오는 구간 5곳에서 음악을 한 마디(약 2.5초)씩 잘라 냄 → 클라이맥스 박자는 그대로 맞는다
+//     (도입부 1.5초, '세 개의 시련', '하나의 빛으로', '정점의 문은', '선대의 빛이' 구간)
+//   · 마지막 F# 으뜸화음을 길게 늘여, 찬가 마지막 줄 뒤에도 음악이 약 10초 남았다가 사라진다
+//  0:00 고요한 도입 → 0:11.7~0:35 첫 상승(선대 강림) → 0:54~1:10 첫 클라이맥스(세 시련, 1:10.1 최강박)
+//  → 정적의 골짜기(선대가 바라봄) → 1:57 재진입(계승) → 2:21.9 최대 클라이맥스(섬광·전직)
+//  → 2:34 각인 → 2:46 피날레·찬가 → 3:15부터 늘인 으뜸화음 → 3:42 음악 끝
 // =====================================================================
 const CUE = {
   prologueCaption: 3.4,
-  prologueCaptionOff: 12.4,
-  arrivalsStart: 13.2,
-  arrivalsSpan: 20.4, // 첫 강림 ~ 마지막 강림 (0:13.2 ~ 0:33.6)
-  slotOpen: 36.8,
-  slotCaptionOff: 43.4,
-  trialsIntro: 44.6,
-  trialsIntroOff: 57.4,
+  prologueCaptionOff: 10.9,
+  arrivalsStart: 11.7,
+  arrivalsSpan: 15.0, // 첫 강림 ~ 마지막 강림 (3초 간격)
+  slotOpen: 35.3,
+  slotCaptionOff: 41.9,
+  trialsIntro: 43.1,
+  trialsIntroOff: 53.39,
   trials: [ // 카드 등장 → 빛 출발 (도착 = 출발 + 1.6초, PEARL)
-    { card: 58.4, launch: 60.0 },
-    { card: 64.4, launch: 66.06 }, // 1:07.66 강박에 도착
-    { card: 70.6, launch: 72.54 }, // 1:14.14 최강박에 도착
+    { card: 54.39, launch: 55.99 },
+    { card: 60.39, launch: 62.05 }, // 1:03.65 강박에 도착
+    { card: 66.59, launch: 68.53 }, // 1:10.13 최강박에 도착
   ],
-  trialsOff: 76.0,
-  unityCaption: 76.6,
-  unityCaptionOff: 90.0,
-  doorCaption: 92.0,
-  doorCaptionOff: 106.0,
-  valleyCaption: 108.6,
-  awakenStart: 110.0,
+  trialsOff: 71.99,
+  unityCaption: 72.59,
+  unityCaptionOff: 83.51,
+  doorCaption: 85.51,
+  doorCaptionOff: 96.85,
+  valleyCaption: 99.45,
+  awakenStart: 100.85,
   awakenSpan: 12.0,
-  valleyCaptionOff: 125.0,
-  inherit: 126.4, // 2:06 재진입
-  threadsStart: 127.0,
-  threadsSpan: 15.0,
-  inheritCaption: 127.4,
-  inheritCaptionOff: 143.4,
-  dawnCaption: 145.0,
-  tremble: 148.0,
-  flash: 153.7, // 2:33.7 최대 클라이맥스 시작
-  crown: 154.4,
-  inscription: 166.0,
-  finale: 178.0,
+  valleyCaptionOff: 115.85,
+  inherit: 117.25, // 재진입
+  threadsStart: 117.85,
+  threadsSpan: 10.0, // 선대의 빛 6줄기 (2초 간격)
+  inheritCaption: 118.25,
+  inheritCaptionOff: 131.56,
+  dawnCaption: 133.16,
+  tremble: 136.16,
+  flash: 141.86, // 최대 클라이맥스 시작
+  crown: 142.56,
+  inscription: 154.16,
+  finale: 166.16,
 } as const;
 const CROWN_NAME_START_S = 2.8; // 전직 화면에서 이름 첫 글자가 떠오르기 시작하는 때 (마지막 글자가 2:39.5 최강박 부근)
 const CROWN_NAME_GAP_S = 1.0;
@@ -408,9 +412,9 @@ function AscensionRun({
   }, [switchToWall]);
   useEffect(() => () => window.cancelAnimationFrame(rafRef.current), []);
 
-  const lineageTimes = useMemo(() => spreadTimes(CUE.arrivalsStart, CUE.arrivalsSpan, lineage.length, 4.0), [lineage.length]);
+  const lineageTimes = useMemo(() => spreadTimes(CUE.arrivalsStart, CUE.arrivalsSpan, lineage.length, 3.0), [lineage.length]);
   const awakenTimes = useMemo(() => spreadTimes(CUE.awakenStart, CUE.awakenSpan, lineage.length, 2.4), [lineage.length]);
-  const threadTimes = useMemo(() => spreadTimes(CUE.threadsStart, CUE.threadsSpan, lineage.length, 3.0), [lineage.length]);
+  const threadTimes = useMemo(() => spreadTimes(CUE.threadsStart, CUE.threadsSpan, lineage.length, 2.0), [lineage.length]);
 
   const playSfx = (url: string, volume: number) => {
     if (!soundOnRef.current) return;
@@ -617,7 +621,19 @@ function AscensionRun({
               그랜드마스터의 계보
             </motion.div>
 
-            {/* 별자리 선: 선대끼리 이어지고, 마지막에 새 그랜드마스터가 이어진다 */}
+            {/* 별자리 빛줄기: 선대가 강림할 때마다 앞 사람과 빛줄기로 엮이고, 피날레에 새 그랜드마스터가 이어진다 */}
+            <LineageBeams
+              points={lineage.map((_, i) => {
+                const p = slotPosition(i, totalSlots, narrow);
+                return { x: (p.x / 100) * viewport.w, y: (p.y / 100) * viewport.h };
+              })}
+              newPoint={{ x: (newSlot.x / 100) * viewport.w, y: (newSlot.y / 100) * viewport.h }}
+              linked={Math.max(0, arrived - 1)}
+              newLinked={phase === 'finale'}
+              instant={phase === 'finale'}
+              reduced={reduced}
+            />
+            {/* 별자리 선 (움직임 줄이기 설정일 때의 대체 선 + 새 자리로 향하는 점선) */}
             <svg
               className={styles.constellation}
               width={viewport.w}
@@ -625,7 +641,7 @@ function AscensionRun({
               viewBox={`0 0 ${viewport.w} ${viewport.h}`}
               aria-hidden
             >
-              {lineage.slice(1).map((entry, k) => {
+              {reduced && lineage.slice(1).map((entry, k) => {
                 const a = slotPosition(k, totalSlots, narrow);
                 const b = slotPosition(k + 1, totalSlots, narrow);
                 return (
@@ -646,6 +662,7 @@ function AscensionRun({
                   x1: (a.x / 100) * viewport.w, y1: (a.y / 100) * viewport.h,
                   x2: (newSlot.x / 100) * viewport.w, y2: (newSlot.y / 100) * viewport.h,
                 };
+                if (phase === 'finale' && !reduced) return null; // 피날레의 새 연결은 빛줄기(캔버스)가 그린다
                 return phase === 'finale' ? (
                   <motion.line
                     key="link-new"
@@ -730,7 +747,7 @@ function AscensionRun({
         {caption && (
           <motion.div
             key={caption.id}
-            className={styles.caption}
+            className={`${styles.caption} ${caption.id === 'dawn' ? styles.captionDawn : ''}`}
             initial={{ opacity: 0, y: 22, filter: 'blur(8px)' }}
             animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
             exit={{ opacity: 0, y: -12, filter: 'blur(6px)', transition: { duration: 1.1 } }}
@@ -820,15 +837,17 @@ function AscensionRun({
               <img className={styles.emblem} src={emblemUrl} alt="그랜드마스터 휘장" draggable={false} />
             </motion.div>
             <div className={styles.name} aria-label={name}>
+              {/* 바깥(motion)은 떠오르는 움직임, 안쪽은 빛나는 효과 — 같은 요소에 두면 움직임의 filter가 빛을 덮어 버린다 */}
               {Array.from(name).map((ch, i) => (
                 <motion.span
                   key={`${ch}-${i}`}
-                  className={styles.nameChar}
+                  className={styles.nameCharWrap}
                   initial={{ opacity: 0, y: 26, filter: 'blur(14px)' }}
                   animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
                   transition={{ delay: CROWN_NAME_START_S + i * CROWN_NAME_GAP_S, duration: 1.0, ease: 'easeOut' }}
+                  style={{ ['--glow-delay' as string]: `${CROWN_NAME_START_S + i * CROWN_NAME_GAP_S + 0.6}s` } as CSSProperties}
                 >
-                  {ch}
+                  <span className={styles.nameChar} data-ch={ch}>{ch}</span>
                 </motion.span>
               ))}
             </div>
@@ -1303,6 +1322,224 @@ function TrialLightField({ launched, viewport, target, reduced, sources, flightM
         circle(sp.x, sp.y, sp.size);
       }
 
+      ctx.globalCompositeOperation = 'source-over';
+      raf = window.requestAnimationFrame(loop);
+    };
+    raf = window.requestAnimationFrame(loop);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+    };
+  }, [reduced]);
+
+  if (reduced) return null;
+  return <canvas ref={canvasRef} className={styles.particles} aria-hidden />;
+}
+
+// =====================================================================
+// 계보의 빛줄기 — 선대 그랜드마스터들을 잇는 살아 있는 빛 (캔버스, 'lighter' 합성)
+//  · 강림할 때마다 앞 사람에게서 빛이 뻗어 나와 이어지고(머리 광휘 + 빛가루), 닿는 순간 작은 섬광
+//  · 이어진 빛줄기: 넓은 후광 → 은은한 빛 → 흰 심지, 그 둘레를 두 가닥의 빛실이 꼬이며 흐른다
+//  · 줄기 위로 빛 방울이 천천히 흘러가고, 여섯 명이 모두 이어지면 빛의 물결이 계보 전체를 한 번 훑는다
+//  · 피날레에서는 마지막 선대 → 새 그랜드마스터로 더 희고 밝은 빛줄기가 이어진다
+// =====================================================================
+const BEAM_GROW_MS = 1100; // 빛줄기가 다음 별까지 뻗어 가는 시간
+const BEAM_DELAY_MS = 250; // 강림 직후 빛이 출발하기까지
+const WEAVE_MS = 2600; // 모두 이어진 뒤 계보 전체를 훑는 빛의 물결
+const BEAM_GOLD = [255, 210, 128] as const;
+const BEAM_NEW = [255, 238, 200] as const;
+
+function LineageBeams({ points, newPoint, linked, newLinked, instant, reduced }: {
+  points: Array<{ x: number; y: number }>;
+  newPoint: { x: number; y: number };
+  linked: number; // 이어진 선대 연결 수 (강림한 사람 수 - 1)
+  newLinked: boolean; // 새 그랜드마스터까지 이어졌는가 (피날레)
+  instant: boolean; // 처음 그릴 때 이미 이어진 줄기는 뻗어 가는 과정 없이 바로 보인다
+  reduced: boolean;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const propsRef = useRef({ points, newPoint, linked, newLinked, instant });
+  propsRef.current = { points, newPoint, linked, newLinked, instant };
+
+  useEffect(() => {
+    if (reduced) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    let w = 0;
+    let h = 0;
+    const resize = () => {
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const instantAtMount = propsRef.current.instant;
+    const starts: number[] = [];
+    const landed: boolean[] = [];
+    let newStart = -1;
+    let newLanded = false;
+    let weaveStart = -1;
+    const sparks: Spark[] = [];
+    const circle = (x: number, y: number, r: number) => {
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(0.1, r), 0, Math.PI * 2);
+      ctx.fill();
+    };
+    const glow = (x: number, y: number, r: number, rgb: readonly number[], a: number) => {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(255,255,255,${Math.min(1, a)})`);
+      g.addColorStop(0.18, rgba(rgb, a * 0.8, 0.5));
+      g.addColorStop(0.5, rgba(rgb, a * 0.22));
+      g.addColorStop(1, rgba(rgb, 0));
+      ctx.fillStyle = g;
+      circle(x, y, r);
+    };
+    const burst = (x: number, y: number, rgb: readonly number[], n: number, scale: number) => {
+      for (let k = 0; k < n; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const sp = (0.8 + Math.random() * 3.6) * scale;
+        sparks.push({ x, y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 0, max: 35 + Math.random() * 40, size: (0.5 + Math.random() * 1.0) * scale, rgb });
+      }
+    };
+
+    // 빛줄기 하나: a → b, grow(0~1)만큼 뻗어 있음
+    const drawBeam = (
+      a: { x: number; y: number }, b: { x: number; y: number }, grow: number,
+      rgb: readonly number[], strength: number, seed: number, now: number, scale: number,
+    ) => {
+      const hx = a.x + (b.x - a.x) * grow;
+      const hy = a.y + (b.y - a.y) * grow;
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const nx = -(b.y - a.y) / len;
+      const ny = (b.x - a.x) / len;
+      const flick = 0.86 + 0.1 * Math.sin(now / 410 + seed * 1.7) + 0.04 * Math.sin(now / 97 + seed * 3.1);
+      const s = strength * flick;
+      const line = (width: number, style: string) => {
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(hx, hy);
+        ctx.lineWidth = width; ctx.strokeStyle = style; ctx.stroke();
+      };
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      line(30 * scale, rgba(rgb, 0.04 * s));
+      line(13 * scale, rgba(rgb, 0.08 * s));
+      line(5 * scale, rgba(rgb, 0.2 * s, 0.35));
+      line(1.6 * scale, rgba(rgb, 0.85 * s, 0.85));
+      // 꼬이며 흐르는 두 가닥의 빛실
+      const steps = Math.max(16, Math.ceil((len * grow) / 10));
+      for (let strand = 0; strand < 2; strand++) {
+        ctx.beginPath();
+        for (let k = 0; k <= steps; k++) {
+          const u = (k / steps) * grow;
+          const env = Math.sin(Math.PI * Math.min(1, u / Math.max(grow, 0.001)));
+          const off = Math.sin(u * len / (46 * scale) * Math.PI * 2 - now / 520 + strand * Math.PI + seed) * 4.2 * scale * env;
+          const px = a.x + (b.x - a.x) * u + nx * off;
+          const py = a.y + (b.y - a.y) * u + ny * off;
+          if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.lineWidth = 1.1 * scale;
+        ctx.strokeStyle = rgba(rgb, 0.42 * s, 0.6);
+        ctx.stroke();
+      }
+      if (grow < 1) {
+        // 뻗어 가는 빛의 머리
+        glow(hx, hy, 58 * scale * strength, rgb, 0.9);
+        const flare = 70 * scale;
+        const lg = ctx.createLinearGradient(hx - flare, hy, hx + flare, hy);
+        lg.addColorStop(0, rgba(rgb, 0)); lg.addColorStop(0.5, 'rgba(255,255,255,0.7)'); lg.addColorStop(1, rgba(rgb, 0));
+        ctx.fillStyle = lg;
+        ctx.fillRect(hx - flare, hy - 1 * scale, flare * 2, 2 * scale);
+        if (Math.random() < 0.8) {
+          sparks.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 1.1, vy: (Math.random() - 0.5) * 1.1 - 0.15, life: 0, max: 30 + Math.random() * 35, size: (0.5 + Math.random() * 0.9) * scale, rgb });
+        }
+      } else {
+        // 줄기를 따라 천천히 흐르는 빛 방울
+        for (let m = 0; m < 2; m++) {
+          const ph = (now / 2900 + seed * 0.37 + m * 0.5) % 1;
+          const px = a.x + (b.x - a.x) * ph;
+          const py = a.y + (b.y - a.y) * ph;
+          glow(px, py, 15 * scale * strength, rgb, 0.55 * Math.sin(Math.PI * ph) * strength);
+        }
+      }
+    };
+
+    let raf = 0;
+    const loop = (now: number) => {
+      const { points: pts, newPoint: np, linked: nLinked, newLinked: nNew } = propsRef.current;
+      const maxLinks = Math.max(0, pts.length - 1);
+      while (starts.length < Math.min(nLinked, maxLinks)) {
+        starts.push(instantAtMount ? now - 1e6 : now + BEAM_DELAY_MS);
+        landed.push(instantAtMount);
+      }
+      if (nNew && newStart < 0 && pts.length > 0) newStart = now + 500;
+      if (weaveStart < 0 && maxLinks > 0 && starts.length === maxLinks) {
+        weaveStart = instantAtMount ? -1e9 : starts[maxLinks - 1] + BEAM_GROW_MS + 350;
+      }
+      const scale = Math.max(0.6, Math.min(1.6, Math.min(w, h) / 760));
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'lighter';
+
+      // 빛의 물결이 지나가는 위치 (계보 전체를 0~1로)
+      const wave = weaveStart > 0 && now >= weaveStart && now < weaveStart + WEAVE_MS ? (now - weaveStart) / WEAVE_MS : -1;
+
+      starts.forEach((st, k) => {
+        const a = pts[k];
+        const b = pts[k + 1];
+        if (!a || !b) return;
+        const el = (now - st) / BEAM_GROW_MS;
+        if (el <= 0) return;
+        const grow = el >= 1 ? 1 : 1 - Math.pow(1 - el, 3);
+        if (el >= 1 && !landed[k]) {
+          landed[k] = true;
+          burst(b.x, b.y, BEAM_GOLD, 26, scale);
+        }
+        // 물결이 이 줄기를 지날 때 잠시 더 밝게
+        let boost = 1;
+        if (wave >= 0 && maxLinks > 0) {
+          const center = (k + 0.5) / maxLinks;
+          boost += 0.9 * Math.exp(-Math.pow((wave * 1.15 - 0.075 - center) * maxLinks * 1.4, 2));
+        }
+        drawBeam(a, b, grow, BEAM_GOLD, boost, k, now, scale);
+      });
+      if (wave >= 0 && maxLinks > 0) {
+        const pos = Math.min(0.9999, Math.max(0, wave * 1.15 - 0.075)) * maxLinks;
+        const k = Math.floor(pos);
+        const a = pts[k];
+        const b = pts[k + 1];
+        if (a && b) {
+          const f = pos - k;
+          glow(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 46 * scale, BEAM_GOLD, 0.8 * Math.sin(Math.PI * wave));
+        }
+      }
+      if (newStart > 0 && pts.length > 0) {
+        const el = (now - newStart) / 1100;
+        if (el > 0) {
+          const grow = el >= 1 ? 1 : 1 - Math.pow(1 - el, 3);
+          const a = pts[pts.length - 1];
+          if (el >= 1 && !newLanded) { newLanded = true; burst(np.x, np.y, BEAM_NEW, 48, scale); }
+          drawBeam(a, np, grow, BEAM_NEW, 1.35, 9, now, scale);
+        }
+      }
+
+      for (let n = sparks.length - 1; n >= 0; n--) {
+        const sp = sparks[n];
+        sp.life += 1;
+        sp.x += sp.vx; sp.y += sp.vy;
+        sp.vx *= 0.955; sp.vy = sp.vy * 0.955 - 0.008;
+        const t = sp.life / sp.max;
+        if (t >= 1) { sparks.splice(n, 1); continue; }
+        const al = Math.sin(Math.PI * t) * (0.65 + 0.35 * Math.sin(sp.life * 0.6 + n));
+        ctx.fillStyle = rgba(sp.rgb, al * 0.12);
+        circle(sp.x, sp.y, sp.size * 2.4);
+        ctx.fillStyle = rgba(sp.rgb, al, 0.75);
+        circle(sp.x, sp.y, sp.size);
+      }
       ctx.globalCompositeOperation = 'source-over';
       raf = window.requestAnimationFrame(loop);
     };
