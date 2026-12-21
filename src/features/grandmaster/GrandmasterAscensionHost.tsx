@@ -17,6 +17,7 @@ import { grandmasterTrialRpc, type GmAscensionPayload } from '@/lib/rpc/grandmas
 import { GrandmasterAscension } from './GrandmasterAscension';
 
 const SOURCE_TYPE = 'GRANDMASTER_TRIAL';
+const ASCENSION_EMOJI = '🌌'; // _gm_promote가 보내는 전직 알림의 이모지 (시련 시작 알림은 ⚔️)
 const BUSY_PATH_PREFIXES = ['/raid', '/market/auction', '/arcade', '/toolbox/live'];
 
 interface QueuedAscension {
@@ -73,14 +74,15 @@ export function GrandmasterAscensionHost() {
     void (async () => {
       const { data, error } = await supabase
         .from('global_alerts')
-        .select('id, related_source_id, expires_at')
+        .select('id, related_source_id, expires_at, emoji')
         .eq('classroom_id', classroomId)
         .eq('related_source_type', SOURCE_TYPE)
         .eq('status', 'ACTIVE')
         .gt('expires_at', new Date().toISOString())
         .order('id', { ascending: true });
       if (cancelled || error || !data) return;
-      enqueue(data.map((row: { id: number; related_source_id: number | null }) => ({
+      // 같은 출처의 '시련 시작'(⚔️) 알림은 제외하고 전직 알림(🌌)만
+      enqueue(data.filter((row: { emoji?: string | null }) => row.emoji === ASCENSION_EMOJI).map((row: { id: number; related_source_id: number | null }) => ({
         alertId: Number(row.id),
         trialId: Number(row.related_source_id ?? 0),
       })));
@@ -96,8 +98,8 @@ export function GrandmasterAscensionHost() {
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'global_alerts', filter: `classroom_id=eq.${classroomId}`,
       }, (payload) => {
-        const row = payload.new as { id?: number; related_source_type?: string | null; related_source_id?: number | null };
-        if (row.related_source_type !== SOURCE_TYPE) return;
+        const row = payload.new as { id?: number; related_source_type?: string | null; related_source_id?: number | null; emoji?: string | null };
+        if (row.related_source_type !== SOURCE_TYPE || row.emoji !== ASCENSION_EMOJI) return;
         enqueue([{ alertId: Number(row.id), trialId: Number(row.related_source_id ?? 0) }]);
       })
       .subscribe();

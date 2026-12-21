@@ -94,7 +94,7 @@ export default function GrandmasterTrialAdmin() {
           <h1 className="text-2xl font-black text-white">🌌 그랜드마스터의 시련</h1>
           <p className="mt-1 text-sm font-bold text-text-primary">
             BV 100,000에 도달하면 시련이 자동으로 시작됩니다. 정점의 시련(최근 7일 +3,000 BV 이상이면서 1위)은 1분마다 자동 판정, 마감은 12월 31일 23:59.
-            우편·전역 알림·전직은 자동으로 처리됩니다.
+            우편·전역 알림은 자동으로 처리되고, 세 시련을 모두 통과하면 [⚡ 전직 실행] 버튼으로 전직(반 전체 화면 연출)을 시작합니다.
           </p>
         </div>
 
@@ -162,6 +162,32 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
     }
   };
 
+  // GM_MANUAL_PROMOTION_20261221 — 세 시련 통과 후 교사가 [전직 실행]을 눌러야 전직한다
+  const readyToPromote = inProgress && !!(trial.memory_passed_at && trial.inscription_passed_at && trial.apex_passed_at);
+  const [executing, setExecuting] = useState(false);
+  const [liveShow, setLiveShow] = useState<GmAscensionPayload | null>(null);
+  const executePromotion = async () => {
+    if (!window.confirm(
+      `${trial.student_name} 학생을 그랜드마스터로 전직시킵니다.\n\n`
+      + '누르는 즉시 반 전체 학생 화면에 전직 연출이 나가고, 우편·업적이 지급됩니다. 되돌릴 수 없습니다.\n\n'
+      + '지금 전직을 실행할까요?',
+    )) return;
+    setExecuting(true);
+    setMessage(null);
+    try {
+      await grandmasterTrialRpc.executePromotion(supabase, trial.trial_id);
+      setMessage({ kind: 'ok', text: `${trial.student_name} 학생이 그랜드마스터로 전직했습니다. 지금 반 전체 화면에 연출이 나갑니다.` });
+      await queryClient.invalidateQueries({ queryKey: ['teacher-gm-trials'] });
+      // 선생님 화면(교실 TV)에서도 같은 연출을 바로 상영
+      const payload = await grandmasterTrialRpc.teacherPreviewAscension(supabase, trial.trial_id).catch(() => null);
+      if (payload) setLiveShow(payload);
+    } catch (e) {
+      setMessage({ kind: 'error', text: `전직 실행 실패: ${(e as Error).message}` });
+    } finally {
+      setExecuting(false);
+    }
+  };
+
   const run = async (label: string, fn: () => Promise<unknown>, okText: (r: any) => string) => {
     setBusy(true);
     setMessage(null);
@@ -185,7 +211,7 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
             {trial.brand_name && <span className="ml-2 text-sm font-bold text-gold">{trial.brand_name}</span>}
           </div>
           <div className="text-xs font-bold text-text-primary">
-            시작 {formatDateTime(trial.started_at)} · {STATUS_LABEL[trial.status]}
+            시작 {formatDateTime(trial.started_at)} · {readyToPromote ? '전직 대기' : STATUS_LABEL[trial.status]}
           </div>
         </div>
         {inProgress && (
@@ -210,6 +236,21 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
             : '전직하는 순간 반 전체 화면에 나갈 연출입니다. 미리보기는 학생에게 보이지 않습니다.'}
         </span>
       </div>
+
+      {/* GM_MANUAL_PROMOTION_20261221 — 전직 실행 */}
+      {readyToPromote && (
+        <div className="space-y-2 rounded-card-md border border-gold bg-gradient-to-r from-gold/25 via-gold/10 to-gold/25 p-3">
+          <div className="text-base font-black text-white">세 개의 시련을 모두 통과했습니다 — 전직 대기 중</div>
+          <div className="text-xs font-bold text-text-primary">
+            [전직 실행]을 누르는 순간 전직이 확정되고, 반 전체 학생 화면에 전직 연출이 나갑니다. 이 화면에서도 같은 연출이 바로 재생되니 교실 TV에 띄워 두세요.
+            누르기 전에 [🌌 전직 연출 미리보기]로 한 번 확인하세요. (전직 대기 중에는 12월 31일 마감이 지나도 실패 처리되지 않습니다.)
+          </div>
+          <button type="button" disabled={executing || busy} onClick={() => { void executePromotion(); }}
+            className="w-full rounded-md border border-gold bg-gradient-to-b from-[#f6dc98] to-[#c9973f] px-4 py-3 text-lg font-black text-[#1a1206] shadow-[0_0_24px_rgba(244,212,136,0.45)] disabled:opacity-40">
+            {executing ? '전직 실행 중…' : `⚡ ${trial.student_name} 전직 실행`}
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <StepPill label="① 기억의 시련" at={trial.memory_passed_at} />
@@ -268,6 +309,14 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
           () => grandmasterTrialRpc.correct(supabase, trial.trial_id, 'PASS_APEX', reason),
           () => '정점의 시련을 통과 처리했습니다.')}
       />
+
+      {liveShow && (
+        <GrandmasterAscension
+          payload={liveShow}
+          perspective="witness"
+          onClose={() => setLiveShow(null)}
+        />
+      )}
 
       {preview && (
         <GrandmasterAscension

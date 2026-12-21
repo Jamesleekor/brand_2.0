@@ -691,3 +691,106 @@
 .pillar::after { animation: none; }
   .legendArrival { display: none; }
 }
+
+/* ---------- 피날레 찬가 (GM_ASCENSION_CINEMATIC_20261221 · v4) ---------- */
+.hymnColumn {
+  position: absolute;
+  z-index: 0;
+  isolation: isolate;
+  top: 40%;
+  bottom: 13%;
+  width: min(27vw, calc(50vw - 330px));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(8px, 1.3vh, 18px);
+  pointer-events: none;
+}
+.hymnColumn::before {
+  /* 상자 대신 은은한 어둠으로 글자만 떠오르게 */
+  content: '';
+  position: absolute;
+  inset: -12% -10%;
+  background: radial-gradient(ellipse at center, rgba(3, 3, 10, .62) 0%, rgba(3, 3, 10, .35) 45%, transparent 72%);
+  z-index: -1;
+}
+.hymnLeft { left: 3%; align-items: flex-end; padding-right: clamp(16px, 1.6vw, 34px); }
+.hymnRight { right: 3%; align-items: flex-start; padding-left: clamp(16px, 1.6vw, 34px); }
+.hymnRule {
+  position: absolute;
+  top: 4%;
+  bottom: 4%;
+  width: 1px;
+  transform-origin: center;
+  background: linear-gradient(180deg, transparent 0%, rgba(244, 212, 136, .85) 20%, rgba(255, 241, 196, 1) 50%, rgba(244, 212, 136, .85) 80%, transparent 100%);
+  box-shadow: 0 0 10px rgba(244, 212, 136, .8);
+}
+.hymnLeft .hymnRule { right: 0; }
+.hymnRight .hymnRule { left: 0; }
+.hymnRule::before,
+.hymnRule::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  background: var(--gold-hi);
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 10px var(--gold);
+}
+.hymnRule::before { top: 0; }
+.hymnRule::after { top: 100%; }
+
+.hymnLine {
+  max-width: 100%;
+  /* 기둥 실제 폭에 가장 긴 줄(약 24자)이 한 줄로 들어가게 */
+  font-size: clamp(13px, min(1.42vw, calc(min(27vw, 50vw - 330px) / 26)), 30px);
+  font-weight: 700;
+  line-height: 1.55;
+  word-break: keep-all;
+  text-shadow: none;
+}
+.hymnText {
+  /* 금빛 글자 위로 빛줄기가 한 번 지나간다 */
+  background: linear-gradient(100deg, #f3e6c4 0%, #f3e6c4 38%, #ffffff 47%, #fff6d6 50%, #ffffff 53%, #f3e6c4 62%, #f3e6c4 100%);
+  background-size: 260% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 10px rgba(244, 212, 136, .35)) drop-shadow(0 2px 4px rgba(0, 0, 0, .9));
+  animation: hymnSweep 1.8s ease-out var(--sweep-delay, 0s) 1 both;
+}
+@keyframes hymnSweep {
+  from { background-position: 100% 0; }
+  to { background-position: 0% 0; }
+}
+.hymnFinal { font-size: clamp(17px, min(2.1vw, calc(min(27vw, 50vw - 330px) / 18)), 42px); font-weight: 900; margin-top: clamp(4px, 1vh, 12px); }
+.hymnFinal .hymnText {
+  background-image: linear-gradient(100deg, var(--gold) 0%, var(--gold-hi) 38%, #ffffff 47%, #ffffff 53%, var(--gold-hi) 62%, var(--gold) 100%);
+  filter: drop-shadow(0 0 16px rgba(244, 212, 136, .75)) drop-shadow(0 2px 4px rgba(0, 0, 0, .9));
+  animation: hymnSweep 1.8s ease-out var(--sweep-delay, 0s) 1 both, hymnGlow 3.2s ease-in-out calc(var(--sweep-delay, 0s) + 1.8s) infinite;
+}
+@keyframes hymnGlow {
+  0%, 100% { filter: drop-shadow(0 0 14px rgba(244, 212, 136, .6)) drop-shadow(0 2px 4px rgba(0, 0, 0, .9)); }
+  50% { filter: drop-shadow(0 0 28px rgba(255, 241, 196, .95)) drop-shadow(0 2px 4px rgba(0, 0, 0, .9)); }
+}
+/* 휴대폰: 가운데 한 줄 */
+.hymnBand {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 35%;
+  margin: 0 auto;
+  width: min(90vw, 560px);
+  min-height: 3.4em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.hymnBand .hymnLine { font-size: clamp(15px, 4.2vw, 20px); }
+.hymnBand .hymnFinal { font-size: clamp(18px, 5.2vw, 24px); }
+@media (prefers-reduced-motion: reduce) {
+  .hymnText, .hymnFinal .hymnText { animation: none; background-position: 0 0; }
+}

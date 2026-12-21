@@ -80,6 +80,13 @@ export function GrandmasterTrialCard({ trial }: { trial: MyGmTrial }) {
       <div className="text-2xs font-bold text-text-primary mb-2">
         이번 시련 주간 끝: {formatDateTime(trial.week_end)}
       </div>
+      {/* GM_MANUAL_PROMOTION_20261221 — 세 시련 통과 후 전직 의식 대기 */}
+      {passedCount === 3 && (
+        <div className="mb-2 rounded-card-md border border-gold bg-gold/15 p-2.5 text-center">
+          <div className="text-sm font-black text-gold">세 개의 시련을 모두 넘었습니다</div>
+          <div className="mt-0.5 text-2xs font-bold text-text-primary">전직의 의식을 기다리는 중입니다. 이 세계가 곧 당신의 이름을 부릅니다.</div>
+        </div>
+      )}
       <TrialRow no="①" name="기억의 시련" passed={trial.memory_passed} usedThisWeek={trial.memory_used_this_week}
         detail={!trial.memory_passed && !trial.memory_used_this_week ? '응시는 선생님께 신청하세요' : undefined} />
       <TrialRow no="②" name="각인의 시련" passed={trial.inscription_passed} usedThisWeek={trial.inscription_used_this_week}

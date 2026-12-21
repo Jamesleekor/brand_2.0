@@ -141,4 +141,7 @@ export const grandmasterTrialRpc = {
     call<GmAscensionPayload | null>(supabase, 'student_get_gm_ascension', { p_trial_id: trialId }),
   teacherPreviewAscension: (supabase: SupabaseClient, trialId: number) =>
     call<GmAscensionPayload | null>(supabase, 'teacher_preview_gm_ascension', { p_trial_id: trialId }),
+  // GM_MANUAL_PROMOTION_20261221 — 세 시련 통과 후 교사가 전직 실행
+  executePromotion: (supabase: SupabaseClient, trialId: number) =>
+    call<{ ok: boolean; trial_id: number; promoted_at: string }>(supabase, 'teacher_execute_gm_promotion', { p_trial_id: trialId }),
 };

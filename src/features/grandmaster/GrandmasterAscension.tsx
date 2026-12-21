@@ -40,6 +40,27 @@ const LINEAGE_STEP_S = 0.6;
 const ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ', 'Ⅺ', 'Ⅻ'];
 const romanNumeral = (n: number) => ROMAN[n] ?? String(n);
 
+// =====================================================================
+// 피날레 찬가 — 문구를 바꾸려면 여기만 고치면 된다. {N} 자리에 '일곱' 같은 서수가 들어간다.
+// 넓은 화면: 왼쪽 기둥(HYMN_LEFT) → 오른쪽 기둥(HYMN_RIGHT) 순서로 한 줄씩 새겨진다.
+// 좁은 화면(휴대폰): 같은 문장이 가운데에서 한 줄씩 차례로 떠올랐다 사라지고, 마지막 줄이 남는다.
+// =====================================================================
+const HYMN_LEFT = [
+  '시간이 흘러 이 세계의 문이 닫히고,',
+  '쌓아 온 모든 것이 바래어 간다 해도,',
+  '단 하나 —',
+  '그대의 이름만은 영원토록',
+  '이 세계에 머물며 울려 퍼지리라',
+];
+const HYMN_RIGHT = [
+  '선대의 빛을 계승하는 자여,',
+  '유일한 {N} 번째 별이여',
+  '그대에게 무한한 경의를',
+  '오직 그대에게, 불멸의 찬가를',
+];
+const HYMN_START_S = 2.6; // 피날레 시작 후 찬가가 시작되는 시점 (새 별이 켜진 뒤)
+const HYMN_STEP_S = 1.15; // 줄 사이 간격
+
 const TRIAL_STEP_MS = 1500;
 const FLASH_MS = 700;
 const CROWN_MS = 5600;
@@ -591,6 +612,7 @@ function AscensionRun({
             animate={{ opacity: 1 }}
             transition={{ duration: 1 }}
           >
+            <FinaleHymn wide={viewport.w >= 1260 && viewport.w / viewport.h >= 1.25} ordinalText={ordinalWord(ordinal)} />
             <img className={styles.finaleEmblem} src={emblemUrl} alt="" draggable={false} />
             <div className={styles.finaleOrdinal}>{year} · {ordinalWord(ordinal)} 번째 그랜드마스터</div>
             <div className={styles.finaleName}>{name}</div>
@@ -613,6 +635,86 @@ function AscensionRun({
       {canSkip && phase !== 'finale' && (
         <button type="button" className={styles.skip} onClick={skipToEnd}>건너뛰기</button>
       )}
+    </div>
+  );
+}
+
+// =====================================================================
+// 피날레 찬가
+// =====================================================================
+function HymnLine({ text, delay, final = false, align }: { text: string; delay: number; final?: boolean; align: 'left' | 'right' | 'center' }) {
+  return (
+    <motion.div
+      className={`${styles.hymnLine} ${final ? styles.hymnFinal : ''}`}
+      style={{ textAlign: align, ['--sweep-delay' as string]: `${delay + 0.9}s` } as CSSProperties}
+      initial={{ opacity: 0, y: 10, filter: 'blur(12px)', letterSpacing: '0.32em' }}
+      animate={{ opacity: 1, y: 0, filter: 'blur(0px)', letterSpacing: final ? '0.06em' : '0.03em' }}
+      transition={{ delay, duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
+    >
+      <span className={styles.hymnText}>{text}</span>
+    </motion.div>
+  );
+}
+
+function FinaleHymn({ wide, ordinalText }: { wide: boolean; ordinalText: string }) {
+  const left = HYMN_LEFT;
+  const right = HYMN_RIGHT.map((l) => l.replace('{N}', ordinalText));
+
+  if (wide) {
+    const rightStart = HYMN_START_S + left.length * HYMN_STEP_S + 0.4;
+    return (
+      <>
+        <div className={`${styles.hymnColumn} ${styles.hymnLeft}`} aria-label={left.join(' ')}>
+          <motion.div className={styles.hymnRule} initial={{ scaleY: 0, opacity: 0 }} animate={{ scaleY: 1, opacity: 1 }}
+            transition={{ delay: HYMN_START_S - 0.4, duration: 1.6, ease: 'easeOut' }} />
+          {left.map((line, i) => (
+            <HymnLine key={`l-${i}`} text={line} align="right" delay={HYMN_START_S + i * HYMN_STEP_S} />
+          ))}
+        </div>
+        <div className={`${styles.hymnColumn} ${styles.hymnRight}`} aria-label={right.join(' ')}>
+          <motion.div className={styles.hymnRule} initial={{ scaleY: 0, opacity: 0 }} animate={{ scaleY: 1, opacity: 1 }}
+            transition={{ delay: rightStart - 0.6, duration: 1.6, ease: 'easeOut' }} />
+          {right.map((line, i) => (
+            <HymnLine key={`r-${i}`} text={line} align="left" final={i === right.length - 1}
+              delay={rightStart + i * HYMN_STEP_S + (i === right.length - 1 ? 0.5 : 0)} />
+          ))}
+        </div>
+      </>
+    );
+  }
+  return <HymnRotator lines={[...left, ...right]} />;
+}
+
+/** 휴대폰: 한 줄씩 떠올랐다 사라지고, 마지막 줄은 남는다 */
+function HymnRotator({ lines }: { lines: string[] }) {
+  const [index, setIndex] = useState(-1);
+  useEffect(() => {
+    const ids: number[] = [];
+    lines.forEach((_, i) => {
+      ids.push(window.setTimeout(() => setIndex(i), (HYMN_START_S + i * 2.2) * 1000));
+    });
+    return () => ids.forEach((id) => window.clearTimeout(id));
+    // 문장 내용이 같으면 다시 시작하지 않는다 (화면이 다시 그려져도 처음부터 되돌아가지 않게)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines.join('\n')]);
+  const last = index === lines.length - 1;
+  return (
+    <div className={styles.hymnBand} aria-live="polite">
+      <AnimatePresence mode="wait">
+        {index >= 0 && (
+          <motion.div
+            key={index}
+            className={`${styles.hymnLine} ${last ? styles.hymnFinal : ''}`}
+            style={{ textAlign: 'center', ['--sweep-delay' as string]: '0.6s' } as CSSProperties}
+            initial={{ opacity: 0, y: 8, filter: 'blur(10px)', letterSpacing: '0.28em' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)', letterSpacing: '0.03em' }}
+            exit={{ opacity: 0, y: -6, filter: 'blur(8px)', transition: { duration: 0.45 } }}
+            transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+          >
+            <span className={styles.hymnText}>{lines[index]}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
