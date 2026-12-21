@@ -108,6 +108,9 @@ type RaidForm = {
   enrageSpecialPatternVideoUrl: string;
   groggyVideoUrl: string;
   enrageVideoUrl: string;
+  // RAID_ULTIMATE_VIDEO_V1_20261221
+  ultimateVideoUrl: string;
+  enrageUltimateVideoUrl: string;
   fxPreset: RaidVisualFxPreset;
   fxIntensity: RaidVisualFxIntensity;
   cameraPreset: RaidVisualCameraPreset;
@@ -231,6 +234,8 @@ const EMPTY_FORM: RaidForm = {
   enrageSpecialPatternVideoUrl: '',
   groggyVideoUrl: '',
   enrageVideoUrl: '',
+  ultimateVideoUrl: '',
+  enrageUltimateVideoUrl: '',
   fxPreset: 'NONE',
   fxIntensity: 'MEDIUM',
   cameraPreset: 'LOCKED',
@@ -463,6 +468,8 @@ export default function RaidControlPage() {
       ['광폭 특수패턴 영상', form.enrageSpecialPatternVideoUrl],
       ['그로기 영상', form.groggyVideoUrl],
       ['광폭화 영상', form.enrageVideoUrl],
+      ['필살기 영상', form.ultimateVideoUrl],
+      ['광폭 필살기 영상', form.enrageUltimateVideoUrl],
     ];
     for (const [label, value] of videoInputs) {
       if (!isValidOptionalRaidBossVideoInput(value)) {
@@ -519,6 +526,8 @@ export default function RaidControlPage() {
             enrageSpecialPatternVideoUrl: raidBossVideoUrl(form.enrageSpecialPatternVideoUrl),
             groggyVideoUrl: raidBossVideoUrl(form.groggyVideoUrl),
             enrageVideoUrl: raidBossVideoUrl(form.enrageVideoUrl),
+            ultimateVideoUrl: raidBossVideoUrl(form.ultimateVideoUrl),
+            enrageUltimateVideoUrl: raidBossVideoUrl(form.enrageUltimateVideoUrl),
             fx: { preset: form.fxPreset, intensity: form.fxIntensity },
             camera: { preset: form.cameraPreset, event_reactions: form.cameraEventReactions },
             cinematic: form.cinematic,
@@ -595,6 +604,8 @@ export default function RaidControlPage() {
             enrageSpecialPatternVideoUrl: raidBossVideoUrl(form.enrageSpecialPatternVideoUrl),
             groggyVideoUrl: raidBossVideoUrl(form.groggyVideoUrl),
             enrageVideoUrl: raidBossVideoUrl(form.enrageVideoUrl),
+            ultimateVideoUrl: raidBossVideoUrl(form.ultimateVideoUrl),
+            enrageUltimateVideoUrl: raidBossVideoUrl(form.enrageUltimateVideoUrl),
             fx: { preset: form.fxPreset, intensity: form.fxIntensity },
             camera: { preset: form.cameraPreset, event_reactions: form.cameraEventReactions },
             cinematic: form.cinematic,
@@ -1476,6 +1487,14 @@ function RaidEditor({
                 <VisualUrlRow label="광폭 특수패턴" hint="선택 · 광폭화 외형 유지" value={form.enrageSpecialPatternVideoUrl} disabled={!editable} onChange={(value) => update('enrageSpecialPatternVideoUrl', value)} filenameOnly />
               </div>
 
+              {/* RAID_ULTIMATE_VIDEO_V1_20261221: 필살기 전용 영상 — 한 번 재생 후 마지막 장면에서 멈춤 */}
+              <div className="rounded-card-md border border-cyan-300/15 bg-bg-deep p-3 space-y-2.5">
+                <div className="text-[11px] font-black text-yellow-100">필살기 영상</div>
+                <VisualUrlRow label="필살기 영상" hint="선택 · 필살기 동안 1번 재생 후 마지막 장면 유지" value={form.ultimateVideoUrl} disabled={!editable} onChange={(value) => update('ultimateVideoUrl', value)} filenameOnly />
+                <VisualUrlRow label="광폭 필살기" hint="선택 · 광폭화 중 필살기용" value={form.enrageUltimateVideoUrl} disabled={!editable} onChange={(value) => update('enrageUltimateVideoUrl', value)} filenameOnly />
+                <div className="text-[10px] font-bold leading-relaxed text-cyan-100/75">비워 두면 필살기도 지금처럼 특수패턴 영상이 나와요. 패턴 편집기에서 필살기마다 「필살기 전용 영상 사용」을 끌 수 있어요.</div>
+              </div>
+
               <div className="rounded-card-md border border-cyan-300/15 bg-bg-deep p-3 space-y-2.5">
                 <div className="text-[11px] font-black text-yellow-100">상태 영상</div>
                 <VisualUrlRow label="그로기 영상" hint="무력화/특수패턴 파훼 성공" value={form.groggyVideoUrl} disabled={!editable} onChange={(value) => update('groggyVideoUrl', value)} filenameOnly />
@@ -1608,7 +1627,7 @@ function RaidEditor({
               ⚠️ 초안 저장은 가능하지만, 이미지 또는 IDLE 루프 영상 중 하나가 없으면 레이드를 시작할 수 없습니다.
             </div>
           )}
-          {(form.imageUrl.trim() || form.loopVideoUrl.trim() || form.basicAttackVideoUrl.trim() || form.enrageBasicAttackVideoUrl.trim() || form.specialPatternVideoUrl.trim() || form.enrageSpecialPatternVideoUrl.trim() || form.groggyVideoUrl.trim() || form.enrageVideoUrl.trim() || form.fxPreset !== 'NONE' || form.cameraPreset !== 'LOCKED') ? (
+          {(form.imageUrl.trim() || form.loopVideoUrl.trim() || form.basicAttackVideoUrl.trim() || form.enrageBasicAttackVideoUrl.trim() || form.specialPatternVideoUrl.trim() || form.enrageSpecialPatternVideoUrl.trim() || form.groggyVideoUrl.trim() || form.enrageVideoUrl.trim() || form.ultimateVideoUrl.trim() || form.enrageUltimateVideoUrl.trim() || form.fxPreset !== 'NONE' || form.cameraPreset !== 'LOCKED') ? (
             <BossVisualPreview
               imageUrl={form.imageUrl.trim()}
               idleVideoUrl={raidBossVideoUrl(form.loopVideoUrl)}
@@ -1618,6 +1637,8 @@ function RaidEditor({
               enrageSpecialPatternVideoUrl={raidBossVideoUrl(form.enrageSpecialPatternVideoUrl)}
               groggyVideoUrl={raidBossVideoUrl(form.groggyVideoUrl)}
               enrageVideoUrl={raidBossVideoUrl(form.enrageVideoUrl)}
+              ultimateVideoUrl={raidBossVideoUrl(form.ultimateVideoUrl)}
+              enrageUltimateVideoUrl={raidBossVideoUrl(form.enrageUltimateVideoUrl)}
               fx={{ preset: form.fxPreset, intensity: form.fxIntensity }}
               camera={{ preset: form.cameraPreset, event_reactions: form.cameraEventReactions }}
               cinematic={form.cinematic}
@@ -1781,6 +1802,8 @@ function BossVisualPreview({
   enrageSpecialPatternVideoUrl,
   groggyVideoUrl,
   enrageVideoUrl,
+  ultimateVideoUrl,
+  enrageUltimateVideoUrl,
   fx,
   camera,
   cinematic,
@@ -1793,11 +1816,13 @@ function BossVisualPreview({
   enrageSpecialPatternVideoUrl: string;
   groggyVideoUrl: string;
   enrageVideoUrl: string;
+  ultimateVideoUrl: string;
+  enrageUltimateVideoUrl: string;
   fx: RaidVisualFxConfig;
   camera: RaidVisualCameraConfig;
   cinematic: RaidCinematicConfig;
 }) {
-  type PreviewSlot = 'IDLE' | 'BASIC_ATTACK' | 'ENRAGE_BASIC_ATTACK' | 'SPECIAL_PATTERN' | 'ENRAGE_SPECIAL_PATTERN' | 'GROGGY' | 'ENRAGE';
+  type PreviewSlot = 'IDLE' | 'BASIC_ATTACK' | 'ENRAGE_BASIC_ATTACK' | 'SPECIAL_PATTERN' | 'ENRAGE_SPECIAL_PATTERN' | 'GROGGY' | 'ENRAGE' | 'ULTIMATE' | 'ENRAGE_ULTIMATE';
   const [slot, setSlot] = useState<PreviewSlot>('IDLE');
   const [patternRunId, setPatternRunId] = useState(0);
   const [bossAttackSeq, setBossAttackSeq] = useState(0);
@@ -1812,6 +1837,8 @@ function BossVisualPreview({
     ENRAGE_SPECIAL_PATTERN: enrageSpecialPatternVideoUrl,
     GROGGY: groggyVideoUrl,
     ENRAGE: enrageVideoUrl,
+    ULTIMATE: ultimateVideoUrl,
+    ENRAGE_ULTIMATE: enrageUltimateVideoUrl,
   };
   const slotLabels: Record<PreviewSlot, string> = {
     IDLE: 'IDLE',
@@ -1821,6 +1848,8 @@ function BossVisualPreview({
     ENRAGE_SPECIAL_PATTERN: '광폭 특수패턴',
     GROGGY: '그로기',
     ENRAGE: '광폭화',
+    ULTIMATE: '필살기',
+    ENRAGE_ULTIMATE: '광폭 필살기',
   };
   const selectedUrl = slotUrls[slot];
 
@@ -1828,7 +1857,7 @@ function BossVisualPreview({
     // RAID_ADMIN_LAYOUT_VISUAL_20261023: 영상 슬롯 → 영상 → 이벤트 테스트 순서로 배치
     <div>
       <div className="flex flex-wrap gap-2 rounded-card-md border border-cyan-400/25 bg-[#07111f]/95 px-3 py-2.5">
-        {(['IDLE', 'BASIC_ATTACK', 'ENRAGE_BASIC_ATTACK', 'SPECIAL_PATTERN', 'ENRAGE_SPECIAL_PATTERN', 'GROGGY', 'ENRAGE'] as const).map((value) => (
+        {(['IDLE', 'BASIC_ATTACK', 'ENRAGE_BASIC_ATTACK', 'SPECIAL_PATTERN', 'ENRAGE_SPECIAL_PATTERN', 'GROGGY', 'ENRAGE', 'ULTIMATE', 'ENRAGE_ULTIMATE'] as const).map((value) => (
           <button
             key={value}
             type="button"
@@ -2554,6 +2583,8 @@ function formFromDetail(detail: TeacherRaidDetail): RaidForm {
     enrageSpecialPatternVideoUrl: raidBossVideoInputValue(visual.media.enrage_special_pattern_video_url ?? ''),
     groggyVideoUrl: raidBossVideoInputValue(visual.media.groggy_video_url ?? ''),
     enrageVideoUrl: raidBossVideoInputValue(visual.media.enrage_video_url ?? ''),
+    ultimateVideoUrl: raidBossVideoInputValue(visual.media.ultimate_video_url ?? ''),
+    enrageUltimateVideoUrl: raidBossVideoInputValue(visual.media.enrage_ultimate_video_url ?? ''),
     fxPreset: visual.fx?.preset ?? 'NONE',
     fxIntensity: visual.fx?.intensity ?? 'MEDIUM',
     cameraPreset: visual.camera?.preset ?? 'LOCKED',

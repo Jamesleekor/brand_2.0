@@ -24,14 +24,19 @@ export interface RaidVisualStateInput {
   groggyActive: boolean;
   enrageActive: boolean;
   activePatternType: string | null | undefined;
+  // RAID_ULTIMATE_VIDEO_V1_20261221: 패턴 설정에서 ultimate_video === false 이면 필살기 전용 영상을 쓰지 않는다
+  activePatternConfig?: Record<string, unknown> | null;
   bossAttackTelegraph: boolean;
 }
+
+const ULTIMATE_PATTERN_TYPES = new Set(['BOSS_STRIKE', 'ULTIMATE']);
 
 export function useRaidVisualState({
   visual,
   groggyActive,
   enrageActive,
   activePatternType,
+  activePatternConfig,
   bossAttackTelegraph,
 }: RaidVisualStateInput): RaidVisualPlaybackState {
   return useMemo(() => {
@@ -42,6 +47,17 @@ export function useRaidVisualState({
       if (media.groggy_video_url) return 'GROGGY';
       if (enrageActive && media.enrage_video_url) return 'ENRAGE';
       return 'IDLE';
+    }
+
+    // Priority 2-A (RAID_ULTIMATE_VIDEO_V1_20261221): 필살기 전용 영상.
+    // 광폭화 중에는 광폭 필살기 영상만, 평소에는 필살기 영상만 쓴다. 없으면 아래 특수패턴 규칙으로 넘어간다.
+    if (
+      activePatternType &&
+      ULTIMATE_PATTERN_TYPES.has(activePatternType) &&
+      activePatternConfig?.ultimate_video !== false
+    ) {
+      if (enrageActive && media.enrage_ultimate_video_url) return 'ENRAGE_ULTIMATE';
+      if (!enrageActive && media.ultimate_video_url) return 'ULTIMATE';
     }
 
     // Priority 2: special patterns. Never fall back to the pre-enrage pattern video while transformed.
@@ -69,5 +85,5 @@ export function useRaidVisualState({
 
     // Priority 5: IDLE is the universal fallback.
     return 'IDLE';
-  }, [activePatternType, bossAttackTelegraph, enrageActive, groggyActive, visual]);
+  }, [activePatternConfig, activePatternType, bossAttackTelegraph, enrageActive, groggyActive, visual]);
 }

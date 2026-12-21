@@ -1470,6 +1470,7 @@ function BossViewport({
     groggyActive,
     enrageActive: Boolean(state.combat?.enrage_active),
     activePatternType: state.combat?.active_pattern?.pattern_type ?? null,
+    activePatternConfig: state.combat?.active_pattern?.config ?? null, // RAID_ULTIMATE_VIDEO_V1_20261221
     bossAttackTelegraph,
   });
 

@@ -73,6 +73,9 @@ export function resolveRaidVisualMedia(value: unknown): RaidVisualMediaConfig {
       : legacyState && (legacyStateTrigger === 'ENRAGE' || legacyStateTrigger === 'BOTH')
         ? legacyState
         : null,
+    // RAID_ULTIMATE_VIDEO_V1_20261221
+    ultimate_video_url: nullableString(rawMedia.ultimate_video_url),
+    enrage_ultimate_video_url: nullableString(rawMedia.enrage_ultimate_video_url),
     action_video_url: legacyAction,
     state_video_url: legacyState,
     state_video_trigger: legacyStateTrigger,
@@ -106,6 +109,9 @@ export function mergeRaidVisualV2Metadata(
     enrageSpecialPatternVideoUrl: string;
     groggyVideoUrl: string;
     enrageVideoUrl: string;
+    // RAID_ULTIMATE_VIDEO_V1_20261221: 넘기지 않으면 저장된 값을 그대로 둔다
+    ultimateVideoUrl?: string;
+    enrageUltimateVideoUrl?: string;
     fx?: RaidVisualFxConfig;
     camera?: RaidVisualCameraConfig;
     cinematic?: RaidCinematicConfig;
@@ -131,6 +137,8 @@ export function mergeRaidVisualV2Metadata(
         enrage_special_pattern_video_url: nullableString(media.enrageSpecialPatternVideoUrl),
         groggy_video_url: nullableString(media.groggyVideoUrl),
         enrage_video_url: nullableString(media.enrageVideoUrl),
+        ...(media.ultimateVideoUrl !== undefined ? { ultimate_video_url: nullableString(media.ultimateVideoUrl) } : {}),
+        ...(media.enrageUltimateVideoUrl !== undefined ? { enrage_ultimate_video_url: nullableString(media.enrageUltimateVideoUrl) } : {}),
         crossfade_ms: currentVisual.media.crossfade_ms,
       },
     },

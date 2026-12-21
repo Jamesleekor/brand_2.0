@@ -9,7 +9,10 @@ export type RaidVisualPlaybackState =
   | 'SPECIAL_PATTERN'
   | 'ENRAGE_SPECIAL_PATTERN'
   | 'GROGGY'
-  | 'ENRAGE';
+  | 'ENRAGE'
+  // RAID_ULTIMATE_VIDEO_V1_20261221: 필살기 전용 영상 (한 번만 재생하고 마지막 장면에서 멈춘다)
+  | 'ULTIMATE'
+  | 'ENRAGE_ULTIMATE';
 
 export type RaidVisualFxPreset = 'NONE' | 'WIND_FEATHER' | 'FIRE_EMBER' | 'WATER_SPRAY' | 'LIGHT_PRISM' | 'DARK_VOID';
 export type RaidVisualFxIntensity = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -34,6 +37,9 @@ export interface RaidVisualMediaConfig {
   enrage_special_pattern_video_url: string | null;
   groggy_video_url: string | null;
   enrage_video_url: string | null;
+  // RAID_ULTIMATE_VIDEO_V1_20261221: 필살기(BOSS_STRIKE/ULTIMATE) 전용 영상. 없으면 기존 특수패턴 영상 규칙을 따른다.
+  ultimate_video_url?: string | null;
+  enrage_ultimate_video_url?: string | null;
   crossfade_ms: number;
 
   // Legacy 3-slot keys are retained so old Raid metadata remains readable.

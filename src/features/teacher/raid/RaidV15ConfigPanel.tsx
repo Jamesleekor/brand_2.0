@@ -598,6 +598,8 @@ function PatternConfigFields({ pattern, onChange, disabled, bossImageUrl, bossVi
         increase('groggy_multiplier', 1.4, '무력화 시 피해 증가율'),
         direct('fail_damage_fixed', 0, '실패 시 고정 방벽 피해', 100),
         percent('fail_damage_percent', type === 'ULTIMATE' ? 0.15 : 0.12, '실패 시 최대 방벽 비례 피해', 1),
+        // RAID_ULTIMATE_VIDEO_V1_20261221: 보스 설정의 「필살기 영상」을 이 필살기에서 쓸지
+        ...(type === 'ULTIMATE' ? [toggle('ultimate_video', true, '필살기 전용 영상 사용(보스 설정의 필살기 영상)')] : []),
       ];
       help = '실패 시 고정 방벽 피해와 최대 방벽 비례 피해(%)를 둘 다 설정하면 두 피해가 합산되어 공명방벽에 적용됩니다.';
       break;

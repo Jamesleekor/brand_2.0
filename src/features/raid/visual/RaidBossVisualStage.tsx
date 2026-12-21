@@ -23,6 +23,7 @@ function MediaLayer({
   poster,
   opacity,
   transitionMs,
+  loop,
   onReady,
   onError,
 }: {
@@ -31,6 +32,8 @@ function MediaLayer({
   poster: string | null;
   opacity: number;
   transitionMs: number;
+  /** RAID_ULTIMATE_VIDEO_V1_20261221: false 이면 한 번만 재생하고 마지막 장면에서 멈춘다 */
+  loop?: boolean;
   onReady: () => void;
   onError: () => void;
 }) {
@@ -59,7 +62,7 @@ function MediaLayer({
       src={url}
       poster={poster || undefined}
       muted
-      loop
+      loop={loop !== false}
       autoPlay
       playsInline
       preload="auto"
@@ -105,7 +108,15 @@ export function RaidBossVisualStage({
     ENRAGE_SPECIAL_PATTERN: cleanUrl(media.enrage_special_pattern_video_url),
     GROGGY: cleanUrl(media.groggy_video_url),
     ENRAGE: cleanUrl(media.enrage_video_url),
+    // RAID_ULTIMATE_VIDEO_V1_20261221
+    ULTIMATE: cleanUrl(media.ultimate_video_url),
+    ENRAGE_ULTIMATE: cleanUrl(media.enrage_ultimate_video_url),
   }), [idle, media]);
+  // 필살기 영상은 기를 모으는 장면이라 반복하지 않고 마지막 장면(최고조)에서 멈춘다.
+  const playOnceUrls = useMemo(
+    () => new Set([slotUrls.ULTIMATE, slotUrls.ENRAGE_ULTIMATE].filter((url): url is string => Boolean(url))),
+    [slotUrls],
+  );
   const configuredCrossfadeMs = Number(media.crossfade_ms ?? 240);
   const crossfadeMs = Number.isFinite(configuredCrossfadeMs)
     ? Math.max(0, Math.min(2000, configuredCrossfadeMs))
@@ -129,6 +140,7 @@ export function RaidBossVisualStage({
     const preserveEnrageAppearance =
       playbackState === 'ENRAGE_BASIC_ATTACK' ||
       playbackState === 'ENRAGE_SPECIAL_PATTERN' ||
+      playbackState === 'ENRAGE_ULTIMATE' ||
       (playbackState === 'GROGGY' && cameraEvents?.enrageActive === true);
     const enrageFallback = slotUrls.ENRAGE;
     if (preserveEnrageAppearance && enrageFallback && !failedUrls.has(enrageFallback)) {
@@ -228,6 +240,7 @@ export function RaidBossVisualStage({
           poster={image}
           opacity={incomingVisible || fadingOut ? 0 : 1}
           transitionMs={crossfadeMs}
+          loop={!playOnceUrls.has(activeUrl)}
           onReady={() => {}}
           onError={() => markFailed(activeUrl)}
         />
@@ -241,6 +254,7 @@ export function RaidBossVisualStage({
           poster={image}
           opacity={incomingVisible ? 1 : 0}
           transitionMs={crossfadeMs}
+          loop={!playOnceUrls.has(incomingUrl)}
           onReady={() => revealIncoming(incomingUrl)}
           onError={() => markFailed(incomingUrl)}
         />
