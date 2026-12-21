@@ -17,7 +17,7 @@ import { grandmasterIconForYear } from '@/features/feature4/records_hall_assets'
 import styles from './grandmasterAscension.module.css';
 
 export type GmAscensionPerspective = 'witness' | 'self';
-type Phase = 'gate' | 'lineage' | 'trials' | 'flash' | 'crown' | 'inscription' | 'finale';
+type Phase = 'gate' | 'lineage' | 'trials' | 'inherit' | 'flash' | 'crown' | 'inscription' | 'finale';
 
 const BG_URL = `${import.meta.env.BASE_URL}records/Hall01_Pioneer_Grand-Master-History-bg.webp`;
 
@@ -58,10 +58,91 @@ const HYMN_RIGHT = [
   '그대에게 무한한 경의를',
   '오직 그대에게, 불멸의 찬가를',
 ];
-const HYMN_START_S = 2.6; // 피날레 시작 후 찬가가 시작되는 시점 (새 별이 켜진 뒤)
-const HYMN_STEP_S = 1.15; // 줄 사이 간격
+// 시간 배치: 음악(약 3:33)이 3:27부터 잦아들어 3:33에 멈춘다 →
+// 앞의 여덟 줄은 음악 위에서, 마지막 줄 '오직 그대에게, 불멸의 찬가를'은 음악이 멎은 정적 속에서 홀 잔향과 함께 울린다.
+const HYMN_START_S = 1.2; // 피날레 시작 후 찬가가 시작되는 시점 (새 별이 켜진 뒤)
+const HYMN_RISE_S = 2.6; // 한 줄이 아래에서 떠오르는 시간
+const HYMN_VOICE_DELAY_MS = 350; // 글자가 떠오르기 시작한 뒤 목소리가 나오기까지
+const HYMN_MIN_LINE_MS = 2400; // 내레이션이 없을 때 줄 사이 간격
+const HYMN_AFTER_VOICE_MS = 350; // 말소리가 끝난 뒤 다음 줄까지 (그 사이를 앞 줄의 잔향이 채운다)
+const HYMN_COLUMN_GAP_MS = 700; // 왼쪽 기둥 → 오른쪽 기둥
+const HYMN_FINAL_GAP_MS = 1000; // 마지막 줄 앞의 한 박자
+
+// =====================================================================
+// 소리 — 모두 앱에 함께 들어 있다 (public/sounds/gm-ascension) · 파일이 없으면 소리만 빠지고 연출은 그대로
+//   theme.mp3 / pearl.mp3 / impact.mp3 : 배경 음악·효과음
+//   hymn/hymn-01.mp3 ~ hymn-09.mp3      : 찬가 내레이션 (한 줄에 한 파일, 대성당 잔향을 미리 입힌 파일)
+//   {N}이 들어간 줄                      : hymn/hymn-07-7.mp3(일곱), hymn-07-8.mp3(여덟) … 처럼 서수 번호를 붙인다
+//   ※ 찬가 파일은 '말소리 + 약 3.4초 잔향 꼬리' 구조 → 말소리가 끝나면 잔향이 울리는 사이 다음 줄이 시작된다
+// =====================================================================
+const SOUND_ROOT = `${import.meta.env.BASE_URL}sounds/gm-ascension/`;
+const HYMN_ROOT = `${SOUND_ROOT}hymn/`;
+const HYMN_VOICE_TAIL_S = 3.35; // 찬가 파일 끝에 붙어 있는 잔향 꼬리 길이 (이만큼 남으면 '말소리 끝'으로 본다)
+const BGM_URL = `${SOUND_ROOT}theme.mp3`; // Silians Theme (약 3분 33초) — 연출 전체가 이 음악의 재생 위치에 맞춰 진행된다
+const SFX_PEARL_URL = `${SOUND_ROOT}pearl.mp3`; // 시련의 빛이 새 그랜드마스터의 자리에 꽂힐 때
+const SFX_IMPACT_URL = `${SOUND_ROOT}impact.mp3`; // 선대 그랜드마스터가 강림할 때
+const SFX_PEARL_VOLUME = 0.9;
+const SFX_IMPACT_VOLUME = 0.85;
+const BGM_VOLUME = 0.75;
+const BGM_DUCK_VOLUME = 0.28; // 내레이션이 나오는 동안
+const VOICE_VOLUME = 1;
+const SOUND_PREF_KEY = 'brand:gm-ascension:sound';
+const hymnVoiceUrl = (lineIndex: number, ordinal: number): string => {
+  const all = [...HYMN_LEFT, ...HYMN_RIGHT];
+  const no = String(lineIndex + 1).padStart(2, '0');
+  return all[lineIndex]?.includes('{N}') ? `${HYMN_ROOT}hymn-${no}-${ordinal}.mp3` : `${HYMN_ROOT}hymn-${no}.mp3`;
+};
 
 const TRIAL_STEP_MS = 1500;
+
+// =====================================================================
+// 음악 큐 시트 (초) — Silians Theme 파형 분석 기준
+//  0:00 고요한 도입 → 0:13~0:37 첫 상승(선대 강림) → 0:58~1:15 첫 클라이맥스(세 시련, 1:14 최강박)
+//  → 1:48~2:06 정적의 골짜기(선대가 바라봄) → 2:06 재진입(계승) → 2:33.7 최대 클라이맥스(섬광·전직, 2:39.5 최강박)
+//  → 2:46 각인 → 2:58 피날레·찬가 → 3:33 음악 끝
+// =====================================================================
+const CUE = {
+  prologueCaption: 3.4,
+  prologueCaptionOff: 12.4,
+  arrivalsStart: 13.2,
+  arrivalsSpan: 20.4, // 첫 강림 ~ 마지막 강림 (0:13.2 ~ 0:33.6)
+  slotOpen: 36.8,
+  slotCaptionOff: 43.4,
+  trialsIntro: 44.6,
+  trialsIntroOff: 57.4,
+  trials: [ // 카드 등장 → 빛 출발 (도착 = 출발 + 1.6초, PEARL)
+    { card: 58.4, launch: 60.0 },
+    { card: 64.4, launch: 66.06 }, // 1:07.66 강박에 도착
+    { card: 70.6, launch: 72.54 }, // 1:14.14 최강박에 도착
+  ],
+  trialsOff: 76.0,
+  unityCaption: 76.6,
+  unityCaptionOff: 90.0,
+  doorCaption: 92.0,
+  doorCaptionOff: 106.0,
+  valleyCaption: 108.6,
+  awakenStart: 110.0,
+  awakenSpan: 12.0,
+  valleyCaptionOff: 125.0,
+  inherit: 126.4, // 2:06 재진입
+  threadsStart: 127.0,
+  threadsSpan: 15.0,
+  inheritCaption: 127.4,
+  inheritCaptionOff: 143.4,
+  dawnCaption: 145.0,
+  tremble: 148.0,
+  flash: 153.7, // 2:33.7 최대 클라이맥스 시작
+  crown: 154.4,
+  inscription: 166.0,
+  finale: 178.0,
+} as const;
+const CROWN_NAME_START_S = 2.8; // 전직 화면에서 이름 첫 글자가 떠오르기 시작하는 때 (마지막 글자가 2:39.5 최강박 부근)
+const CROWN_NAME_GAP_S = 1.0;
+const spreadTimes = (start: number, span: number, n: number, maxGap: number): number[] => {
+  if (n <= 0) return [];
+  const gap = n <= 1 ? 0 : Math.min(maxGap, span / (n - 1));
+  return Array.from({ length: n }, (_, i) => start + i * gap);
+};
 const FLASH_MS = 700;
 const CROWN_MS = 5600;
 const INSCRIPTION_MS = 7600;
@@ -135,11 +216,18 @@ function AscensionRun({
   const reduced = usePrefersReducedMotion();
   const viewport = useViewportSize();
   const [phase, setPhase] = useState<Phase>('gate');
-  const [trialStep, setTrialStep] = useState(-1); // 지금 날아오는 시련 (0~2)
+  const [trialStep, setTrialStep] = useState(-1); // 화면에 보이는 시련 카드 (0~2)
+  const [launched, setLaunched] = useState(0); // 출발한 시련의 빛 수
   const [charge, setCharge] = useState(0); // 빈자리에 모인 빛 (0~3)
   const [shake, setShake] = useState(false);
+  const [tremble, setTremble] = useState(false);
   const [canSkip, setCanSkip] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
+  const [arrived, setArrived] = useState(0); // 강림한 선대 수
+  const [slotOpen, setSlotOpen] = useState(false); // 일곱 번째 자리가 깨어났는가
+  const [awakened, setAwakened] = useState(0); // 새 자리를 바라보는 선대 수 (정적의 골짜기)
+  const [threads, setThreads] = useState(0); // 이어진 선대의 빛 수 (계승)
+  const [caption, setCaption] = useState<{ id: string; lines: string[] } | null>(null);
   const timers = useRef<number[]>([]);
 
   const isSelf = perspective === 'self';
@@ -170,43 +258,270 @@ function AscensionRun({
   }, []);
   useEffect(() => clearTimers, [clearTimers]);
 
+  // ---------------- 소리 (배경 음악 + 찬가 내레이션) ----------------
+  const [soundOn, setSoundOn] = useState<boolean>(() => {
+    try { return window.localStorage.getItem(SOUND_PREF_KEY) !== 'off'; } catch { return true; }
+  });
+  const soundOnRef = useRef(soundOn);
+  soundOnRef.current = soundOn;
+  const bgmRef = useRef<HTMLAudioElement | null>(null);
+  const voiceRef = useRef<HTMLAudioElement | null>(null);
+  const voiceCache = useRef(new Map<string, HTMLAudioElement>());
+  const rampRef = useRef<number | null>(null);
+
+  const rampBgm = useCallback((target: number, ms: number) => {
+    const bgm = bgmRef.current;
+    if (!bgm) return;
+    if (rampRef.current) window.clearInterval(rampRef.current);
+    const from = bgm.volume;
+    const steps = Math.max(1, Math.round(ms / 50));
+    let n = 0;
+    rampRef.current = window.setInterval(() => {
+      n += 1;
+      const v = from + (target - from) * (n / steps);
+      try { bgm.volume = Math.max(0, Math.min(1, v)); } catch { /* 일부 기기는 음량 조절 불가 */ }
+      if (n >= steps && rampRef.current) { window.clearInterval(rampRef.current); rampRef.current = null; }
+    }, 50);
+  }, []);
+
+  const startSound = (onMusicFail: () => void) => {
+    // '목격하기'를 누른 순간에 시작해야 브라우저가 소리를 허용한다
+    // 소리를 꺼 둔 경우에도 음악은 '음소거 상태로' 재생해서 연출의 시계로 쓴다
+    try {
+      const bgm = new Audio(BGM_URL);
+      bgm.loop = false;
+      bgm.preload = 'auto';
+      bgm.volume = 0;
+      bgm.muted = !soundOnRef.current;
+      bgm.onerror = () => onMusicFail();
+      bgmRef.current = bgm;
+      void bgm.play().then(() => rampBgm(BGM_VOLUME, 1800)).catch(() => onMusicFail());
+    } catch { onMusicFail(); }
+    // 효과음 미리 받아 두기
+    [SFX_PEARL_URL, SFX_IMPACT_URL].forEach((url) => {
+      try { const a = new Audio(); a.preload = 'auto'; a.src = url; } catch { /* noop */ }
+    });
+    // 찬가 내레이션 미리 받아 두기
+    [...HYMN_LEFT, ...HYMN_RIGHT].forEach((_, i) => {
+      const url = hymnVoiceUrl(i, ordinal);
+      if (voiceCache.current.has(url)) return;
+      try {
+        const a = new Audio();
+        a.preload = 'auto';
+        a.src = url;
+        voiceCache.current.set(url, a);
+      } catch { /* noop */ }
+    });
+  };
+
+  // 찬가 한 줄 재생 — '말소리가 끝난 순간' 다음 줄로 넘어가고, 잔향 꼬리는 그대로 울리게 둔다.
+  // 배경 음악은 마지막 줄의 잔향까지 완전히 끝난 뒤에만 다시 올린다 (줄마다 음악이 출렁이지 않게).
+  const playVoice = useCallback((url: string) => new Promise<void>((resolve) => {
+    if (!soundOnRef.current) { resolve(); return; }
+    let finished = false;
+    let poll = 0;
+    const audio = voiceCache.current.get(url) ?? new Audio(url);
+    const speechDone = () => {
+      if (finished) return;
+      finished = true;
+      if (poll) window.clearInterval(poll);
+      resolve();
+    };
+    const fullyEnded = () => {
+      audio.onended = null;
+      audio.onerror = null;
+      speechDone();
+      if (voiceRef.current === audio) {
+        voiceRef.current = null;
+        rampBgm(BGM_VOLUME, 1400);
+      }
+    };
+    try {
+      voiceRef.current = audio;
+      audio.currentTime = 0;
+      audio.volume = VOICE_VOLUME;
+      audio.muted = !soundOnRef.current;
+      audio.onended = fullyEnded;
+      audio.onerror = fullyEnded;
+      rampBgm(BGM_DUCK_VOLUME, 500);
+      void audio.play().catch(fullyEnded);
+      poll = window.setInterval(() => {
+        const d = audio.duration;
+        if (Number.isFinite(d) && d > HYMN_VOICE_TAIL_S + 0.3 && audio.currentTime >= d - HYMN_VOICE_TAIL_S) speechDone();
+      }, 40);
+      window.setTimeout(fullyEnded, 20000); // 안전장치
+    } catch {
+      fullyEnded();
+    }
+  }), [rampBgm]);
+
+  const hymnAudio = useMemo(() => ({
+    voiceUrl: (lineIndex: number) => hymnVoiceUrl(lineIndex, ordinal),
+    playVoice,
+  }), [ordinal, playVoice]);
+
+  const toggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    try { window.localStorage.setItem(SOUND_PREF_KEY, next ? 'on' : 'off'); } catch { /* noop */ }
+    if (bgmRef.current) bgmRef.current.muted = !next;
+    if (voiceRef.current) voiceRef.current.muted = !next;
+    voiceCache.current.forEach((a) => { a.muted = !next; }); // 앞 줄의 잔향 꼬리까지 함께
+  };
+
+  // 화면을 닫으면 소리를 모두 멈춘다
+  useEffect(() => () => {
+    if (rampRef.current) window.clearInterval(rampRef.current);
+    try { bgmRef.current?.pause(); } catch { /* noop */ }
+    try { voiceRef.current?.pause(); } catch { /* noop */ }
+    voiceCache.current.forEach((a) => { try { a.pause(); a.src = ''; } catch { /* noop */ } });
+  }, []);
+
   const at = (ms: number, fn: () => void) => {
     timers.current.push(window.setTimeout(fn, ms));
   };
 
-  const begin = () => {
-    clearTimers();
-    const lineageMs = Math.round((LINEAGE_FIRST_S + lineage.length * LINEAGE_STEP_S) * 1000) + 2600;
-    const trialsStart = lineageMs;
-    const flashStart = trialsStart + TRIALS.length * TRIAL_STEP_MS + 300;
-    const crownStart = flashStart + FLASH_MS;
-    const inscriptionStart = crownStart + CROWN_MS;
-    const finaleStart = inscriptionStart + INSCRIPTION_MS;
+  // ---------------- 음악 위치에 맞춘 진행 (큐 엔진) ----------------
+  // 기본은 음악의 재생 위치(currentTime)를 시계로 쓴다 → 음악이 버퍼링으로 멈추면 화면도 같이 기다린다.
+  // 음악을 못 불러오면 그 순간부터 일반 시계로 같은 속도로 이어 간다.
+  const clockRef = useRef({ mode: 'music' as 'music' | 'wall', wallStart: 0, wallOffset: 0, last: 0, lastAdvance: 0 });
+  const cuesRef = useRef<Array<{ t: number; fn: () => void; done: boolean }>>([]);
+  const rafRef = useRef(0);
+  const switchToWall = useCallback(() => {
+    const c = clockRef.current;
+    if (c.mode === 'wall') return;
+    c.mode = 'wall';
+    c.wallOffset = c.last;
+    c.wallStart = performance.now();
+  }, []);
+  const nowSec = useCallback(() => {
+    const c = clockRef.current;
+    const bgm = bgmRef.current;
+    if (c.mode === 'music' && bgm) {
+      const t = bgm.currentTime;
+      if (t > c.last + 0.001) { c.last = t; c.lastAdvance = performance.now(); }
+      else if (!bgm.ended && performance.now() - c.lastAdvance > 6000) switchToWall(); // 6초 넘게 멈춰 있으면
+      if (bgm.ended) { c.mode = 'wall'; c.wallOffset = c.last; c.wallStart = performance.now(); }
+      return c.mode === 'music' ? c.last : c.wallOffset + (performance.now() - c.wallStart) / 1000;
+    }
+    return c.wallOffset + (performance.now() - c.wallStart) / 1000;
+  }, [switchToWall]);
+  useEffect(() => () => window.cancelAnimationFrame(rafRef.current), []);
 
-    setPhase('lineage');
-    at(4000, () => setCanSkip(true));
-    at(trialsStart, () => setPhase('trials'));
-    TRIALS.forEach((_, i) => {
-      at(trialsStart + i * TRIAL_STEP_MS, () => setTrialStep(i));
-      at(trialsStart + i * TRIAL_STEP_MS + 1050, () => setCharge(i + 1));
+  const lineageTimes = useMemo(() => spreadTimes(CUE.arrivalsStart, CUE.arrivalsSpan, lineage.length, 4.0), [lineage.length]);
+  const awakenTimes = useMemo(() => spreadTimes(CUE.awakenStart, CUE.awakenSpan, lineage.length, 2.4), [lineage.length]);
+  const threadTimes = useMemo(() => spreadTimes(CUE.threadsStart, CUE.threadsSpan, lineage.length, 3.0), [lineage.length]);
+
+  const playSfx = (url: string, volume: number) => {
+    if (!soundOnRef.current) return;
+    try {
+      const a = new Audio(url);
+      a.volume = volume;
+      void a.play().catch(() => { /* 파일 없음 · 재생 불가 */ });
+    } catch { /* noop */ }
+  };
+
+  const buildCues = () => {
+    const cues: Array<{ t: number; fn: () => void }> = [];
+    const add = (t: number, fn: () => void) => cues.push({ t, fn });
+    const say = (id: string, ...lines: string[]) => () => setCaption({ id, lines });
+    const hush = (id: string) => () => setCaption((c) => (c && c.id === id ? null : c));
+    const predecessors = countWord(lineage.length);
+    const nth = ordinalWord(ordinal);
+
+    add(0, () => setPhase('lineage'));
+    add(4, () => setCanSkip(true));
+    add(CUE.prologueCaption, lineage.length > 0
+      ? say('prologue', '이 세계의 그랜드마스터는', `지금까지 단 ${predecessors} 명뿐이었습니다.`)
+      : say('prologue', '이 세계에는 아직', '그랜드마스터가 없었습니다.'));
+    add(CUE.prologueCaptionOff, hush('prologue'));
+    lineageTimes.forEach((t, i) => add(t, () => { setArrived(i + 1); playSfx(SFX_IMPACT_URL, SFX_IMPACT_VOLUME); }));
+    add(CUE.slotOpen, () => { setSlotOpen(true); setCaption({ id: 'slot', lines: ['그리고 오늘,', `${nth} 번째 자리가 깨어납니다.`] }); });
+    add(CUE.slotCaptionOff, hush('slot'));
+    add(CUE.trialsIntro, say('trials', '정점에 닿으려는 자는', '세 개의 시련을 넘어야 한다.'));
+    add(CUE.trialsIntroOff, hush('trials'));
+    CUE.trials.forEach((tr, i) => {
+      add(tr.card, () => { setPhase('trials'); setTrialStep(i); });
+      add(tr.launch, () => setLaunched(i + 1));
+      add(tr.launch + COMET_FLIGHT_MS / 1000, () => { setCharge(i + 1); playSfx(SFX_PEARL_URL, SFX_PEARL_VOLUME); });
     });
-    at(flashStart, () => {
+    add(CUE.trialsOff, () => setTrialStep(-1));
+    add(CUE.unityCaption, say('unity', '세 개의 시련이,', '하나의 빛으로 모였습니다.'));
+    add(CUE.unityCaptionOff, hush('unity'));
+    add(CUE.doorCaption, say('door', '그러나 정점의 문은', '홀로 열리지 않습니다.'));
+    add(CUE.doorCaptionOff, hush('door'));
+    if (lineage.length > 0) {
+      add(CUE.valleyCaption, say('valley', '선대의 별들이', '그대를 바라봅니다.'));
+      awakenTimes.forEach((t, i) => add(t, () => setAwakened(i + 1)));
+      add(CUE.valleyCaptionOff, hush('valley'));
+      add(CUE.inherit, () => setPhase('inherit'));
+      threadTimes.forEach((t, i) => add(t, () => setThreads(i + 1)));
+      add(CUE.inheritCaption, say('inherit', '선대의 빛이,', '그대에게로 이어집니다.'));
+      add(CUE.inheritCaptionOff, hush('inherit'));
+    }
+    add(CUE.dawnCaption, say('dawn', '이제 —', `${nth} 번째 별이 깨어납니다.`));
+    add(CUE.tremble, () => setTremble(true));
+    add(CUE.flash, () => {
+      setCaption(null);
+      setTremble(false);
       setPhase('flash');
       setShake(true);
       setBurstKey((k) => k + 1);
     });
-    at(flashStart + 640, () => setShake(false));
-    at(crownStart, () => setPhase('crown'));
-    at(inscriptionStart, () => setPhase('inscription'));
-    at(finaleStart, () => { setPhase('finale'); setCanSkip(false); });
+    add(CUE.flash + 0.64, () => setShake(false));
+    add(CUE.crown, () => setPhase('crown'));
+    add(CUE.inscription, () => setPhase('inscription'));
+    add(CUE.finale, () => { setPhase('finale'); setCanSkip(false); });
+    return cues.sort((a, b) => a.t - b.t).map((c) => ({ ...c, done: false }));
+  };
+
+  const runCues = () => {
+    const tick = () => {
+      const t = nowSec();
+      for (const cue of cuesRef.current) {
+        if (cue.done) continue;
+        if (cue.t > t) break;
+        cue.done = true;
+        cue.fn();
+      }
+      if (cuesRef.current.some((c) => !c.done)) rafRef.current = window.requestAnimationFrame(tick);
+    };
+    rafRef.current = window.requestAnimationFrame(tick);
+  };
+
+  const begin = () => {
+    clearTimers();
+    const c = clockRef.current;
+    c.mode = 'music';
+    c.last = 0;
+    c.lastAdvance = performance.now();
+    c.wallStart = performance.now();
+    c.wallOffset = 0;
+    startSound(switchToWall);
+    cuesRef.current = buildCues();
+    runCues();
   };
 
   const skipToEnd = () => {
-    clearTimers();
+    // 피날레 직전까지의 상태를 한 번에 맞추고, 음악도 피날레 위치로 옮긴다
+    cuesRef.current.forEach((cue) => { if (cue.t < CUE.finale) cue.done = true; });
+    setCaption(null);
+    setTremble(false);
     setShake(false);
+    setTrialStep(-1);
+    setArrived(lineage.length);
+    setSlotOpen(true);
+    setAwakened(lineage.length);
+    setThreads(lineage.length);
+    setLaunched(TRIALS.length);
     setCharge(3);
-    setPhase('finale');
     setCanSkip(false);
+    const clock = clockRef.current;
+    const bgm = bgmRef.current;
+    if (clock.mode === 'music' && bgm) {
+      try { bgm.currentTime = CUE.finale; clock.last = CUE.finale; clock.lastAdvance = performance.now(); } catch { switchToWall(); }
+    }
+    if (clock.mode === 'wall') { clock.wallOffset = CUE.finale; clock.wallStart = performance.now(); }
   };
 
   // 미리보기: ESC로 닫기
@@ -217,18 +532,27 @@ function AscensionRun({
     return () => window.removeEventListener('keydown', onKey);
   }, [preview, onClose]);
 
-  const showArc = phase === 'lineage' || phase === 'trials' || phase === 'finale';
+  const showArc = phase === 'lineage' || phase === 'trials' || phase === 'inherit' || phase === 'finale';
+  const slotTarget = { x: (newSlot.x / 100) * viewport.w, y: (newSlot.y / 100) * viewport.h };
+  const trialSources: LightSource[] = TRIALS.map((tr, i) => ({
+    x: (tr.from.x / 100) * viewport.w, y: (tr.from.y / 100) * viewport.h,
+    rgb: tr.rgb, bend: -(i - 1) * 0.12, lift: 0.32, size: 1,
+  }));
+  const threadSources: LightSource[] = lineage.map((_, i) => {
+    const pos = slotPosition(i, totalSlots, narrow);
+    return { x: (pos.x / 100) * viewport.w, y: (pos.y / 100) * viewport.h, rgb: [255, 214, 120], bend: 0, lift: -0.09, size: 0.55 };
+  });
   const rootStyle = { '--bg-url': `url("${BG_URL}")` } as CSSProperties;
 
   return (
     <div
-      className={`${styles.root} ${shake ? styles.shake : ''}`}
+      className={`${styles.root} ${shake ? styles.shake : ''} ${tremble ? styles.tremble : ''}`}
       style={rootStyle}
       role="dialog"
       aria-modal="true"
       aria-label={`${ordinalWord(ordinal)} 번째 그랜드마스터 전직 연출`}
     >
-      <div className={`${styles.bg} ${phase !== 'gate' ? styles.bgOn : ''} ${phase === 'crown' || phase === 'finale' || (phase === 'trials' && charge >= 2) ? styles.bgBright : ''}`} />
+      <div className={`${styles.bg} ${phase !== 'gate' ? styles.bgOn : ''} ${phase === 'crown' || phase === 'finale' || (phase === 'trials' && charge >= 2) || (phase === 'inherit' && threads >= 3) ? styles.bgBright : ''}`} />
       <EmberField burstKey={burstKey} reduced={reduced} intense={phase !== 'gate'} />
       <div className={styles.vignette} />
 
@@ -311,8 +635,8 @@ function AscensionRun({
                     x1={(a.x / 100) * viewport.w} y1={(a.y / 100) * viewport.h}
                     x2={(b.x / 100) * viewport.w} y2={(b.y / 100) * viewport.h}
                     initial={phase === 'finale' ? false : { pathLength: 0, opacity: 0 }}
-                    animate={{ pathLength: 1, opacity: 1 }}
-                    transition={{ delay: phase === 'lineage' ? LINEAGE_FIRST_S + (k + 1) * LINEAGE_STEP_S : 0, duration: 0.6, ease: 'easeOut' }}
+                    animate={arrived >= k + 2 ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
+                    transition={{ duration: 1.2, ease: 'easeOut' }}
                   />
                 );
               })}
@@ -337,8 +661,8 @@ function AscensionRun({
                     className={styles.constellationPending}
                     {...line}
                     initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: phase === 'lineage' ? LINEAGE_FIRST_S + lineage.length * LINEAGE_STEP_S : 0, duration: 0.8 }}
+                    animate={{ opacity: slotOpen ? 1 : 0 }}
+                    transition={{ duration: 1.2 }}
                   />
                 );
               })()}
@@ -347,19 +671,18 @@ function AscensionRun({
             {/* 선대 그랜드마스터 — 각자 그 시대의 휘장으로 */}
             {lineage.map((entry, i) => {
               const pos = slotPosition(i, totalSlots, narrow);
-              const arriving = phase === 'lineage';
-              const delay = arriving ? LINEAGE_FIRST_S + i * LINEAGE_STEP_S : 0;
+              const here = arrived > i;
               return (
                 <motion.div
                   key={`${entry.order}-${entry.name}`}
-                  className={styles.legend}
+                  className={`${styles.legend} ${awakened > i ? styles.legendAwake : ''}`}
                   style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-                  initial={phase === 'finale' ? false : { opacity: 0, scale: 1.7, filter: 'blur(10px)' }}
-                  animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-                  transition={{ delay, duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+                  initial={phase === 'finale' ? false : { opacity: 0, scale: 1.9, filter: 'blur(12px)' }}
+                  animate={here ? { opacity: 1, scale: 1, filter: 'blur(0px)' } : { opacity: 0, scale: 1.9, filter: 'blur(12px)' }}
+                  transition={{ duration: 1.6, ease: [0.16, 1, 0.3, 1] }}
                 >
                   <div className={styles.legendHalo} style={{ animationDelay: `${-i * 0.8}s` }} />
-                  {arriving && <div className={styles.legendArrival} style={{ animationDelay: `${delay + 0.15}s` }} />}
+                  {here && phase !== 'finale' && <div className={styles.legendArrival} />}
                   <img className={styles.legendEmblem} src={grandmasterIconForYear(entry.year ?? 2023)} alt="" draggable={false} />
                   <div className={styles.legendLabel}>
                     <div className={styles.legendName}>{entry.name}</div>
@@ -390,8 +713,8 @@ function AscensionRun({
               ) : (
                 <motion.div
                   initial={{ opacity: 0, scale: 0.4 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: phase === 'lineage' ? LINEAGE_FIRST_S + lineage.length * LINEAGE_STEP_S + 0.3 : 0, duration: 0.8 }}
+                  animate={slotOpen ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.4 }}
+                  transition={{ duration: 1.4, ease: 'easeOut' }}
                   className={`${styles.slotLegend} ${charge >= 3 ? styles.slotCharge3 : charge === 2 ? styles.slotCharge2 : charge === 1 ? styles.slotCharge1 : ''}`}
                 >
                   {charge < 3 ? '?' : ''}
@@ -402,34 +725,28 @@ function AscensionRun({
         )}
       </AnimatePresence>
 
-      {/* 계보 자막 */}
+      {/* 자막 — 음악 큐에 맞춰 바뀐다 */}
       <AnimatePresence mode="wait">
-        {phase === 'lineage' && (
+        {caption && (
           <motion.div
-            key="lineage-caption"
+            key={caption.id}
             className={styles.caption}
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10, transition: { duration: 0.5 } }}
-            transition={{ duration: 1, delay: 0.3 }}
+            initial={{ opacity: 0, y: 22, filter: 'blur(8px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, y: -12, filter: 'blur(6px)', transition: { duration: 1.1 } }}
+            transition={{ duration: 1.8, ease: [0.22, 1, 0.36, 1] }}
           >
-            {lineage.length > 0
-              ? <>이 세계의 그랜드마스터는<br />지금까지 단 <em>{countWord(lineage.length)} 명</em>뿐이었습니다.</>
-              : <>이 세계에는 아직<br />그랜드마스터가 없었습니다.</>}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: LINEAGE_FIRST_S + lineage.length * LINEAGE_STEP_S + 0.6, duration: 0.9 }}
-              style={{ marginTop: '0.6em', fontSize: '0.82em' }}
-            >
-              그리고 오늘, <em>{ordinalWord(ordinal)} 번째 자리</em>가 깨어납니다.
-            </motion.div>
+            {caption.lines.map((line, i) => (
+              <motion.div key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 + i * 1.1, duration: 1.4 }}>
+                {line}
+              </motion.div>
+            ))}
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* ---------------- 세 개의 시련 ---------------- */}
-      {phase === 'trials' && (
+      {(phase === 'trials' || phase === 'inherit') && (
         <>
           {/* 하늘에서 내려오는 빛기둥 — 시련의 빛이 모일수록 굵고 밝아진다 */}
           <div
@@ -438,16 +755,15 @@ function AscensionRun({
             style={{ left: `${newSlot.x}%`, height: `calc(${newSlot.y}% + clamp(30px, 3.6vw, 76px))` }}
             aria-hidden
           />
-          <TrialLightField
-            launched={trialStep + 1}
-            viewport={viewport}
-            target={{ x: (newSlot.x / 100) * viewport.w, y: (newSlot.y / 100) * viewport.h }}
-            reduced={reduced}
-          />
+          <TrialLightField launched={launched} viewport={viewport} target={slotTarget} reduced={reduced} sources={trialSources} />
         </>
       )}
+      {/* 계승 — 선대의 빛이 하나씩 새 그랜드마스터의 자리로 이어진다 */}
+      {phase === 'inherit' && (
+        <TrialLightField launched={threads} viewport={viewport} target={slotTarget} reduced={reduced} sources={threadSources} flightMs={2400} />
+      )}
       <AnimatePresence mode="wait">
-        {phase === 'trials' && trialStep >= 0 && (
+        {trialStep >= 0 && (
           <motion.div
             key={`trial-${trialStep}`}
             className={styles.trialCard}
@@ -510,7 +826,7 @@ function AscensionRun({
                   className={styles.nameChar}
                   initial={{ opacity: 0, y: 26, filter: 'blur(14px)' }}
                   animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                  transition={{ delay: 1.5 + i * 0.32, duration: 0.8, ease: 'easeOut' }}
+                  transition={{ delay: CROWN_NAME_START_S + i * CROWN_NAME_GAP_S, duration: 1.0, ease: 'easeOut' }}
                 >
                   {ch}
                 </motion.span>
@@ -521,7 +837,7 @@ function AscensionRun({
                 className={styles.brand}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ delay: 1.8 + Array.from(name).length * 0.32, duration: 0.9 }}
+                transition={{ delay: CROWN_NAME_START_S + Array.from(name).length * CROWN_NAME_GAP_S + 0.4, duration: 1.2 }}
               >
                 {payload.brand_name}
               </motion.div>
@@ -612,7 +928,7 @@ function AscensionRun({
             animate={{ opacity: 1 }}
             transition={{ duration: 1 }}
           >
-            <FinaleHymn wide={viewport.w >= 1260 && viewport.w / viewport.h >= 1.25} ordinalText={ordinalWord(ordinal)} />
+            <FinaleHymn wide={viewport.w >= 1260 && viewport.w / viewport.h >= 1.25} ordinalText={ordinalWord(ordinal)} audio={hymnAudio} />
             <img className={styles.finaleEmblem} src={emblemUrl} alt="" draggable={false} />
             <div className={styles.finaleOrdinal}>{year} · {ordinalWord(ordinal)} 번째 그랜드마스터</div>
             <div className={styles.finaleName}>{name}</div>
@@ -632,6 +948,12 @@ function AscensionRun({
         )}
       </AnimatePresence>
 
+      {phase !== 'gate' && (
+        <button type="button" className={styles.soundToggle} onClick={toggleSound} aria-label={soundOn ? '소리 끄기' : '소리 켜기'}>
+          {soundOn ? '🔊' : '🔇'}
+        </button>
+      )}
+
       {canSkip && phase !== 'finale' && (
         <button type="button" className={styles.skip} onClick={skipToEnd}>건너뛰기</button>
       )}
@@ -642,62 +964,108 @@ function AscensionRun({
 // =====================================================================
 // 피날레 찬가
 // =====================================================================
-function HymnLine({ text, delay, final = false, align }: { text: string; delay: number; final?: boolean; align: 'left' | 'right' | 'center' }) {
+interface HymnAudio {
+  /** 이 줄의 내레이션 주소 (없으면 null) */
+  voiceUrl: (lineIndex: number) => string | null;
+  /** 내레이션 재생 — 끝나거나 실패하면 resolve (소리 꺼짐이면 바로 resolve) */
+  playVoice: (url: string) => Promise<void>;
+}
+
+/** 한 줄 — 아래에서 금빛 안개와 함께 천천히 떠오른다 */
+function HymnLine({ text, shown, final = false, align }: { text: string; shown: boolean; final?: boolean; align: 'left' | 'right' | 'center' }) {
   return (
     <motion.div
       className={`${styles.hymnLine} ${final ? styles.hymnFinal : ''}`}
-      style={{ textAlign: align, ['--sweep-delay' as string]: `${delay + 0.9}s` } as CSSProperties}
-      initial={{ opacity: 0, y: 10, filter: 'blur(12px)', letterSpacing: '0.32em' }}
-      animate={{ opacity: 1, y: 0, filter: 'blur(0px)', letterSpacing: final ? '0.06em' : '0.03em' }}
-      transition={{ delay, duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
+      style={{ textAlign: align, ['--sweep-delay' as string]: `${HYMN_RISE_S - 0.4}s` } as CSSProperties}
+      initial={{ opacity: 0, y: 54, filter: 'blur(10px)', clipPath: 'inset(100% -10% -40% -10%)' }}
+      animate={shown
+        ? { opacity: 1, y: 0, filter: 'blur(0px)', clipPath: 'inset(-40% -10% -40% -10%)', transitionEnd: { clipPath: 'none', filter: 'none' } }
+        : { opacity: 0, y: 54, filter: 'blur(10px)', clipPath: 'inset(100% -10% -40% -10%)' }}
+      transition={{ duration: HYMN_RISE_S, ease: [0.22, 1, 0.36, 1] }}
     >
-      <span className={styles.hymnText}>{text}</span>
+      {shown && (
+        <motion.span
+          className={styles.hymnSummon}
+          aria-hidden
+          initial={{ opacity: 0, y: '60%' }}
+          animate={{ opacity: [0, 0.95, 0], y: ['60%', '0%', '-30%'] }}
+          transition={{ duration: HYMN_RISE_S + 0.6, times: [0, 0.45, 1], ease: 'easeOut' }}
+        />
+      )}
+      {shown && <span className={styles.hymnText}>{text}</span>}
+      {!shown && <span className={styles.hymnText} style={{ visibility: 'hidden' }}>{text}</span>}
     </motion.div>
   );
 }
 
-function FinaleHymn({ wide, ordinalText }: { wide: boolean; ordinalText: string }) {
+/**
+ * 찬가 진행: 한 줄이 떠오르기 시작하면 그 줄의 내레이션을 틀고,
+ * 내레이션이 끝난 뒤(없으면 일정 간격 뒤) 다음 줄을 올린다 → 성우 속도와 항상 맞는다.
+ */
+function useHymnSequence(lines: string[], leftCount: number, audio: HymnAudio): number {
+  const [revealed, setRevealed] = useState(0);
+  const audioRef = useRef(audio);
+  audioRef.current = audio;
+  useEffect(() => {
+    let cancelled = false;
+    const timers: number[] = [];
+    const wait = (ms: number) => new Promise<void>((resolve) => { timers.push(window.setTimeout(resolve, ms)); });
+    void (async () => {
+      await wait(HYMN_START_S * 1000);
+      for (let i = 0; i < lines.length; i++) {
+        if (cancelled) return;
+        const isFinal = i === lines.length - 1;
+        if (i === leftCount) await wait(HYMN_COLUMN_GAP_MS); // 왼쪽 기둥 → 오른쪽 기둥 사이 숨 고르기
+        if (isFinal) await wait(HYMN_FINAL_GAP_MS);
+        if (cancelled) return;
+        setRevealed(i + 1);
+        const started = Date.now();
+        const url = audioRef.current.voiceUrl(i);
+        await wait(HYMN_VOICE_DELAY_MS); // 글자가 떠오르기 시작한 뒤 목소리
+        if (url) await audioRef.current.playVoice(url);
+        const elapsed = Date.now() - started;
+        await wait(Math.max(HYMN_MIN_LINE_MS - elapsed, HYMN_AFTER_VOICE_MS));
+      }
+    })();
+    return () => { cancelled = true; timers.forEach((id) => window.clearTimeout(id)); };
+    // 문장이 같으면 다시 시작하지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines.join('\n'), leftCount]);
+  return revealed;
+}
+
+function FinaleHymn({ wide, ordinalText, audio }: { wide: boolean; ordinalText: string; audio: HymnAudio }) {
   const left = HYMN_LEFT;
   const right = HYMN_RIGHT.map((l) => l.replace('{N}', ordinalText));
+  const all = useMemo(() => [...left, ...right], [left, right.join('\n')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const revealed = useHymnSequence(all, left.length, audio);
 
   if (wide) {
-    const rightStart = HYMN_START_S + left.length * HYMN_STEP_S + 0.4;
+    const rightOpen = revealed > left.length;
     return (
       <>
         <div className={`${styles.hymnColumn} ${styles.hymnLeft}`} aria-label={left.join(' ')}>
-          <motion.div className={styles.hymnRule} initial={{ scaleY: 0, opacity: 0 }} animate={{ scaleY: 1, opacity: 1 }}
-            transition={{ delay: HYMN_START_S - 0.4, duration: 1.6, ease: 'easeOut' }} />
+          <motion.div className={styles.hymnRule} initial={{ scaleY: 0, opacity: 0 }}
+            animate={revealed > 0 ? { scaleY: 1, opacity: 1 } : { scaleY: 0, opacity: 0 }}
+            transition={{ duration: 2.2, ease: 'easeOut' }} />
           {left.map((line, i) => (
-            <HymnLine key={`l-${i}`} text={line} align="right" delay={HYMN_START_S + i * HYMN_STEP_S} />
+            <HymnLine key={`l-${i}`} text={line} align="right" shown={revealed > i} />
           ))}
         </div>
         <div className={`${styles.hymnColumn} ${styles.hymnRight}`} aria-label={right.join(' ')}>
-          <motion.div className={styles.hymnRule} initial={{ scaleY: 0, opacity: 0 }} animate={{ scaleY: 1, opacity: 1 }}
-            transition={{ delay: rightStart - 0.6, duration: 1.6, ease: 'easeOut' }} />
+          <motion.div className={styles.hymnRule} initial={{ scaleY: 0, opacity: 0 }}
+            animate={rightOpen ? { scaleY: 1, opacity: 1 } : { scaleY: 0, opacity: 0 }}
+            transition={{ duration: 2.2, ease: 'easeOut' }} />
           {right.map((line, i) => (
-            <HymnLine key={`r-${i}`} text={line} align="left" final={i === right.length - 1}
-              delay={rightStart + i * HYMN_STEP_S + (i === right.length - 1 ? 0.5 : 0)} />
+            <HymnLine key={`r-${i}`} text={line} align="left" shown={revealed > left.length + i} final={i === right.length - 1} />
           ))}
         </div>
       </>
     );
   }
-  return <HymnRotator lines={[...left, ...right]} />;
-}
-
-/** 휴대폰: 한 줄씩 떠올랐다 사라지고, 마지막 줄은 남는다 */
-function HymnRotator({ lines }: { lines: string[] }) {
-  const [index, setIndex] = useState(-1);
-  useEffect(() => {
-    const ids: number[] = [];
-    lines.forEach((_, i) => {
-      ids.push(window.setTimeout(() => setIndex(i), (HYMN_START_S + i * 2.2) * 1000));
-    });
-    return () => ids.forEach((id) => window.clearTimeout(id));
-    // 문장 내용이 같으면 다시 시작하지 않는다 (화면이 다시 그려져도 처음부터 되돌아가지 않게)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lines.join('\n')]);
-  const last = index === lines.length - 1;
+  // 휴대폰: 가운데에서 한 줄씩 떠올랐다 사라지고, 마지막 줄은 남는다
+  const index = revealed - 1;
+  const last = index === all.length - 1;
   return (
     <div className={styles.hymnBand} aria-live="polite">
       <AnimatePresence mode="wait">
@@ -705,13 +1073,20 @@ function HymnRotator({ lines }: { lines: string[] }) {
           <motion.div
             key={index}
             className={`${styles.hymnLine} ${last ? styles.hymnFinal : ''}`}
-            style={{ textAlign: 'center', ['--sweep-delay' as string]: '0.6s' } as CSSProperties}
-            initial={{ opacity: 0, y: 8, filter: 'blur(10px)', letterSpacing: '0.28em' }}
-            animate={{ opacity: 1, y: 0, filter: 'blur(0px)', letterSpacing: '0.03em' }}
-            exit={{ opacity: 0, y: -6, filter: 'blur(8px)', transition: { duration: 0.45 } }}
-            transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+            style={{ textAlign: 'center', ['--sweep-delay' as string]: `${HYMN_RISE_S - 0.4}s` } as CSSProperties}
+            initial={{ opacity: 0, y: 40, filter: 'blur(10px)', clipPath: 'inset(100% -10% -40% -10%)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)', clipPath: 'inset(-40% -10% -40% -10%)', transitionEnd: { clipPath: 'none', filter: 'none' } }}
+            exit={{ opacity: 0, y: -14, filter: 'blur(8px)', transition: { duration: 0.7 } }}
+            transition={{ duration: HYMN_RISE_S, ease: [0.22, 1, 0.36, 1] }}
           >
-            <span className={styles.hymnText}>{lines[index]}</span>
+            <motion.span
+              className={styles.hymnSummon}
+              aria-hidden
+              initial={{ opacity: 0, y: '60%' }}
+              animate={{ opacity: [0, 0.95, 0], y: ['60%', '0%', '-30%'] }}
+              transition={{ duration: HYMN_RISE_S + 0.6, times: [0, 0.45, 1], ease: 'easeOut' }}
+            />
+            <span className={styles.hymnText}>{all[index]}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -724,7 +1099,10 @@ function HymnRotator({ lines }: { lines: string[] }) {
 //  · 긴 꼬리 + 빛나는 머리 + 십자 섬광 + 흩날리는 빛가루
 //  · 도착하면 충격파 고리와 빛 폭발, 지나온 길은 잠시 은은하게 남는다
 // =====================================================================
-const COMET_FLIGHT_MS = 1050;
+const COMET_FLIGHT_MS = 1600; // 빛이 날아가는 시간 (PEARL 효과음은 도착 순간)
+
+/** 빛의 출발점 — 화면 픽셀 좌표. bend: 곡선이 휘는 정도(화면 폭 비율), lift: 곡선 꼭짓점 높이(화면 높이 비율, 음수면 위로) */
+interface LightSource { x: number; y: number; rgb: readonly number[]; bend: number; lift: number; size: number }
 
 interface Spark {
   x: number; y: number; vx: number; vy: number;
@@ -736,17 +1114,19 @@ function rgba(rgb: readonly number[], a: number, white = 0): string {
   return `rgba(${m(rgb[0])},${m(rgb[1])},${m(rgb[2])},${Math.max(0, Math.min(1, a))})`;
 }
 
-function TrialLightField({ launched, viewport, target, reduced }: {
+function TrialLightField({ launched, viewport, target, reduced, sources, flightMs = COMET_FLIGHT_MS }: {
   launched: number;
   viewport: { w: number; h: number };
   target: { x: number; y: number };
   reduced: boolean;
+  sources: LightSource[];
+  flightMs?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const launchedRef = useRef(launched);
   launchedRef.current = launched;
-  const geomRef = useRef({ viewport, target });
-  geomRef.current = { viewport, target };
+  const geomRef = useRef({ viewport, target, sources, flightMs });
+  geomRef.current = { viewport, target, sources, flightMs };
 
   useEffect(() => {
     if (reduced) return;
@@ -769,16 +1149,16 @@ function TrialLightField({ launched, viewport, target, reduced }: {
 
     const starts: number[] = [];
     const arrived: boolean[] = [];
-    const rings: Array<{ t0: number; rgb: readonly number[] }> = [];
+    const rings: Array<{ t0: number; rgb: readonly number[]; size: number }> = [];
     const sparks: Spark[] = [];
 
     const curve = (i: number, t: number) => {
-      const { viewport: v, target: tg } = geomRef.current;
-      const tr = TRIALS[i];
-      const sx = (tr.from.x / 100) * v.w;
-      const sy = (tr.from.y / 100) * v.h;
-      const cx = (sx + tg.x) / 2 - (i - 1) * v.w * 0.12;
-      const cy = Math.min(sy, tg.y) + v.h * 0.32;
+      const { viewport: v, target: tg, sources: srcs } = geomRef.current;
+      const src = srcs[i];
+      const sx = src ? src.x : tg.x;
+      const sy = src ? src.y : tg.y;
+      const cx = (sx + tg.x) / 2 + (src ? src.bend : 0) * v.w;
+      const cy = Math.min(sy, tg.y) + (src ? src.lift : 0.3) * v.h;
       const u = 1 - t;
       return { x: u * u * sx + 2 * u * t * cx + t * t * tg.x, y: u * u * sy + 2 * u * t * cy + t * t * tg.y };
     };
@@ -805,15 +1185,19 @@ function TrialLightField({ launched, viewport, target, reduced }: {
     let raf = 0;
     const loop = (now: number) => {
       while (starts.length < launchedRef.current) { starts.push(now); arrived.push(false); }
-      const scale = Math.max(0.6, Math.min(1.6, Math.min(w, h) / 760));
+      const baseScale = Math.max(0.6, Math.min(1.6, Math.min(w, h) / 760));
+      const flight = geomRef.current.flightMs;
       const tg = geomRef.current.target;
 
       ctx.clearRect(0, 0, w, h);
       ctx.globalCompositeOperation = 'lighter';
 
       starts.forEach((s, i) => {
-        const rgb = TRIALS[i].rgb;
-        const el = (now - s) / COMET_FLIGHT_MS;
+        const src = geomRef.current.sources[i];
+        if (!src) return;
+        const rgb = src.rgb;
+        const scale = baseScale * src.size;
+        const el = (now - s) / flight;
         if (el < 1) {
           const t = ease(el);
           // 꼬리: 길이가 다른 빛줄기를 여러 겹 겹쳐 머리 쪽이 가장 굵고 밝게 (끊김 없는 연속 획)
@@ -863,7 +1247,7 @@ function TrialLightField({ launched, viewport, target, reduced }: {
         } else {
           if (!arrived[i]) {
             arrived[i] = true;
-            rings.push({ t0: now, rgb });
+            rings.push({ t0: now, rgb, size: src.size });
             for (let n = 0; n < 70; n++) {
               const ang = Math.random() * Math.PI * 2;
               const sp = (1.5 + Math.random() * 7) * scale;
@@ -874,7 +1258,7 @@ function TrialLightField({ launched, viewport, target, reduced }: {
             }
           }
           // 지나온 길의 잔광 (한 획으로 은은하게)
-          const fade = Math.exp(-(now - s - COMET_FLIGHT_MS) / 1500);
+          const fade = Math.exp(-(now - s - flight) / 1500);
           if (fade > 0.03) {
             ctx.lineCap = 'round';
             strokeCurve(i, 0, 1, 16 * scale, rgba(rgb, 0.06 * fade));
@@ -888,6 +1272,7 @@ function TrialLightField({ launched, viewport, target, reduced }: {
       for (let r = rings.length - 1; r >= 0; r--) {
         const age = (now - rings[r].t0) / 950;
         if (age >= 1) { rings.splice(r, 1); continue; }
+        const scale = baseScale * rings[r].size;
         const rad = (18 + 240 * (1 - Math.pow(1 - age, 3))) * scale;
         ctx.lineWidth = 16 * scale;
         ctx.strokeStyle = rgba(rings[r].rgb, (1 - age) * 0.28);

@@ -794,3 +794,68 @@
 @media (prefers-reduced-motion: reduce) {
   .hymnText, .hymnFinal .hymnText { animation: none; background-position: 0 0; }
 }
+
+/* ---------- 찬가: 아래에서 소환되듯 떠오르는 금빛 안개 (v7) ---------- */
+.hymnLine { position: relative; }
+.hymnSummon {
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  top: -10%;
+  bottom: -70%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 55% 60% at 50% 80%, rgba(255, 214, 120, .5) 0%, rgba(244, 190, 90, .2) 42%, transparent 74%),
+    radial-gradient(ellipse 22% 80% at 50% 100%, rgba(255, 246, 214, .45) 0%, transparent 72%);
+  filter: blur(12px);
+}
+.hymnLeft .hymnSummon { left: 10%; right: -4%; }
+.hymnRight .hymnSummon { left: -4%; right: 10%; }
+
+/* 소리 켜기/끄기 */
+.soundToggle {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 4;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(201, 209, 217, .35);
+  background: rgba(3, 3, 10, .55);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hymnSummon { display: none; }
+}
+
+/* ---------- 음악 동기화 연출 (v8) ---------- */
+/* 최대 클라이맥스 직전: 세계가 점점 떨린다 */
+.tremble { animation: tremble 0.18s linear infinite, trembleGrow 5.7s ease-in forwards; }
+@keyframes tremble {
+  0% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(calc(var(--tremble, 1px) * -1), var(--tremble, 1px), 0); }
+  50% { transform: translate3d(var(--tremble, 1px), 0, 0); }
+  75% { transform: translate3d(0, calc(var(--tremble, 1px) * -1), 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+@property --tremble { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@keyframes trembleGrow { from { --tremble: 0px; } to { --tremble: 4px; } }
+
+/* 정적의 골짜기: 선대의 별이 깨어나 새 자리를 바라본다 */
+.legendAwake .legendHalo {
+  animation: legendAwaken 3.6s ease-in-out infinite;
+  background: radial-gradient(circle, rgba(255, 255, 255, .75) 0%, rgba(255, 241, 196, .45) 22%, rgba(244, 212, 136, .25) 42%, rgba(143, 123, 255, .2) 56%, transparent 72%);
+}
+.legendAwake .legendEmblem { filter: drop-shadow(0 0 18px rgba(255, 241, 196, .9)) drop-shadow(0 4px 10px rgba(0, 0, 0, .7)); }
+@keyframes legendAwaken {
+  0%, 100% { opacity: .85; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tremble { animation: none; }
+  .legendAwake .legendHalo { animation: none; }
+}
