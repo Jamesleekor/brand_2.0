@@ -4,7 +4,7 @@
 //             + 정정 + 전직 후 새 업적 등록
 // 통과/실패 우편, 전역 알림, 전직 처리는 모두 DB에서 자동으로 일어난다.
 // =====================================================================
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { TeacherShell } from '@/components/teacher/TeacherShell';
 import { LoadingSpinner } from '@/components/shared/components';
@@ -388,7 +388,26 @@ function InscriptionForm({ trial, busy, onSubmit, onPreview }: {
   const [checklist, setChecklist] = useState<GmChecklist>({ clear: false, factual: false, repeatable: false, name_rule: false });
   const [note, setNote] = useState('');
   const parsed = useMemo(() => parseInscription(raw), [raw]);
-  const nameHasStudent = parsed.value ? parsed.value.name.includes(trial.student_name) : false;
+  // GM_INSCRIPTION_DIRECT_INPUT_20261221 — 교사가 업적 이름·달성 조건을 직접 입력 (붙여넣기는 선택)
+  const [achName, setAchName] = useState('');
+  const [achCondition, setAchCondition] = useState('');
+  const [achQuote, setAchQuote] = useState('');
+  useEffect(() => {
+    if (!parsed.value) return;
+    setAchName(parsed.value.name);
+    setAchCondition(parsed.value.condition);
+    setAchQuote(parsed.value.origin_quote);
+  }, [parsed.value]);
+  const inscription: GmInscription | null = achName.trim() || achCondition.trim()
+    ? {
+        ...(parsed.value ?? {}),
+        name: stripBrackets(achName),
+        condition: achCondition.trim(),
+        origin_quote: achQuote.trim(),
+      }
+    : null;
+  const inscriptionComplete = !!(inscription && inscription.name && inscription.condition);
+  const nameHasStudent = inscription ? inscription.name.includes(trial.student_name) : false;
   const allChecked = Object.values(checklist).every(Boolean);
 
   if (trial.inscription_used_this_week) {
@@ -397,27 +416,46 @@ function InscriptionForm({ trial, busy, onSubmit, onPreview }: {
   return (
     <div className="space-y-2 rounded-card-md border border-line bg-bg-deep p-3">
       <div className="text-sm font-black text-white">② 각인 설계서 판정 <span className="text-gold">(4개 모두 체크해야 통과 · 반려하면 이번 주 실패)</span></div>
-      <textarea value={raw} onChange={(e) => setRaw(e.target.value)} rows={3}
-        placeholder='각인 설계서 화면의 「교사 패널용 복사」 결과를 붙여 넣기 ({"name": ...})'
-        className="w-full rounded-md border border-line bg-bg-card p-2 font-mono text-xs text-white placeholder:text-white/60" />
-      {parsed.error && <div className="text-xs font-bold text-danger">{parsed.error}</div>}
-      {parsed.value && (
-        <div className="space-y-1 rounded-md border border-gold/40 bg-bg-card p-2 text-sm text-white">
-          <div><b className="text-gold">업적 이름</b> 「{parsed.value.name || '—'}」
-            {!nameHasStudent && <span className="ml-2 text-xs font-bold text-danger">학생 이름({trial.student_name})이 없음</span>}</div>
-          <div><b className="text-gold">달성 조건</b> {parsed.value.condition || '—'}</div>
-          <div><b className="text-gold">한 문장</b> “{parsed.value.origin_quote || '—'}”</div>
-          {parsed.value.record && <div className="text-xs"><b className="text-gold">기록 근거</b> {parsed.value.record}</div>}
-          {parsed.value.verify && <div className="text-xs"><b className="text-gold">확인 방법</b> {parsed.value.verify}</div>}
-          {parsed.value.why && <div className="text-xs"><b className="text-gold">이 업적을 남기는 이유</b> {parsed.value.why}</div>}
-          {onPreview && (
-            <button type="button" onClick={() => { if (parsed.value) onPreview(parsed.value); }}
-              className="mt-1 rounded-md border border-gold/70 bg-gold/15 px-3 py-1.5 text-sm font-black text-gold">
-              🌌 이 각인으로 전직 연출 미리보기
-            </button>
+      {/* GM_INSCRIPTION_DIRECT_INPUT_20261221 — 직접 입력 */}
+      <div className="grid gap-2">
+        <label className="grid gap-1 text-xs font-black text-gold">
+          업적 이름 <span className="font-bold text-text-primary">(학생 이름이 들어가야 합니다 · 「」는 자동으로 붙습니다)</span>
+          <input value={achName} onChange={(e) => setAchName(e.target.value)}
+            placeholder={`예: ${trial.student_name}의 꺾이지 않는 정점`}
+            className="w-full rounded-md border border-line bg-bg-card px-2 py-1.5 text-sm font-bold text-white placeholder:text-white/50" />
+          {achName.trim() && !nameHasStudent && (
+            <span className="text-xs font-bold text-danger">업적 이름에 학생 이름({trial.student_name})이 없습니다</span>
           )}
-        </div>
-      )}
+        </label>
+        <label className="grid gap-1 text-xs font-black text-gold">
+          달성 조건
+          <textarea value={achCondition} onChange={(e) => setAchCondition(e.target.value)} rows={2}
+            placeholder="예: 정점의 시련을 공동 1위 없이 단독 1위로 통과한다"
+            className="w-full rounded-md border border-line bg-bg-card px-2 py-1.5 text-sm font-bold text-white placeholder:text-white/50" />
+        </label>
+        <label className="grid gap-1 text-xs font-black text-gold">
+          한 문장 <span className="font-bold text-text-primary">(선택 · 업적과 전직 연출에 함께 새겨집니다 · 비워도 됩니다)</span>
+          <input value={achQuote} onChange={(e) => setAchQuote(e.target.value)}
+            placeholder="예: 포기하지 않으면 정점은 반드시 다시 찾아온다"
+            className="w-full rounded-md border border-line bg-bg-card px-2 py-1.5 text-sm font-bold text-white placeholder:text-white/50" />
+        </label>
+        {onPreview && inscriptionComplete && inscription && (
+          <button type="button" onClick={() => onPreview(inscription)}
+            className="justify-self-start rounded-md border border-gold/70 bg-gold/15 px-3 py-1.5 text-sm font-black text-gold">
+            🌌 이 각인으로 전직 연출 미리보기
+          </button>
+        )}
+        <details className="rounded-md border border-line/60 bg-bg-card/60 p-2">
+          <summary className="cursor-pointer text-xs font-bold text-text-primary">각인 설계서 「교사 패널용 복사」 붙여 넣기 (선택 · 붙여 넣으면 위 칸이 자동으로 채워집니다)</summary>
+          <textarea value={raw} onChange={(e) => setRaw(e.target.value)} rows={3}
+            placeholder='각인 설계서 화면의 「교사 패널용 복사」 결과를 붙여 넣기 ({"name": ...})'
+            className="mt-2 w-full rounded-md border border-line bg-bg-card p-2 font-mono text-xs text-white placeholder:text-white/60" />
+          {parsed.error && <div className="text-xs font-bold text-danger">{parsed.error}</div>}
+          {parsed.value?.record && <div className="text-xs text-white"><b className="text-gold">기록 근거</b> {parsed.value.record}</div>}
+          {parsed.value?.verify && <div className="text-xs text-white"><b className="text-gold">확인 방법</b> {parsed.value.verify}</div>}
+          {parsed.value?.why && <div className="text-xs text-white"><b className="text-gold">이 업적을 남기는 이유</b> {parsed.value.why}</div>}
+        </details>
+      </div>
       <div className="grid gap-1">
         {CHECK_ITEMS.map((item) => (
           <label key={item.key} className="flex items-center gap-2 text-sm font-bold text-white">
@@ -430,20 +468,19 @@ function InscriptionForm({ trial, busy, onSubmit, onPreview }: {
       <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="반려 사유 (반려할 때 학생 우편에 그대로 들어갑니다)"
         className="w-full rounded-md border border-line bg-bg-card px-2 py-1 text-sm text-white placeholder:text-white/60" />
       <div className="flex flex-wrap gap-2">
-        <button disabled={busy || !parsed.value || !allChecked || !nameHasStudent}
+        <button disabled={busy || !inscriptionComplete || !allChecked || !nameHasStudent}
           onClick={() => {
-            if (!parsed.value) return;
-            if (!window.confirm(`「${parsed.value.name}」 각인 설계서를 통과 처리할까요?`)) return;
-            onSubmit(checklist, parsed.value, note);
+            if (!inscription || !inscriptionComplete) return;
+            if (!window.confirm(`「${inscription.name}」 각인 설계서를 통과 처리할까요?\n\n달성 조건: ${inscription.condition}`)) return;
+            onSubmit(checklist, inscription, note);
           }}
           className="rounded-md bg-success px-3 py-1.5 text-sm font-black text-bg-deep disabled:opacity-40">
           통과
         </button>
-        <button disabled={busy || !parsed.value || allChecked || !note.trim()}
+        <button disabled={busy || allChecked || !note.trim()}
           onClick={() => {
-            if (!parsed.value) return;
             if (!window.confirm('반려하면 이번 시련 주간의 각인의 시련은 실패로 기록됩니다. 진행할까요?')) return;
-            onSubmit(checklist, parsed.value, note);
+            onSubmit(checklist, inscription ?? { name: '', condition: '', origin_quote: '' }, note);
           }}
           className="rounded-md bg-danger px-3 py-1.5 text-sm font-black text-white disabled:opacity-40">
           반려
