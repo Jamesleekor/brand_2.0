@@ -1,16 +1,19 @@
 // RAID_SQUAD_V1_20261212 — 스쿼드 편성판 (레이드 로비 팝업과 '스쿼드 편성' 페이지가 함께 쓴다)
 // RAID_SQUAD_GRID_3X3_20261212 — 3×3 배치판(9칸 중 최대 5칸) + 스쿼드 탭 + 휴대폰용 전체 화면 편린 목록
 // RAID_PASSIVE_V1_20261213 — 편린 역할 배지 · 패시브 설명과 범위 그림(PC: 오른쪽 칸 / 휴대폰: ⓘ 눌러 보기)
+// SQUAD_LIGHT_20261222 — 렉 줄이기(작은 그림 · 바뀐 카드만 다시 그리기) + 편린을 누르면 그 자리에서 패시브 창 열기/닫기
 //   칸 번호: 앞줄 1·2·3 / 가운데줄 4·5·6 / 뒷줄 7·8·9 (왼쪽부터)
-//   칸 누르기 → 편린 누르기로 넣기. 편린이 있는 칸을 누른 뒤 다른 칸을 누르면 자리 바꾸기. PC는 끌어다 놓기도 된다.
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+//   칸 누르기 → 편린 누르기 → 패시브 창의 '넣기'로 넣기. 편린이 있는 칸을 누른 뒤 다른 칸을 누르면 자리 바꾸기. PC는 끌어다 놓기도 된다.
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import type { RaidElement } from '@/lib/rpc/raid_student_rpc';
 import { friendlySquadError, raidSquadRpc, type RaidSquadCharacter, type RaidSquadState } from '@/lib/rpc/raid_squad_rpc';
+import type { RaidPassive } from '@/lib/rpc/raid_passive_rpc';
+import { squadThumbUrl } from './squadThumb';
 import RaidSquadUnlockDialog from './RaidSquadUnlockDialog';
 import RaidScarecrowSimulator from './RaidScarecrowSimulator'; // RAID_SCARECROW_V1_20261218
-import { ATTACK_TYPE_META, AttackTypeBadge, CLASS_STANDING_META, attackTypeOf, ClassPassiveBoardPanel, PassiveDetail, PassiveRoleBadge, computeClassStandings, computePassiveOverlaps, prospectiveStanding, useClassPassiveBoard, useRaidPassiveCatalog } from './RaidPassiveView';
+import { ATTACK_TYPE_META, AttackTypeBadge, CLASS_STANDING_META, attackTypeOf, ClassPassiveBoardPanel, PassiveDetail, PassiveRoleBadge, computeClassStandings, computePassiveOverlaps, prospectiveStanding, useClassPassiveBoard, useRaidPassiveCatalog, type ClassStandingStatus } from './RaidPassiveView';
 import {
   SQUAD_CELLS,
   SQUAD_ELEMENT_EMOJI,
@@ -42,7 +45,7 @@ export function squadBadgeTone(bp: number) {
 
 export function SquadPortrait({ url, name, className = '' }: { url: string | null; name: string; className?: string }) {
   return url
-    ? <img src={url} alt={name} loading="lazy" draggable={false} className={`h-full w-full object-cover object-top ${className}`} />
+    ? <img src={squadThumbUrl(url) ?? url} alt={name} loading="lazy" decoding="async" draggable={false} onError={(e) => { if (e.currentTarget.getAttribute('src') !== url) e.currentTarget.src = url; }} className={`h-full w-full object-cover object-top ${className}`} />
     : <span className={`flex h-full w-full items-center justify-center bg-gradient-to-b from-slate-600 to-slate-800 text-2xl ${className}`}>✦</span>;
 }
 
@@ -66,6 +69,91 @@ function useViewportWidth() {
 /** 칸 인덱스(0~8) → 칸 번호(1~9) */
 const cellNo = (index: number) => index + 1;
 const rowOf = (index: number) => SQUAD_ROW_LABELS[Math.floor(index / 3)];
+
+// SQUAD_LIGHT_20261222 — 편린 카드 한 장. 자기 내용이 바뀔 때만 다시 그린다(예전엔 마우스만 움직여도 목록 전체를 다시 그림)
+const SquadListCard = memo(function SquadListCard({ c, atSquad, atCell, passives, status, primaryMark, secondaryMark, mobile, open, popover, popoverAlign, onToggle, onHover, onDragChar }: {
+  c: RaidSquadCharacter;
+  atSquad: number | null;
+  atCell: number | null;
+  passives: RaidPassive[] | undefined;
+  status: ClassStandingStatus | null;
+  primaryMark: boolean;
+  secondaryMark: boolean;
+  mobile: boolean;
+  open: boolean;
+  popover: ReactNode;
+  popoverAlign: string;
+  onToggle: (id: number) => void;
+  onHover: (id: number) => void;
+  onDragChar: (id: number) => void;
+}) {
+  const at = atSquad != null && atCell != null;
+  const t = attackTypeOf(passives);
+  const meta = status ? CLASS_STANDING_META[status] : null;
+  return (
+    <div className={`relative ${open ? 'z-10' : ''}`} data-squad-card={c.character_id} onMouseEnter={() => { if (!mobile) onHover(c.character_id); }}>
+      <button
+        type="button"
+        onClick={() => onToggle(c.character_id)}
+        draggable={!mobile}
+        onDragStart={() => onDragChar(c.character_id)}
+        aria-expanded={open}
+        className={`relative flex w-full flex-col overflow-hidden rounded-lg border bg-[#131d31] text-left ${open ? 'ring-2 ring-violet-300' : ''} ${at ? 'border-2 border-yellow-300' : 'border-white/10 hover:border-cyan-300/70'}`}
+        aria-label={`${c.name} ${multiplierLabel(c.element_bp)}`}
+      >
+        {/* SQUAD_CARD_FILTER_20261215 — 그림 위엔 배지만, 이름·타입·속성은 그림 아래 세 줄 */}
+        <span className="relative block aspect-[4/5] w-full overflow-hidden bg-[#1b2740]">
+          <SquadPortrait url={c.image_url} name={c.name} className={at ? 'opacity-60' : ''} />
+          <span className="absolute left-1 top-1 flex flex-col items-start gap-0.5">
+            {at && <span className="rounded bg-yellow-400 px-1.5 text-[11px] font-black leading-[17px] text-black">S{atSquad + 1}·{cellNo(atCell)}번</span>}
+            {Number(c.element_bp || 10000) !== 10000 && <span className={`rounded px-1 font-mono text-[11px] font-black leading-[16px] ${squadBadgeTone(c.element_bp)}`}>{multiplierLabel(c.element_bp)}</span>}
+          </span>
+          {meta && <span className={`absolute bottom-1 left-1 rounded-full px-1.5 text-[10px] font-black leading-[16px] ${meta.chip}`} title={`반 전체 효과: ${meta.short}`}>🌐{meta.icon}</span>}
+        </span>
+        <span className="flex flex-col gap-[3px] px-1.5 pb-1.5 pt-1">
+          <span className="truncate text-[13px] font-black leading-tight">{c.name}</span>
+          <span className="flex items-center gap-1">
+            {t && <span className={`flex-none rounded px-1 text-[10px] font-black leading-[15px] ${t === 'PHYSICAL' ? 'bg-orange-400/20 text-orange-200' : 'bg-violet-400/20 text-violet-100'}`}>{ATTACK_TYPE_META[t].icon}{t === 'PHYSICAL' ? '물리' : '마법'}</span>}
+            <PassiveRoleBadge passives={passives} />
+          </span>
+          <span className="flex items-center justify-between gap-1 text-[11px] leading-tight text-cyan-100">
+            <span className="flex min-w-0 gap-1 whitespace-nowrap">
+              {c.primary_element && <span className={primaryMark ? 'underline decoration-yellow-300 underline-offset-2' : ''}>{SQUAD_ELEMENT_EMOJI[c.primary_element]}{c.primary_points ?? ''}</span>}
+              {c.secondary_element && <span className={secondaryMark ? 'underline decoration-yellow-300 underline-offset-2' : ''}>{SQUAD_ELEMENT_EMOJI[c.secondary_element]}{c.secondary_points ?? ''}</span>}
+            </span>
+            <span className="flex-none font-mono font-bold">{formatPower(effectivePower(c))}</span>
+          </span>
+        </span>
+      </button>
+      {passives && (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onToggle(c.character_id); }}
+          className="absolute right-0 top-0 flex h-8 w-8 items-center justify-center"
+          aria-label={`${c.name} 패시브 보기`}
+        ><span className="flex h-5 w-5 items-center justify-center rounded-full border border-violet-200/70 bg-black/75 text-[11px] font-black text-violet-100">i</span></button>
+      )}
+      {popover && (
+        <div data-squad-popover className={`absolute top-full mt-1 w-[360px] scroll-mb-3 rounded-xl border-2 border-violet-300/70 bg-[#141c30] p-3 shadow-[0_12px_32px_rgba(0,0,0,0.7)] ${popoverAlign}`}>{popover}</div>
+      )}
+    </div>
+  );
+});
+
+// SQUAD_LIGHT_20261222 — 마우스를 올린 편린 번호. 이 값을 쓰는 '패시브 칸'만 다시 그리도록 화면 상태와 따로 둔다
+function createHoverStore() {
+  let id: number | null = null;
+  const subs = new Set<() => void>();
+  return {
+    get: () => id,
+    set: (next: number | null) => { if (next !== id) { id = next; subs.forEach((f) => f()); } },
+    subscribe: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
+  };
+}
+type HoverStore = ReturnType<typeof createHoverStore>;
+function HoverPanel({ store, children }: { store: HoverStore; children: (id: number | null) => ReactNode }) {
+  return <>{children(useSyncExternalStore(store.subscribe, store.get, store.get))}</>;
+}
 
 export default function RaidSquadBoard({
   state,
@@ -118,6 +206,21 @@ export default function RaidSquadBoard({
   const [passiveSheet, setPassiveSheet] = useState(false);
   const [scarecrow, setScarecrow] = useState(false); // RAID_SCARECROW_V1_20261218
   const openPassive = (id: number) => { setInspectId(id); if (mobile) setPassiveSheet(true); };
+  // SQUAD_LIGHT_20261222 — 목록에서 누른 편린의 패시브 창(다시 누르면 닫힘)
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [hover] = useState(createHoverStore);
+  const toggleCard = useCallback((id: number) => {
+    if (mobile) { setInspectId(id); setPassiveSheet(true); return; }
+    setOpenId((v) => (v === id ? null : id));
+  }, [mobile]);
+  const dragChar = useCallback((id: number) => { drag.current = { kind: 'char', id }; setOpenId(null); }, []);
+  useEffect(() => {
+    if (openId == null) return;
+    document.querySelector('[data-squad-popover]')?.scrollIntoView({ block: 'nearest' });
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpenId(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [openId]);
 
   // 저장 안 된 편성이 없을 때만 서버 저장본으로 다시 맞춘다
   useEffect(() => {
@@ -178,6 +281,7 @@ export default function RaidSquadBoard({
 
   const clickCell = (index: number) => {
     setInspectId(null);
+    hover.set(null);
     // 편린이 있는 칸을 고른 상태에서 다른 칸을 누르면 자리 바꾸기
     if (sel != null && sel !== index && cells[sel] != null) {
       const next = copy();
@@ -334,11 +438,44 @@ export default function RaidSquadBoard({
     if (list.length === 0) return null;
     return list.find((st) => st.status === 'BEST' || st.status === 'EMPTY' || st.status === 'TIE') ?? list[0];
   };
+  const prospective = useMemo(
+    () => new Map(characters.map((c) => [c.character_id, prospectiveStanding(catalogData?.characters?.[String(c.character_id)], classBoard)])),
+    [characters, catalogData, classBoard],
+  );
   const standingsOfChar = (id: number) => classStandings.filter((st) => st.characterId === id);
   const overlapAt = (squadNo: number, slot: number) => overlaps.filter((o) => o.squadNo === squadNo && o.slot === slot);
   const overlapsOfChar = (id: number) => overlaps.filter((o) => o.characterId === id);
   const selChar = sel != null && cells[sel] != null ? byId.get(cells[sel] as number) ?? null : null;
   const inspectChar = (inspectId != null ? byId.get(inspectId) : null) ?? selChar;
+  // SQUAD_LIGHT_20261222 — 패시브 창 안의 넣기/빼기 단추 (넣는 규칙은 예전 '편린 누르기'와 같은 pick)
+  const placeButtons = (c: RaidSquadCharacter, done: () => void) => {
+    const at = placement.get(c.character_id);
+    const target = sel ?? firstEmpty(draft, cur);
+    const here = at != null && at.squad === cur && at.cell === target;
+    const replaced = target != null && cells[target] != null && !here ? byId.get(cells[target] as number) : null;
+    return (
+      <div className="flex gap-1.5">
+        {!here && (
+          <button type="button" disabled={target == null} onClick={() => { pick(c.character_id); done(); }} className="min-w-0 flex-1 truncate rounded-lg border border-yellow-300/70 bg-yellow-500/30 px-2 py-2 text-[12px] font-black text-yellow-50 disabled:opacity-50">
+            {target == null ? '꽉 찼어요 · 바꿀 칸을 먼저 눌러 주세요' : `${cellNo(target)}번 칸에 ${at ? '옮기기' : '넣기'}${replaced ? ` (${replaced.name} 대신)` : ''}`}
+          </button>
+        )}
+        {at && at.squad === cur && (
+          <button type="button" onClick={() => { removeAt(at.cell); done(); }} className="flex-none rounded-lg border border-rose-300/50 bg-rose-500/15 px-3 py-2 text-[12px] font-black text-rose-100">빼기</button>
+        )}
+      </div>
+    );
+  };
+  const passivePopover = (c: RaidSquadCharacter) => (
+    <>
+      <div className="mb-2 flex items-center gap-2">
+        <div className="min-w-0 truncate text-[13px] font-black text-violet-50">✨ {c.name}의 패시브</div>
+        <button type="button" onClick={() => setOpenId(null)} className="ml-auto flex-none rounded border border-white/20 px-2 py-0.5 text-xs text-white" aria-label="패시브 창 닫기">✕</button>
+      </div>
+      <div className="mb-2">{placeButtons(c, () => setOpenId(null))}</div>
+      <PassiveDetail name={c.name} passives={passivesOf(c.character_id)} battleEnabled={battleEnabled} overlaps={overlapsOfChar(c.character_id)} classStandings={standingsOfChar(c.character_id)} classBoard={classBoard} />
+    </>
+  );
   const msgTone = (m: Msg) => (m?.tone === 'ok' ? 'text-emerald-200' : m?.tone === 'warn' ? 'text-amber-200' : 'text-red-200');
 
   const board = (
@@ -485,61 +622,26 @@ export default function RaidSquadBoard({
   const list = (cols: number) => (
     <>
       <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-        {grid.map((c) => {
+        {grid.map((c, index) => {
           const at = placement.get(c.character_id);
           return (
-            <div key={c.character_id} className="relative" onMouseEnter={() => { if (!mobile) setInspectId(c.character_id); }}>
-            <button
-              type="button"
-              onClick={() => pick(c.character_id)}
-              draggable={!mobile}
-              onDragStart={() => { drag.current = { kind: 'char', id: c.character_id }; }}
-              className={`relative flex w-full flex-col overflow-hidden rounded-lg border bg-[#131d31] text-left ${at ? 'border-2 border-yellow-300' : 'border-white/10 hover:border-cyan-300/70'}`}
-              aria-label={`${c.name} ${multiplierLabel(c.element_bp)}`}
-            >
-              {/* SQUAD_CARD_FILTER_20261215 — 그림 위엔 배지만, 이름·타입·속성은 그림 아래 세 줄 */}
-              <span className="relative block aspect-[4/5] w-full overflow-hidden bg-[#1b2740]">
-                <SquadPortrait url={c.image_url} name={c.name} className={at ? 'opacity-60' : ''} />
-                <span className="absolute left-1 top-1 flex flex-col items-start gap-0.5">
-                  {at && <span className="rounded bg-yellow-400 px-1.5 text-[11px] font-black leading-[17px] text-black">S{at.squad + 1}·{cellNo(at.cell)}번</span>}
-                  {Number(c.element_bp || 10000) !== 10000 && <span className={`rounded px-1 font-mono text-[11px] font-black leading-[16px] ${squadBadgeTone(c.element_bp)}`}>{multiplierLabel(c.element_bp)}</span>}
-                </span>
-                {(() => {
-                  const placedSt = at ? standingsOfChar(c.character_id)[0] : null;
-                  const status = placedSt ? placedSt.status : prospectiveStanding(passivesOf(c.character_id), classBoard);
-                  if (!status) return null;
-                  const meta = CLASS_STANDING_META[status];
-                  return <span className={`absolute bottom-1 left-1 rounded-full px-1.5 text-[10px] font-black leading-[16px] ${meta.chip}`} title={`반 전체 효과: ${meta.short}`}>🌐{meta.icon}</span>;
-                })()}
-              </span>
-              <span className="flex flex-col gap-[3px] px-1.5 pb-1.5 pt-1">
-                <span className="truncate text-[13px] font-black leading-tight">{c.name}</span>
-                <span className="flex items-center gap-1">
-                  {(() => {
-                    const t = attackTypeOf(passivesOf(c.character_id));
-                    if (!t) return null;
-                    return <span className={`flex-none rounded px-1 text-[10px] font-black leading-[15px] ${t === 'PHYSICAL' ? 'bg-orange-400/20 text-orange-200' : 'bg-violet-400/20 text-violet-100'}`}>{ATTACK_TYPE_META[t].icon}{t === 'PHYSICAL' ? '물리' : '마법'}</span>;
-                  })()}
-                  <PassiveRoleBadge passives={passivesOf(c.character_id)} />
-                </span>
-                <span className="flex items-center justify-between gap-1 text-[11px] leading-tight text-cyan-100">
-                  <span className="flex min-w-0 gap-1 whitespace-nowrap">
-                    {c.primary_element && <span className={filter === c.primary_element ? 'underline decoration-yellow-300 underline-offset-2' : ''}>{SQUAD_ELEMENT_EMOJI[c.primary_element]}{c.primary_points ?? ''}</span>}
-                    {c.secondary_element && <span className={filter === c.secondary_element && !primaryOnly ? 'underline decoration-yellow-300 underline-offset-2' : ''}>{SQUAD_ELEMENT_EMOJI[c.secondary_element]}{c.secondary_points ?? ''}</span>}
-                  </span>
-                  <span className="flex-none font-mono font-bold">{formatPower(effectivePower(c))}</span>
-                </span>
-              </span>
-            </button>
-            {passivesOf(c.character_id) && (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); openPassive(c.character_id); }}
-                className="absolute right-0 top-0 flex h-8 w-8 items-center justify-center"
-                aria-label={`${c.name} 패시브 보기`}
-              ><span className="flex h-5 w-5 items-center justify-center rounded-full border border-violet-200/70 bg-black/75 text-[11px] font-black text-violet-100">i</span></button>
-            )}
-            </div>
+            <SquadListCard
+              key={c.character_id}
+              c={c}
+              atSquad={at?.squad ?? null}
+              atCell={at?.cell ?? null}
+              passives={passivesOf(c.character_id)}
+              status={(at ? standingsOfChar(c.character_id)[0]?.status : null) ?? prospective.get(c.character_id) ?? null}
+              primaryMark={filter === c.primary_element}
+              secondaryMark={filter === c.secondary_element && !primaryOnly}
+              mobile={mobile}
+              open={openId === c.character_id}
+              popover={!mobile && openId === c.character_id ? passivePopover(c) : null}
+              popoverAlign={index % cols < cols / 2 - 1 ? 'left-0' : index % cols >= cols / 2 + 1 ? 'right-0' : 'left-1/2 -translate-x-1/2'}
+              onToggle={toggleCard}
+              onHover={hover.set}
+              onDragChar={dragChar}
+            />
           );
         })}
       </div>
@@ -550,7 +652,7 @@ export default function RaidSquadBoard({
   const selHint = sel == null
     ? '칸을 눌러 고르세요.'
     : selChar
-      ? `${cellNo(sel)}번 칸(${rowOf(sel)}) 선택 · 아래 편린을 누르면 교체, 다른 칸을 누르면 자리 바꾸기`
+      ? `${cellNo(sel)}번 칸(${rowOf(sel)}) 선택 · 아래 편린을 눌러 '넣기'를 하면 교체, 다른 칸을 누르면 자리 바꾸기`
       : `${cellNo(sel)}번 칸(${rowOf(sel)})에 넣을 편린을 고르세요.`;
 
   return (
@@ -611,7 +713,9 @@ export default function RaidSquadBoard({
                   {message && <div className={`mt-1 text-[11px] font-bold ${msgTone(message)}`}>{message.text}</div>}
                 </div>
                 <div className="max-h-[220px] overflow-y-auto rounded-lg border border-violet-300/30 bg-violet-500/5 p-3 text-[11px] leading-relaxed text-violet-100">
-                  {inspectChar ? (
+                  <HoverPanel store={hover}>{(hoverId) => {
+                    const inspectChar = (hoverId != null ? byId.get(hoverId) : null) ?? selChar;
+                    return inspectChar ? (
                     <>
                       <div className="mb-1.5 text-[12px] font-black text-violet-50">✨ {inspectChar.name}의 패시브</div>
                       <PassiveDetail name={inspectChar.name} passives={passivesOf(inspectChar.character_id)} battleEnabled={battleEnabled} overlaps={overlapsOfChar(inspectChar.character_id)} classStandings={standingsOfChar(inspectChar.character_id)} classBoard={classBoard} compact />
@@ -623,7 +727,8 @@ export default function RaidSquadBoard({
                       <div className="mt-1 text-violet-200/80">👊 물리 대미지 · 🪄 마법 대미지 · <b className="text-amber-200">겹침</b> = 같은 패시브가 더 센 편린이 있어 효과 없음{overlaps.length > 0 ? ` (지금 ${overlaps.length}개)` : ''}</div>
                       <div className="mt-1 text-violet-200/80">🌐✨ = 반 전체 효과가 반에서 가장 세서 켜짐 · 🌐🌑 = 반에 더 센 친구가 있어 꺼짐 (아래 '우리 반 별자리'에서 누가 맡았는지 볼 수 있어요)</div>
                     </>
-                  )}
+                  );
+                  }}</HoverPanel>
                 </div>
                 <ClassPassiveBoardPanel board={classBoard} standings={classStandings} loading={classBoardQuery.isLoading} collapsible />
                 <div className="flex flex-wrap gap-1.5">
@@ -638,7 +743,7 @@ export default function RaidSquadBoard({
             {message && <div className={`mt-1 text-[11px] font-bold ${msgTone(message)}`}>{message.text}</div>}
           </div>
           <div className="px-3 pb-3 pt-2">
-            <div className="mb-1 text-[11px] text-slate-400">보유 {characters.length}명 · 편린을 눌러 선택한 칸에 넣거나, 칸으로 끌어다 놓으세요. · 👊 물리 · 🪄 마법</div>
+            <div className="mb-1 text-[11px] text-slate-400">보유 {characters.length}명 · 편린을 누르면 패시브가 바로 열려요(다시 누르면 닫혀요). 거기서 '넣기'를 누르거나, 칸으로 끌어다 놓으세요. · 👊 물리 · 🪄 마법</div>
             {list(listCols)}
           </div>
         </div>
@@ -682,7 +787,7 @@ export default function RaidSquadBoard({
             <button type="button" onClick={fillByPower} className="rounded-md border border-cyan-300/40 bg-cyan-500/10 px-2 py-2 text-[11px] font-black text-cyan-100">빈칸 채우기</button>
           </div>
           <div className="px-2 py-2">
-            <div className="mb-1 text-[11px] text-slate-400">보유 {characters.length}명 · 위에서 칸을 고르고 편린을 눌러 넣어요.</div>
+            <div className="mb-1 text-[11px] text-slate-400">보유 {characters.length}명 · 위에서 칸을 고르고, 편린을 눌러 패시브를 본 뒤 '넣기'를 눌러요.</div>
             <div className="mb-1 text-[10px] text-slate-400">👊 물리 · 🪄 마법 · <b className="text-amber-200">겹침</b> = 같은 패시브가 더 센 편린이 있어 효과 없음{overlaps.length > 0 ? ` (지금 ${overlaps.length}개)` : ''} · 🌐✨ 반 전체 효과 켜짐 · 🌐🌑 꺼짐</div>
             <div className="mb-2"><ClassPassiveBoardPanel board={classBoard} standings={classStandings} loading={classBoardQuery.isLoading} collapsible /></div>
             <div className="mb-2">{toolbar}</div>
@@ -730,6 +835,7 @@ export default function RaidSquadBoard({
               <div className="text-[13px] font-black text-violet-50">✨ {inspectChar.name}의 패시브</div>
               <button type="button" onClick={() => setPassiveSheet(false)} className="ml-auto rounded border border-white/20 px-2.5 py-1 text-xs text-white">닫기</button>
             </div>
+            <div className="mb-2">{placeButtons(inspectChar, () => setPassiveSheet(false))}</div>
             <PassiveDetail name={inspectChar.name} passives={passivesOf(inspectChar.character_id)} battleEnabled={battleEnabled} overlaps={overlapsOfChar(inspectChar.character_id)} classStandings={standingsOfChar(inspectChar.character_id)} classBoard={classBoard} />
           </div>
         </div>

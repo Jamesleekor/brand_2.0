@@ -16,6 +16,7 @@ import {
   type SquadDraft,
 } from './raidSquadModel';
 import { formatClock, formatDuration, mergeClassValues, simulateScarecrow, type ScarecrowResult } from './raidScarecrowSim';
+import { squadThumbUrl } from './squadThumb'; // SQUAD_LIGHT_20261222
 
 const ELEMENTS: (RaidElement | null)[] = [null, 'EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK'];
 const ELEMENT_TONE: Record<string, string> = {
@@ -209,7 +210,7 @@ export default function RaidScarecrowSimulator({
                       const m = s.members.find((x) => x.slot === i + 1);
                       return (
                         <div key={i} title={m ? `${m.character.name}${m.autoFilled ? ' (자동)' : ''}` : undefined} className={`h-8 w-8 overflow-hidden rounded ${m ? (m.autoFilled ? 'border border-dashed border-cyan-300/60' : 'border border-white/25') : 'border border-white/5 bg-white/[0.02]'}`}>
-                          {m?.character.image_url && <img src={m.character.image_url} alt={m.character.name} className="h-full w-full object-cover object-top" loading="lazy" />}
+                          {m?.character.image_url && <img src={squadThumbUrl(m.character.image_url) ?? m.character.image_url} alt={m.character.name} className="h-full w-full object-cover object-top" loading="lazy" />}
                         </div>
                       );
                     })}
