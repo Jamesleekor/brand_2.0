@@ -12,7 +12,7 @@
 // =====================================================================
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import type { GmAscensionPayload } from '@/lib/rpc/grandmaster_trial_rpc';
+import type { GmAscensionPayload, GmAscensionVoice } from '@/lib/rpc/grandmaster_trial_rpc';
 import { grandmasterIconForYear } from '@/features/feature4/records_hall_assets';
 import styles from './grandmasterAscension.module.css';
 
@@ -58,6 +58,55 @@ const HYMN_RIGHT = [
   '그대에게 무한한 경의를',
   '오직 그대에게, 불멸의 찬가를',
 ];
+
+// GM_ASCENSION_VOICE_20261222 — 찬가 목소리 버전 4종 (버전마다 문구가 조금씩 다르다)
+//   sage(중후한 남성·부희주) = 위의 원래 찬가 / knight(젊은 기사왕) / goddess(여신) / mercy(자애로운 여성)
+//   두 번째부터는 '같은 해에 먼저 깨어난 별'이 있으므로 오른쪽 첫 줄이 바뀐다.
+//   '\n' = 화면에서 줄바꿈만 한다 (목소리 파일은 한 줄 그대로)
+const HYMN_PEER_FIRST = '선대의 빛을 잇고,\n먼저 깨어난 별 곁에 나란히 빛나는 자여,';
+interface HymnSet { left: string[]; right: string[] }
+const HYMN_SETS: Record<GmAscensionVoice, HymnSet> = {
+  sage: { left: HYMN_LEFT, right: HYMN_RIGHT },
+  knight: {
+    left: [
+      '계절이 바뀌고 이 땅의 길이 끝난다 해도,',
+      '그대가 걸어온 발자취는 지워지지 않으리니,',
+      '기억하라\u00a0—',
+      '그대가 이곳에서 이룬 모든 것은',
+      '오래도록 이 세계의 노래가 되리라',
+    ],
+    right: [HYMN_PEER_FIRST, '유일한 {N} 번째 별이여', '그대의 길에 다함 없는 경의를', '오직 그대를 위해, 꺼지지 않는 찬가를'],
+  },
+  goddess: {
+    left: [
+      '흐르는 시간이 이 세계를 고요히 덮고,',
+      '모든 빛이 저물어 간다 해도,',
+      '오직 하나\u00a0—',
+      '그대가 이곳에 새긴 이름과 위업은',
+      '별빛이 되어 오래도록 기억되리라',
+    ],
+    right: [HYMN_PEER_FIRST, '유일한 {N} 번째 별이여', '그대에게 영원한 경의를', '오직 그대에게, 시들지 않는 찬가를'],
+  },
+  mercy: {
+    left: [
+      '세월이 흘러 이 세계의 등불이 하나둘 잠든다 해도,',
+      '그대가 밝힌 빛만은 꺼지지 않으리니,',
+      '부디\u00a0—',
+      '그대가 이곳에서 쌓아 올린 날들이',
+      '오래도록 이 세계에 남아 빛나기를',
+    ],
+    right: [HYMN_PEER_FIRST, '유일한 {N} 번째 별이여', '그대에게 끝없는 경의를', '오직 그대에게, 잠들지 않는 찬가를'],
+  },
+};
+const VOICE_LABEL: Record<GmAscensionVoice, string> = {
+  sage: '중후한 남성',
+  knight: '젊은 기사왕 (남성)',
+  goddess: '여신 (여성)',
+  mercy: '자애로운 여성',
+};
+export const GM_ASCENSION_VOICES: Array<{ id: GmAscensionVoice; label: string }> =
+  (Object.keys(VOICE_LABEL) as GmAscensionVoice[]).map((id) => ({ id, label: VOICE_LABEL[id] }));
+const isVoice = (v: unknown): v is GmAscensionVoice => typeof v === 'string' && v in HYMN_SETS;
 // 시간 배치: 피날레 2:46 → 찬가 아홉 줄이 음악 위에서 이어지고, 마지막 줄 '오직 그대에게, 불멸의 찬가를'이 3:23쯤
 // 늘인 으뜸화음 위에서 울린 뒤 음악이 약 10초 더 남았다가 사라진다 (3:42).
 const HYMN_START_S = 1.2; // 피날레 시작 후 찬가가 시작되는 시점 (새 별이 켜진 뒤)
@@ -73,6 +122,7 @@ const HYMN_FINAL_GAP_MS = 1000; // 마지막 줄 앞의 한 박자
 //   theme.mp3 / pearl.mp3 / impact.mp3 : 배경 음악·효과음
 //   hymn/hymn-01.mp3 ~ hymn-09.mp3      : 찬가 내레이션 (한 줄에 한 파일, 대성당 잔향을 미리 입힌 파일)
 //   {N}이 들어간 줄                      : hymn/hymn-07-7.mp3(일곱), hymn-07-8.mp3(여덟) … 처럼 서수 번호를 붙인다
+//   목소리 버전                          : sage(중후한 남성)는 hymn/ 바로 아래, 나머지는 hymn/knight/ · hymn/goddess/ · hymn/mercy/
 //   ※ 찬가 파일은 '말소리 + 약 3.4초 잔향 꼬리' 구조 → 말소리가 끝나면 잔향이 울리는 사이 다음 줄이 시작된다
 // =====================================================================
 const SOUND_ROOT = `${import.meta.env.BASE_URL}sounds/gm-ascension/`;
@@ -87,10 +137,12 @@ const BGM_VOLUME = 0.75;
 const BGM_DUCK_VOLUME = 0.28; // 내레이션이 나오는 동안
 const VOICE_VOLUME = 1;
 const SOUND_PREF_KEY = 'brand:gm-ascension:sound';
-const hymnVoiceUrl = (lineIndex: number, ordinal: number): string => {
-  const all = [...HYMN_LEFT, ...HYMN_RIGHT];
+const hymnVoiceUrl = (lineIndex: number, ordinal: number, voice: GmAscensionVoice = 'sage'): string => {
+  const set = HYMN_SETS[voice] ?? HYMN_SETS.sage;
+  const all = [...set.left, ...set.right];
   const no = String(lineIndex + 1).padStart(2, '0');
-  return all[lineIndex]?.includes('{N}') ? `${HYMN_ROOT}hymn-${no}-${ordinal}.mp3` : `${HYMN_ROOT}hymn-${no}.mp3`;
+  const root = voice === 'sage' ? HYMN_ROOT : `${HYMN_ROOT}${voice}/`;
+  return all[lineIndex]?.includes('{N}') ? `${root}hymn-${no}-${ordinal}.mp3` : `${root}hymn-${no}.mp3`;
 };
 
 const TRIAL_STEP_MS = 1500;
@@ -109,7 +161,12 @@ const CUE = {
   prologueCaption: 3.4,
   prologueCaptionOff: 10.9,
   arrivalsStart: 11.7,
-  arrivalsSpan: 15.0, // 첫 강림 ~ 마지막 강림 (3초 간격)
+  arrivalsSpan: 15.0, // (이전 값) 첫 강림 ~ 마지막 강림 (3초 간격)
+  arrivalsSpanFast: 11.0, // GM_PEER_CONSTELLATION_20261222: 선대 강림을 조금 빠르게 (약 2.2초 간격)
+  peerCaption: 23.9, // '그리고 2026년, 먼저 깨어난 별이 하나 있습니다.'
+  peerArrive: 25.4, // 같은 해에 먼저 깨어난 별이 떠오름 (여럿이면 2초 간격)
+  peerArriveGap: 2.0,
+  peerCaptionOff: 33.2,
   slotOpen: 35.3,
   slotCaptionOff: 41.9,
   trialsIntro: 43.1,
@@ -126,11 +183,16 @@ const CUE = {
   doorCaptionOff: 96.85,
   valleyCaption: 99.45,
   awakenStart: 100.85,
-  awakenSpan: 12.0,
+  awakenSpan: 12.0, // (이전 값)
+  awakenSpanFast: 7.5, // GM_PEER_CONSTELLATION_20261222: 선대에게 빛이 켜지는 장면을 조금 빠르게 (1.5초 간격)
+  peerAwaken: 109.6, // 동시대 별에 새벽빛이 켜짐
   valleyCaptionOff: 115.85,
   inherit: 117.25, // 재진입
   threadsStart: 117.85,
   threadsSpan: 10.0, // 선대의 빛 6줄기 (2초 간격)
+  threadsSpanWithPeers: 8.0, // 동시대 별이 있으면 선대의 빛을 조금 당기고
+  greetCaption: 125.4, // '먼저 깨어난 별이, 그대를 맞이합니다.'
+  peerThread: 127.3, // 동시대 별에서 마중 나오는 빛
   inheritCaption: 118.25,
   inheritCaptionOff: 131.56,
   dawnCaption: 133.16,
@@ -164,6 +226,34 @@ function slotPosition(index: number, total: number, narrow = false): { x: number
   // 좁은 세로 화면(휴대폰)에서는 위아래로 엇갈려 배치해 이름이 겹치지 않게 한다
   if (narrow) return { x: 9 + 82 * t, y: 17 - Math.sin(Math.PI * t) * 4 + (index % 2 === 1 ? 8 : 0) };
   return { x: 9 + 82 * t, y: 23 - Math.sin(Math.PI * t) * 9 };
+}
+
+// =====================================================================
+// GM_PEER_CONSTELLATION_20261222 — 같은 해의 그랜드마스터 = 「올해의 별자리」
+//  · 선대(다른 해)는 위쪽 금빛 계보, 같은 해에 먼저 깨어난 별(동시대)은 따로 은빛·새벽빛 별자리를 이룬다
+//  · 새 그랜드마스터는 올해 별자리의 다음 자리에 들어가고, 네 번째 별이 들어오면 별자리가 완성된다
+// =====================================================================
+const PEER_CONSTELLATION_NAME = '새벽의 별자리'; // 올해 별자리가 네 별로 완성될 때 붙는 이름 (바꾸려면 여기만)
+const PEER_CONSTELLATION_SIZE = 4;
+const PEER_RGB = [196, 222, 255] as const; // 동시대 별의 빛깔 (은빛·새벽빛)
+const PEER_NEW_RGB = [236, 246, 255] as const;
+// 올해 별자리의 네 자리 (화면 %), 1 → 2 → 3 → 4 순서로 채워지고 4 → 1로 닫힌다
+ // 피날레에서 네 번째 별이 들어와 별자리가 닫히는 시간 (초): 새 연결 0.5~1.6 → 닫는 빛 2.2~3.5 → 이름 3.8
+const PEER_COMPLETE_TITLE_S = 3.8;
+const PEER_COMPLETE_HYMN_DELAY_S = 3.6; // 완성 장면이 있으면 찬가를 그만큼 늦게 시작
+const PEER_SLOTS_WIDE = [{ x: 73, y: 11 }, { x: 86, y: 8.5 }, { x: 93, y: 21.5 }, { x: 80, y: 25.5 }];
+const PEER_SLOTS_NARROW = [{ x: 17, y: 34.5 }, { x: 39, y: 40 }, { x: 61, y: 34.5 }, { x: 83, y: 40 }];
+
+/** 선대(위쪽 계보) 자리 — 동시대 별이 있으면 오른쪽을 비워 둔다 */
+function elderPosition(index: number, total: number, narrow: boolean, withPeers: boolean): { x: number; y: number } {
+  const t = total <= 1 ? 0.5 : index / (total - 1);
+  if (narrow) return { x: 12 + 76 * t, y: 11.5 + (index % 2 === 1 ? 8 : 0) };
+  if (!withPeers) return slotPosition(index, total + 1, false);
+  return { x: 7 + 56 * t, y: 23 - Math.sin(Math.PI * t) * 9 };
+}
+function peerPosition(index: number, narrow: boolean): { x: number; y: number } {
+  const slots = narrow ? PEER_SLOTS_NARROW : PEER_SLOTS_WIDE;
+  return slots[Math.min(index, slots.length - 1)];
 }
 
 function yearOf(payload: GmAscensionPayload): number {
@@ -255,10 +345,23 @@ function AscensionRun({
     () => [...(payload.lineage ?? [])].filter((e) => e.order < ordinal).sort((a, b) => a.order - b.order),
     [payload.lineage, ordinal],
   );
-  const totalSlots = lineage.length + 1;
   const narrow = viewport.w < 640;
-  const newSlot = slotPosition(totalSlots - 1, totalSlots, narrow);
-  const year = yearOf(payload);
+  const year = payload.year ?? yearOf(payload);
+  // GM_PEER_CONSTELLATION_20261222 — 선대(다른 해) / 동시대(같은 해) 나누기. 순서: 선대 → 동시대
+  const elders = useMemo(() => lineage.filter((e) => (e.year ?? 2023) !== year), [lineage, year]);
+  const peers = useMemo(() => lineage.filter((e) => (e.year ?? 2023) === year), [lineage, year]);
+  const ordered = useMemo(() => [...elders, ...peers], [elders, peers]);
+  const withPeers = peers.length > 0;
+  // 이번 전직으로 올해 별자리가 완성되는가 (네 번째 별)
+  const completes = withPeers && peers.length + 1 === PEER_CONSTELLATION_SIZE;
+  const posOf = (k: number) => (k < elders.length
+    ? elderPosition(k, elders.length, narrow, withPeers)
+    : peerPosition(k - elders.length, narrow));
+  const newSlot = withPeers
+    ? peerPosition(peers.length, narrow)
+    : narrow ? { x: 50, y: 33 } : slotPosition(elders.length, elders.length + 1, false);
+  const voice: GmAscensionVoice = isVoice(payload.voice) ? payload.voice : 'sage';
+  const hymnSet = HYMN_SETS[voice];
   const emblemUrl = grandmasterIconForYear(year);
   const achievementName = payload.inscription?.name?.replace(/[「」]/g, '').trim() || null;
   const quote = payload.inscription?.origin_quote?.trim() || null;
@@ -320,8 +423,8 @@ function AscensionRun({
       try { const a = new Audio(); a.preload = 'auto'; a.src = url; } catch { /* noop */ }
     });
     // 찬가 내레이션 미리 받아 두기
-    [...HYMN_LEFT, ...HYMN_RIGHT].forEach((_, i) => {
-      const url = hymnVoiceUrl(i, ordinal);
+    [...hymnSet.left, ...hymnSet.right].forEach((_, i) => {
+      const url = hymnVoiceUrl(i, ordinal, voice);
       if (voiceCache.current.has(url)) return;
       try {
         const a = new Audio();
@@ -374,9 +477,9 @@ function AscensionRun({
   }), [rampBgm]);
 
   const hymnAudio = useMemo(() => ({
-    voiceUrl: (lineIndex: number) => hymnVoiceUrl(lineIndex, ordinal),
+    voiceUrl: (lineIndex: number) => hymnVoiceUrl(lineIndex, ordinal, voice),
     playVoice,
-  }), [ordinal, playVoice]);
+  }), [ordinal, voice, playVoice]);
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -426,9 +529,19 @@ function AscensionRun({
   }, [switchToWall]);
   useEffect(() => () => window.cancelAnimationFrame(rafRef.current), []);
 
-  const lineageTimes = useMemo(() => spreadTimes(CUE.arrivalsStart, CUE.arrivalsSpan, lineage.length, 3.0), [lineage.length]);
-  const awakenTimes = useMemo(() => spreadTimes(CUE.awakenStart, CUE.awakenSpan, lineage.length, 2.4), [lineage.length]);
-  const threadTimes = useMemo(() => spreadTimes(CUE.threadsStart, CUE.threadsSpan, lineage.length, 2.0), [lineage.length]);
+  // GM_PEER_CONSTELLATION_20261222 — 선대 강림·각성을 조금 빠르게, 그 뒤에 '같은 해에 먼저 깨어난 별'이 이어진다
+  const lineageTimes = useMemo(() => [
+    ...spreadTimes(CUE.arrivalsStart, CUE.arrivalsSpanFast, elders.length, 2.2),
+    ...peers.map((_, j) => CUE.peerArrive + j * CUE.peerArriveGap),
+  ], [elders.length, peers]);
+  const awakenTimes = useMemo(() => [
+    ...spreadTimes(CUE.awakenStart, CUE.awakenSpanFast, elders.length, 1.5),
+    ...peers.map((_, j) => CUE.peerAwaken + j * 1.4),
+  ], [elders.length, peers]);
+  const threadTimes = useMemo(() => [
+    ...spreadTimes(CUE.threadsStart, withPeers ? CUE.threadsSpanWithPeers : CUE.threadsSpan, elders.length, 2.0),
+    ...peers.map((_, j) => CUE.peerThread + j * 1.3),
+  ], [elders.length, peers, withPeers]);
 
   const playSfx = (url: string, volume: number) => {
     if (!soundOnRef.current) return;
@@ -453,7 +566,17 @@ function AscensionRun({
       ? say('prologue', '이 세계의 그랜드마스터는', `지금까지 단 ${predecessors} 명뿐이었습니다.`)
       : say('prologue', '이 세계에는 아직', '그랜드마스터가 없었습니다.'));
     add(CUE.prologueCaptionOff, hush('prologue'));
-    lineageTimes.forEach((t, i) => add(t, () => { setArrived(i + 1); playSfx(SFX_IMPACT_URL, SFX_IMPACT_VOLUME); }));
+    lineageTimes.forEach((t, i) => add(t, () => {
+      setArrived(i + 1);
+      playSfx(SFX_IMPACT_URL, i < elders.length ? SFX_IMPACT_VOLUME : SFX_IMPACT_VOLUME * 0.7);
+    }));
+    if (withPeers) {
+      // 같은 해에 먼저 깨어난 별
+      add(CUE.peerCaption, say('peers', `그리고 ${year}년,`, peers.length === 1
+        ? '먼저 깨어난 별이 하나 있습니다.'
+        : `먼저 깨어난 ${countWord(peers.length)} 별이 있습니다.`));
+      add(CUE.peerCaptionOff, hush('peers'));
+    }
     add(CUE.slotOpen, () => { setSlotOpen(true); setCaption({ id: 'slot', lines: ['그리고 오늘,', `${nth} 번째 자리가 깨어납니다.`] }); });
     add(CUE.slotCaptionOff, hush('slot'));
     add(CUE.trialsIntro, say('trials', '정점에 닿으려는 자는', '세 개의 시련을 넘어야 한다.'));
@@ -469,13 +592,20 @@ function AscensionRun({
     add(CUE.doorCaption, say('door', '그러나 정점의 문은', '홀로 열리지 않습니다.'));
     add(CUE.doorCaptionOff, hush('door'));
     if (lineage.length > 0) {
-      add(CUE.valleyCaption, say('valley', '선대의 별들이', '그대를 바라봅니다.'));
+      add(CUE.valleyCaption, withPeers
+        ? say('valley', '선대의 별들과 먼저 깨어난 별이', '그대를 바라봅니다.')
+        : say('valley', '선대의 별들이', '그대를 바라봅니다.'));
       awakenTimes.forEach((t, i) => add(t, () => setAwakened(i + 1)));
       add(CUE.valleyCaptionOff, hush('valley'));
       add(CUE.inherit, () => setPhase('inherit'));
       threadTimes.forEach((t, i) => add(t, () => setThreads(i + 1)));
       add(CUE.inheritCaption, say('inherit', '선대의 빛이,', '그대에게로 이어집니다.'));
-      add(CUE.inheritCaptionOff, hush('inherit'));
+      if (withPeers) {
+        add(CUE.greetCaption, say('greet', '먼저 깨어난 별이,', '그대를 맞이합니다.'));
+        add(CUE.inheritCaptionOff, hush('greet'));
+      } else {
+        add(CUE.inheritCaptionOff, hush('inherit'));
+      }
     }
     add(CUE.dawnCaption, say('dawn', '이제 —', `${nth} 번째 별이 깨어납니다.`));
     add(CUE.tremble, () => setTremble(true));
@@ -557,10 +687,13 @@ function AscensionRun({
     x: (tr.from.x / 100) * viewport.w, y: (tr.from.y / 100) * viewport.h,
     rgb: tr.rgb, bend: -(i - 1) * 0.12, lift: 0.32, size: 1,
   }));
-  const threadSources: LightSource[] = lineage.map((_, i) => {
-    const pos = slotPosition(i, totalSlots, narrow);
-    return { x: (pos.x / 100) * viewport.w, y: (pos.y / 100) * viewport.h, rgb: [255, 214, 120], bend: 0, lift: -0.09, size: 0.55 };
+  const threadSources: LightSource[] = ordered.map((_, i) => {
+    const pos = posOf(i);
+    const isPeer = i >= elders.length;
+    // 동시대 별의 빛은 '마중' — 가깝고 부드럽게, 새벽빛으로
+    return { x: (pos.x / 100) * viewport.w, y: (pos.y / 100) * viewport.h, rgb: isPeer ? [...PEER_RGB] : [255, 214, 120], bend: isPeer ? 0.18 : 0, lift: isPeer ? -0.04 : -0.09, size: isPeer ? 0.7 : 0.55 };
   });
+  const px = (p: { x: number; y: number }) => ({ x: (p.x / 100) * viewport.w, y: (p.y / 100) * viewport.h });
   const rootStyle = { '--bg-url': `url("${BG_URL}")` } as CSSProperties;
 
   return (
@@ -638,16 +771,64 @@ function AscensionRun({
 
             {/* 별자리 빛줄기: 선대가 강림할 때마다 앞 사람과 빛줄기로 엮이고, 피날레에 새 그랜드마스터가 이어진다 */}
             <LineageBeams
-              points={lineage.map((_, i) => {
-                const p = slotPosition(i, totalSlots, narrow);
-                return { x: (p.x / 100) * viewport.w, y: (p.y / 100) * viewport.h };
-              })}
-              newPoint={{ x: (newSlot.x / 100) * viewport.w, y: (newSlot.y / 100) * viewport.h }}
-              linked={Math.max(0, arrived - 1)}
-              newLinked={phase === 'finale'}
+              points={elders.map((_, i) => px(posOf(i)))}
+              newPoint={withPeers ? px(posOf(elders.length)) : px(newSlot)}
+              linked={Math.max(0, Math.min(arrived, elders.length) - 1)}
+              newLinked={withPeers ? arrived > elders.length : phase === 'finale'}
+              newInstant={withPeers}
+              newRgb={withPeers ? PEER_RGB : undefined}
               instant={phase === 'finale'}
               reduced={reduced}
             />
+            {/* GM_PEER_CONSTELLATION_20261222 — 올해의 별자리 (은빛·새벽빛) */}
+            {withPeers && (
+              <LineageBeams
+                points={peers.map((_, j) => px(posOf(elders.length + j)))}
+                newPoint={px(newSlot)}
+                linked={Math.max(0, arrived - elders.length - 1)}
+                newLinked={phase === 'finale'}
+                closeLoop={completes && phase === 'finale'}
+                rgb={PEER_RGB}
+                newRgb={PEER_NEW_RGB}
+                instant={phase === 'finale'}
+                reduced={reduced}
+              />
+            )}
+            {/* 올해 별자리의 아직 비어 있는 자리 — 희미한 빈 별자리 */}
+            {withPeers && Array.from({ length: PEER_CONSTELLATION_SIZE - peers.length - 1 }, (_, k) => {
+              const pos = peerPosition(peers.length + 1 + k, narrow);
+              return (
+                <motion.div
+                  key={`socket-${k}`}
+                  style={{ position: 'absolute', left: `${pos.x}%`, top: `${pos.y}%` }}
+                  initial={phase === 'finale' ? false : { opacity: 0 }}
+                  animate={{ opacity: arrived > elders.length || phase === 'finale' ? 1 : 0 }}
+                  transition={{ duration: 1.6, delay: phase === 'finale' ? 0 : 0.6 + k * 0.3 }}
+                  aria-hidden
+                >
+                  <div className={styles.peerSocket} />
+                </motion.div>
+              );
+            })}
+            {withPeers && (
+              <motion.div
+                className={`${styles.peerTitle} ${completes && phase === 'finale' ? styles.peerTitleComplete : ''}`}
+                style={narrow
+                  ? { left: '50%', top: '28%' } // 휴대폰: 올해 별자리 위쪽
+                  : { left: `${PEER_SLOTS_WIDE.reduce((a, b) => a + b.x, 0) / PEER_SLOTS_WIDE.length}%`, top: `${Math.max(...PEER_SLOTS_WIDE.map((q) => q.y)) + 13}%` }}
+                initial={phase === 'finale' ? false : { opacity: 0 }}
+                animate={{ opacity: arrived > elders.length || phase === 'finale' ? 1 : 0 }}
+                transition={{ duration: 1.4 }}
+              >
+                {completes && phase === 'finale' ? (
+                  <motion.span initial={{ opacity: 0, letterSpacing: '0.9em' }} animate={{ opacity: 1, letterSpacing: '0.32em' }} transition={{ delay: PEER_COMPLETE_TITLE_S, duration: 2.2, ease: 'easeOut' }}>
+                    {year} · {PEER_CONSTELLATION_NAME}
+                  </motion.span>
+                ) : (
+                  <span>{year}</span>
+                )}
+              </motion.div>
+            )}
             {/* 별자리 선 (움직임 줄이기 설정일 때의 대체 선 + 새 자리로 향하는 점선) */}
             <svg
               className={styles.constellation}
@@ -656,9 +837,10 @@ function AscensionRun({
               viewBox={`0 0 ${viewport.w} ${viewport.h}`}
               aria-hidden
             >
-              {reduced && lineage.slice(1).map((entry, k) => {
-                const a = slotPosition(k, totalSlots, narrow);
-                const b = slotPosition(k + 1, totalSlots, narrow);
+              {reduced && ordered.slice(1).map((entry, k) => {
+                if (k + 1 === elders.length && !withPeers) return null;
+                const a = posOf(k);
+                const b = posOf(k + 1);
                 return (
                   <motion.line
                     key={`link-${entry.order}`}
@@ -671,8 +853,8 @@ function AscensionRun({
                   />
                 );
               })}
-              {lineage.length > 0 && (() => {
-                const a = slotPosition(lineage.length - 1, totalSlots, narrow);
+              {ordered.length > 0 && (() => {
+                const a = posOf(ordered.length - 1);
                 const line = {
                   x1: (a.x / 100) * viewport.w, y1: (a.y / 100) * viewport.h,
                   x2: (newSlot.x / 100) * viewport.w, y2: (newSlot.y / 100) * viewport.h,
@@ -701,13 +883,14 @@ function AscensionRun({
             </svg>
 
             {/* 선대 그랜드마스터 — 각자 그 시대의 휘장으로 */}
-            {lineage.map((entry, i) => {
-              const pos = slotPosition(i, totalSlots, narrow);
+            {ordered.map((entry, i) => {
+              const pos = posOf(i);
               const here = arrived > i;
+              const isPeer = i >= elders.length;
               return (
                 <motion.div
                   key={`${entry.order}-${entry.name}`}
-                  className={`${styles.legend} ${awakened > i ? styles.legendAwake : ''}`}
+                  className={`${styles.legend} ${isPeer ? styles.legendPeer : ''} ${awakened > i ? styles.legendAwake : ''}`}
                   style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
                   initial={phase === 'finale' ? false : { opacity: 0, scale: 1.9, filter: 'blur(12px)' }}
                   animate={here ? { opacity: 1, scale: 1, filter: 'blur(0px)' } : { opacity: 0, scale: 1.9, filter: 'blur(12px)' }}
@@ -725,7 +908,7 @@ function AscensionRun({
             })}
 
             {/* 새 그랜드마스터의 자리 */}
-            <div className={`${styles.legend} ${styles.legendNew}`} style={{ left: `${newSlot.x}%`, top: `${newSlot.y}%` }}>
+            <div className={`${styles.legend} ${styles.legendNew} ${withPeers ? styles.legendNewPeer : ''}`} style={{ left: `${newSlot.x}%`, top: `${newSlot.y}%` }}>
               {phase === 'finale' ? (
                 <motion.div
                   style={{ position: 'absolute', inset: 0 }}
@@ -957,12 +1140,13 @@ function AscensionRun({
         {phase === 'finale' && (
           <motion.div
             key="finale"
-            className={styles.finale}
+            className={`${styles.finale} ${narrow ? styles.finaleCompact : ''}`}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 1 }}
           >
-            <FinaleHymn wide={viewport.w >= 1260 && viewport.w / viewport.h >= 1.25} ordinalText={ordinalWord(ordinal)} audio={hymnAudio} />
+            <FinaleHymn wide={viewport.w >= 1260 && viewport.w / viewport.h >= 1.25} ordinalText={ordinalWord(ordinal)} audio={hymnAudio}
+              set={hymnSet} startDelayS={completes ? HYMN_START_S + PEER_COMPLETE_HYMN_DELAY_S : HYMN_START_S} low={narrow} />
             <img className={styles.finaleEmblem} src={emblemUrl} alt="" draggable={false} />
             <div className={styles.finaleOrdinal}>{year} · {ordinalWord(ordinal)} 번째 그랜드마스터</div>
             <div className={styles.finaleName}>{name}</div>
@@ -970,7 +1154,9 @@ function AscensionRun({
             <div className={styles.finaleMessage}>
               {isSelf
                 ? <>당신의 이름은 이제 다음 세대가 이어 갈 이름입니다.<br />세계는 당신을 기억합니다.</>
-                : <>오늘 이 순간을 목격한 모두가 이 이름의 증인입니다.<br />다음 별자리의 자리는, 아직 비어 있습니다.</>}
+                : completes
+                  ? <>오늘 이 순간을 목격한 모두가 이 이름의 증인입니다.<br />네 개의 별이 모여, {year}년의 별자리가 완성되었습니다.</>
+                  : <>오늘 이 순간을 목격한 모두가 이 이름의 증인입니다.<br />다음 별자리의 자리는, 아직 비어 있습니다.</>}
             </div>
             <div className={styles.actions}>
               {onOpenRecords && (
@@ -1005,6 +1191,12 @@ interface HymnAudio {
   playVoice: (url: string) => Promise<void>;
 }
 
+/** 찬가 문장 속 '\n'은 화면에서만 줄바꿈 */
+function withBreaks(text: string) {
+  const parts = text.split('\n');
+  return parts.map((part, i) => (i === 0 ? part : <span key={i}><br />{part}</span>));
+}
+
 /** 한 줄 — 아래에서 금빛 안개와 함께 천천히 떠오른다 */
 function HymnLine({ text, shown, final = false, align }: { text: string; shown: boolean; final?: boolean; align: 'left' | 'right' | 'center' }) {
   return (
@@ -1026,8 +1218,8 @@ function HymnLine({ text, shown, final = false, align }: { text: string; shown: 
           transition={{ duration: HYMN_RISE_S + 0.6, times: [0, 0.45, 1], ease: 'easeOut' }}
         />
       )}
-      {shown && <span className={styles.hymnText}>{text}</span>}
-      {!shown && <span className={styles.hymnText} style={{ visibility: 'hidden' }}>{text}</span>}
+      {shown && <span className={styles.hymnText}>{withBreaks(text)}</span>}
+      {!shown && <span className={styles.hymnText} style={{ visibility: 'hidden' }}>{withBreaks(text)}</span>}
     </motion.div>
   );
 }
@@ -1036,7 +1228,7 @@ function HymnLine({ text, shown, final = false, align }: { text: string; shown: 
  * 찬가 진행: 한 줄이 떠오르기 시작하면 그 줄의 내레이션을 틀고,
  * 내레이션이 끝난 뒤(없으면 일정 간격 뒤) 다음 줄을 올린다 → 성우 속도와 항상 맞는다.
  */
-function useHymnSequence(lines: string[], leftCount: number, audio: HymnAudio): number {
+function useHymnSequence(lines: string[], leftCount: number, audio: HymnAudio, startDelayS = HYMN_START_S): number {
   const [revealed, setRevealed] = useState(0);
   const audioRef = useRef(audio);
   audioRef.current = audio;
@@ -1045,7 +1237,7 @@ function useHymnSequence(lines: string[], leftCount: number, audio: HymnAudio): 
     const timers: number[] = [];
     const wait = (ms: number) => new Promise<void>((resolve) => { timers.push(window.setTimeout(resolve, ms)); });
     void (async () => {
-      await wait(HYMN_START_S * 1000);
+      await wait(startDelayS * 1000);
       for (let i = 0; i < lines.length; i++) {
         if (cancelled) return;
         const isFinal = i === lines.length - 1;
@@ -1068,11 +1260,15 @@ function useHymnSequence(lines: string[], leftCount: number, audio: HymnAudio): 
   return revealed;
 }
 
-function FinaleHymn({ wide, ordinalText, audio }: { wide: boolean; ordinalText: string; audio: HymnAudio }) {
-  const left = HYMN_LEFT;
-  const right = HYMN_RIGHT.map((l) => l.replace('{N}', ordinalText));
-  const all = useMemo(() => [...left, ...right], [left, right.join('\n')]); // eslint-disable-line react-hooks/exhaustive-deps
-  const revealed = useHymnSequence(all, left.length, audio);
+function FinaleHymn({ wide, ordinalText, audio, set = HYMN_SETS.sage, startDelayS = HYMN_START_S, low = false }: {
+  wide: boolean; ordinalText: string; audio: HymnAudio; set?: HymnSet; startDelayS?: number;
+  /** 휴대폰에서 올해 별자리가 있을 때: 찬가 띠를 별자리 아래로 */
+  low?: boolean;
+}) {
+  const left = set.left;
+  const right = set.right.map((l) => l.replace('{N}', ordinalText));
+  const all = useMemo(() => [...left, ...right], [left.join('\n'), right.join('\n')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const revealed = useHymnSequence(all, left.length, audio, startDelayS);
 
   if (wide) {
     const rightOpen = revealed > left.length;
@@ -1101,7 +1297,7 @@ function FinaleHymn({ wide, ordinalText, audio }: { wide: boolean; ordinalText: 
   const index = revealed - 1;
   const last = index === all.length - 1;
   return (
-    <div className={styles.hymnBand} aria-live="polite">
+    <div className={`${styles.hymnBand} ${low ? styles.hymnBandLow : ''}`} aria-live="polite">
       <AnimatePresence mode="wait">
         {index >= 0 && (
           <motion.div
@@ -1120,7 +1316,7 @@ function FinaleHymn({ wide, ordinalText, audio }: { wide: boolean; ordinalText: 
               animate={{ opacity: [0, 0.95, 0], y: ['60%', '0%', '-30%'] }}
               transition={{ duration: HYMN_RISE_S + 0.6, times: [0, 0.45, 1], ease: 'easeOut' }}
             />
-            <span className={styles.hymnText}>{all[index]}</span>
+            <span className={styles.hymnText}>{withBreaks(all[index])}</span>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1364,17 +1560,29 @@ const WEAVE_MS = 2600; // 모두 이어진 뒤 계보 전체를 훑는 빛의 �
 const BEAM_GOLD = [255, 210, 128] as const;
 const BEAM_NEW = [255, 238, 200] as const;
 
-function LineageBeams({ points, newPoint, linked, newLinked, instant, reduced }: {
+function LineageBeams({
+  points, newPoint, linked, newLinked, instant, reduced,
+  rgb = BEAM_GOLD, newRgb = BEAM_NEW, newInstant = false, closeLoop = false,
+}: {
   points: Array<{ x: number; y: number }>;
   newPoint: { x: number; y: number };
   linked: number; // 이어진 선대 연결 수 (강림한 사람 수 - 1)
   newLinked: boolean; // 새 그랜드마스터까지 이어졌는가 (피날레)
   instant: boolean; // 처음 그릴 때 이미 이어진 줄기는 뻗어 가는 과정 없이 바로 보인다
   reduced: boolean;
+  /** GM_PEER_CONSTELLATION_20261222 — 줄기 빛깔 / 마지막 연결 빛깔 */
+  rgb?: readonly number[];
+  newRgb?: readonly number[];
+  /** 마지막 연결이 피날레 전에 이미 있던 것이면(선대 → 올해 별자리 다리) 다시 그릴 때 바로 보인다 */
+  newInstant?: boolean;
+  /** 올해 별자리 완성: 마지막 연결 뒤 새 별 → 첫 별로 닫히며 별자리 전체가 빛난다 */
+  closeLoop?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const propsRef = useRef({ points, newPoint, linked, newLinked, instant });
-  propsRef.current = { points, newPoint, linked, newLinked, instant };
+  const propsRef = useRef({ points, newPoint, linked, newLinked, instant, closeLoop });
+  propsRef.current = { points, newPoint, linked, newLinked, instant, closeLoop };
+  const colorRef = useRef({ rgb, newRgb, newInstant });
+  colorRef.current = { rgb, newRgb, newInstant };
 
   useEffect(() => {
     if (reduced) return;
@@ -1400,6 +1608,8 @@ function LineageBeams({ points, newPoint, linked, newLinked, instant, reduced }:
     let newStart = -1;
     let newLanded = false;
     let weaveStart = -1;
+    let closeStart = -1;
+    let closeLanded = -1;
     const sparks: Spark[] = [];
     const circle = (x: number, y: number, r: number) => {
       ctx.beginPath();
@@ -1485,13 +1695,15 @@ function LineageBeams({ points, newPoint, linked, newLinked, instant, reduced }:
 
     let raf = 0;
     const loop = (now: number) => {
-      const { points: pts, newPoint: np, linked: nLinked, newLinked: nNew } = propsRef.current;
+      const { points: pts, newPoint: np, linked: nLinked, newLinked: nNew, closeLoop: nClose } = propsRef.current;
+      const { rgb: cRgb, newRgb: cNew, newInstant: cNewInstant } = colorRef.current;
       const maxLinks = Math.max(0, pts.length - 1);
       while (starts.length < Math.min(nLinked, maxLinks)) {
         starts.push(instantAtMount ? now - 1e6 : now + BEAM_DELAY_MS);
         landed.push(instantAtMount);
       }
-      if (nNew && newStart < 0 && pts.length > 0) newStart = now + 500;
+      if (nNew && newStart < 0 && pts.length > 0) newStart = instantAtMount && cNewInstant ? now - 1e6 : now + 500;
+      if (nClose && closeStart < 0 && newStart > 0) closeStart = newStart + 1700;
       if (weaveStart < 0 && maxLinks > 0 && starts.length === maxLinks) {
         weaveStart = instantAtMount ? -1e9 : starts[maxLinks - 1] + BEAM_GROW_MS + 350;
       }
@@ -1512,7 +1724,7 @@ function LineageBeams({ points, newPoint, linked, newLinked, instant, reduced }:
         const grow = el >= 1 ? 1 : 1 - Math.pow(1 - el, 3);
         if (el >= 1 && !landed[k]) {
           landed[k] = true;
-          burst(b.x, b.y, BEAM_GOLD, 26, scale);
+          burst(b.x, b.y, cRgb, 26, scale);
         }
         // 물결이 이 줄기를 지날 때 잠시 더 밝게
         let boost = 1;
@@ -1520,7 +1732,7 @@ function LineageBeams({ points, newPoint, linked, newLinked, instant, reduced }:
           const center = (k + 0.5) / maxLinks;
           boost += 0.9 * Math.exp(-Math.pow((wave * 1.15 - 0.075 - center) * maxLinks * 1.4, 2));
         }
-        drawBeam(a, b, grow, BEAM_GOLD, boost, k, now, scale);
+        drawBeam(a, b, grow, cRgb, boost, k, now, scale);
       });
       if (wave >= 0 && maxLinks > 0) {
         const pos = Math.min(0.9999, Math.max(0, wave * 1.15 - 0.075)) * maxLinks;
@@ -1529,7 +1741,7 @@ function LineageBeams({ points, newPoint, linked, newLinked, instant, reduced }:
         const b = pts[k + 1];
         if (a && b) {
           const f = pos - k;
-          glow(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 46 * scale, BEAM_GOLD, 0.8 * Math.sin(Math.PI * wave));
+          glow(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 46 * scale, cRgb, 0.8 * Math.sin(Math.PI * wave));
         }
       }
       if (newStart > 0 && pts.length > 0) {
@@ -1537,8 +1749,40 @@ function LineageBeams({ points, newPoint, linked, newLinked, instant, reduced }:
         if (el > 0) {
           const grow = el >= 1 ? 1 : 1 - Math.pow(1 - el, 3);
           const a = pts[pts.length - 1];
-          if (el >= 1 && !newLanded) { newLanded = true; burst(np.x, np.y, BEAM_NEW, 48, scale); }
-          drawBeam(a, np, grow, BEAM_NEW, 1.35, 9, now, scale);
+          if (el >= 1 && !newLanded) { newLanded = true; if (!(instantAtMount && cNewInstant)) burst(np.x, np.y, cNew, 48, scale); }
+          drawBeam(a, np, grow, cNew, 1.35, 9, now, scale);
+        }
+      }
+      // 별자리 완성: 새 별 → 첫 별로 닫히는 빛, 닿는 순간 모든 별이 함께 빛난다
+      if (closeStart > 0 && pts.length > 0) {
+        const el = (now - closeStart) / 1300;
+        if (el > 0) {
+          const grow = el >= 1 ? 1 : 1 - Math.pow(1 - el, 3);
+          const first = pts[0];
+          if (el >= 1 && closeLanded < 0) {
+            closeLanded = now;
+            [...pts, np].forEach((q) => burst(q.x, q.y, cNew, 40, scale));
+          }
+          drawBeam(np, first, grow, cNew, 1.35, 11, now, scale);
+        }
+        if (closeLanded > 0) {
+          const since = (now - closeLanded) / 1000;
+          const all = [...pts, np];
+          // 별자리 안쪽을 은은하게 채우는 빛
+          const cx = all.reduce((sum, q) => sum + q.x, 0) / all.length;
+          const cy = all.reduce((sum, q) => sum + q.y, 0) / all.length;
+          const radius = Math.max(...all.map((q) => Math.hypot(q.x - cx, q.y - cy))) * 1.25;
+          const swell = Math.min(1, since / 1.2) * (0.75 + 0.25 * Math.sin(now / 900));
+          glow(cx, cy, radius, cNew, 0.16 * swell);
+          // 처음 한 번 퍼지는 빛의 고리
+          if (since < 2.4) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius * (0.3 + since * 0.55), 0, Math.PI * 2);
+            ctx.lineWidth = 2.2 * scale;
+            ctx.strokeStyle = rgba(cNew, 0.55 * (1 - since / 2.4));
+            ctx.stroke();
+          }
+          all.forEach((q, n) => glow(q.x, q.y, 40 * scale, cNew, (0.45 + 0.2 * Math.sin(now / 700 + n)) * Math.min(1, since)));
         }
       }
 

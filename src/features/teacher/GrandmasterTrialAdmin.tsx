@@ -22,8 +22,8 @@ import {
   type TeacherGmTrial,
 } from '@/lib/rpc/grandmaster_trial_rpc';
 // GM_ASCENSION_CINEMATIC_20261221 — 전직 공통 연출 미리보기
-import type { GmAscensionPayload } from '@/lib/rpc/grandmaster_trial_rpc';
-import { GrandmasterAscension, type GmAscensionPerspective } from '@/features/grandmaster/GrandmasterAscension';
+import type { GmAscensionPayload, GmAscensionVoice } from '@/lib/rpc/grandmaster_trial_rpc';
+import { GrandmasterAscension, GM_ASCENSION_VOICES, type GmAscensionPerspective } from '@/features/grandmaster/GrandmasterAscension';
 import { grandmasterBroadcastUrl } from '@/features/grandmaster/GrandmasterBroadcastPage'; // GM_ASCENSION_BROADCAST_WINDOW_20261222
 
 const SET_NUMBERS = Array.from({ length: 14 }, (_, i) => i + 1);
@@ -250,6 +250,8 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
           </button>
         )}
       </div>
+      {/* GM_ASCENSION_VOICE_20261222 — 찬가 목소리 버전 */}
+      <GmVoicePicker trialId={trial.trial_id} />
 
       {/* GM_MANUAL_PROMOTION_20261221 — 전직 실행 */}
       {readyToPromote && (
@@ -593,6 +595,55 @@ function EventLog({ trial, busy, onVoid, onPassApex }: {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// =====================================================================
+// GM_ASCENSION_VOICE_20261222 — 찬가 목소리 버전 고르기 (학생마다)
+//  고르지 않으면 전직 순서대로: 7번째 중후한 남성 → 8번째 젊은 기사왕 → 9번째 여신 → 10번째 자애로운 여성
+// =====================================================================
+function GmVoicePicker({ trialId }: { trialId: number }) {
+  const queryClient = useQueryClient();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const query = useQuery({
+    queryKey: ['gm-ascension-voice', trialId],
+    queryFn: () => grandmasterTrialRpc.teacherPreviewAscension(supabase, trialId),
+    staleTime: 30_000,
+  });
+  const current = query.data?.voice ?? null;
+  const chosen = query.data?.voice_chosen ?? false;
+  const choose = async (value: string) => {
+    setSaving(true);
+    setError(null);
+    try {
+      await grandmasterTrialRpc.setAscensionVoice(supabase, trialId, value === 'auto' ? null : (value as GmAscensionVoice));
+      await queryClient.invalidateQueries({ queryKey: ['gm-ascension-voice', trialId] });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="font-black text-gold">🎙 찬가 목소리</span>
+      <select
+        className="rounded-md border border-gold/50 bg-black/40 px-2 py-1 text-sm font-bold text-text-primary disabled:opacity-40"
+        disabled={saving || query.isLoading}
+        value={chosen && current ? current : 'auto'}
+        onChange={(e) => { void choose(e.target.value); }}
+      >
+        <option value="auto">
+          순서대로 자동{!chosen && current ? ` (지금: ${GM_ASCENSION_VOICES.find((v) => v.id === current)?.label ?? current})` : ''}
+        </option>
+        {GM_ASCENSION_VOICES.map((v) => (
+          <option key={v.id} value={v.id}>{v.label}</option>
+        ))}
+      </select>
+      <span className="text-2xs font-bold text-text-primary">목소리마다 찬가 문구도 조금씩 다릅니다. 고른 뒤 미리보기로 확인하세요.</span>
+      {error && <span className="text-2xs font-bold text-red-300">저장 실패: {error}</span>}
     </div>
   );
 }

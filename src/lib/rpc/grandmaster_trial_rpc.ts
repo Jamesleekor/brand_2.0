@@ -106,7 +106,15 @@ export interface GmAscensionPayload {
   inscription: { name: string | null; condition: string | null; origin_quote: string | null } | null;
   /** 이 학생보다 앞선 그랜드마스터 계보 */
   lineage: GmAscensionLineageEntry[];
+  /** GM_ASCENSION_VOICE_20261222 — 찬가 목소리 버전 (교사가 고르지 않으면 순서대로 기본값) */
+  voice?: GmAscensionVoice;
+  voice_chosen?: boolean;
+  /** 학년도 (같은 해의 그랜드마스터 = 동시대 별) */
+  year?: number;
 }
+
+/** 찬가 목소리 버전: 중후한 남성 · 젊은 기사왕 · 여신 · 자애로운 여성 */
+export type GmAscensionVoice = 'sage' | 'knight' | 'goddess' | 'mercy';
 
 async function call<T>(supabase: SupabaseClient, fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args ?? {});
@@ -149,4 +157,7 @@ export const grandmasterTrialRpc = {
     call<null>(supabase, 'student_mark_gm_ascension_seen', { p_trial_id: trialId }),
   seenAscensionTrials: (supabase: SupabaseClient) =>
     call<number[] | null>(supabase, 'student_gm_ascension_seen_trials', {}),
+  // GM_ASCENSION_VOICE_20261222 — 교사가 학생별 찬가 목소리 버전 선택 (null = 순서대로 기본값)
+  setAscensionVoice: (supabase: SupabaseClient, trialId: number, voice: GmAscensionVoice | null) =>
+    call<{ ok: boolean; trial_id: number; voice: GmAscensionVoice | null }>(supabase, 'teacher_set_gm_ascension_voice', { p_trial_id: trialId, p_voice: voice }),
 };
