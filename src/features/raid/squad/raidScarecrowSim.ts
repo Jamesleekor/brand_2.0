@@ -63,6 +63,23 @@ export function simulateScarecrow(input: ScarecrowInput): ScarecrowResult {
     let add = Number(pv.static_add) || 0;
     if (hpRatio <= 0.3 && pv.low_hp > 0) { add += pv.low_hp; mark('low', t, '마무리 일격 (체력 30% 아래)'); }
     if (t < 30) add += (pv.front30 || 0) + (pv.early30 || 0);
+    // RAID_PASSIVE_GROW_20261222 — 선봉의 기세·차오르는 노래(60초 동안 차오름) + 초고가 시그니처(성장형)
+    add += (pv.ramp60 || 0) * Math.min(1, t / 60);
+    let critExtra = 0;
+    for (const g of pv.grow ?? []) {
+      const amt = Number(g.amt) || 0;
+      const step = Math.max(1, Number(g.step) || 1);
+      const steps = Math.max(1, Number(g.steps) || 1);
+      let k = 0;
+      if (g.mode === 'TIME_STEP') k = Math.min(1, Math.floor(t / step) / steps);
+      else if (g.mode === 'BARRIER_LOSS') k = Math.min(1, Math.floor(Math.max(0, 1 - barrier) * 10 + 1e-6) / steps);
+      else if (g.mode === 'COMPOUND') k = Math.min(Number(g.cap ?? 1), Math.pow(1 + (Number(g.rate) || 0), Math.floor(t / step)) - 1);
+      else if (g.mode === 'BOSS_HP') k = Math.min(1, Math.floor(Math.max(0, 1 - hpRatio) * 10 + 1e-6) / steps);
+      else if (g.mode === 'DELAY') k = t >= (Number(g.at) || 90) ? 1 : 0;
+      add += amt * k;
+      if (g.crit_bp != null && Math.floor(t / step) >= steps) critExtra += Number(g.crit_bp) || 0;
+    }
+    if (critExtra > 0) mark('transform', t, '마르셀라 변신 완료');
     if (t >= 24 && t % 24 < 8) add += pv.drum || 0;
     if (barrier <= 0.5 && pv.rafinea > 0) { add += pv.rafinea; mark('raf', t, '라피네아 해방'); }
     if (barrier < 0.6 && pv.lucifera > 0) { add += pv.lucifera; mark('wing', t, '루시페라 날개'); }
@@ -79,9 +96,9 @@ export function simulateScarecrow(input: ScarecrowInput): ScarecrowResult {
       const stacks = Math.min(10, Math.floor(tapNo / 60));
       const mult = (F + add + stacks * (pv.stack || 0) + Math.min(1000, petals) * (pv.petal || 0)) / F * (1 + vuln + charmVuln);
       const bloomed = Boolean(pv.bloom) && petals >= 1000;
-      const p = bloomed ? 1 : Math.min(1, (input.critBp + (pv.crit_bp || 0)) / 10000);
+      const p = bloomed ? 1 : Math.min(1, (input.critBp + (pv.crit_bp || 0) + critExtra) / 10000);
       const critFactor = (1 - p) + p * input.critMultiplier * (1 + (pv.crit_dmg || 0));
-      dealt += base * mult * critFactor * (1 + (pv.combo || 0) / 25);
+      dealt += base * mult * critFactor * (1 + (pv.combo || 0) / Math.max(1, Number(pv.combo_every) || 25));
       if (pv.bloom && petals < 1000) {
         petals = Math.min(1000, petals + 2 + 3 * p);
         if (petals >= 1000) mark('bloom', t, '엘리제아 만개');

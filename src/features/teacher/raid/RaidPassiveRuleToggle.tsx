@@ -43,7 +43,7 @@ export default function RaidPassiveRuleToggle({ raidId, raidStatus, metadata, on
               : <span className="ml-1 rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-text-secondary">꺼짐</span>}
           </h3>
           <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] leading-relaxed text-text-secondary">
-            <li>스쿼드에 배치된 편린(직접 + 자동 채움)의 패시브가 전투에 적용됩니다. 쉬는 편린은 적용되지 않습니다.</li>
+            <li>스쿼드에 직접 배치한 편린의 패시브가 전투에 적용됩니다. 쉬는 편린은 적용되지 않습니다.</li>
             <li>🌐 반 전체 효과는 반 전체에서 같은 이름 중 가장 센 것 1개만 적용됩니다.</li>
             <li>전투 시작 순간의 편성으로 고정됩니다. 끄면 지금과 똑같이 계산됩니다.</li>
           </ul>

@@ -67,7 +67,7 @@ export interface SquadPreview {
   oldTapBase: number;
 }
 
-/** 서버와 같은 순서: 1) 저장한 칸(스쿼드당 최대 5명) 2) 5명이 될 때까지 빈 칸을 가운데부터, 남은 편린 중 공명력(속성 무시) 높은 순 */
+/** 서버와 같은 순서: 1) 저장한 칸(스쿼드당 최대 5명) 2) (rules.auto_fill 이 true일 때만) 5명이 될 때까지 빈 칸을 가운데부터, 남은 편린 중 공명력(속성 무시) 높은 순 */
 export function computeSquadPreview(
   characters: RaidSquadCharacter[],
   draft: SquadDraft,
@@ -91,9 +91,11 @@ export function computeSquadPreview(
     }
     return { squadNo: index + 1, unlocked: unlocked[index], members, power: 0 };
   });
+  // SQUAD_NO_AUTOFILL_20261222 — 서버와 같이, 빈 칸 자동 채우기는 rules.auto_fill 이 true일 때만
+  const autoFill = rules.auto_fill === true;
   for (const squad of squads) {
     if (!squad.unlocked) continue;
-    for (const slot of SQUAD_FILL_ORDER) {
+    for (const slot of autoFill ? SQUAD_FILL_ORDER : []) {
       if (squad.members.length >= SQUAD_SIZE) break;
       if (squad.members.some((m) => m.slot === slot)) continue;
       const next = byPower.find((c) => !used.has(c.character_id));

@@ -17,6 +17,8 @@ export interface RaidSquadRules {
   disadv_scale?: number;
   bench_bonus_per?: number;
   bench_bonus_cap?: number;
+  /** SQUAD_NO_AUTOFILL_20261222 — true일 때만 빈 칸을 공명력 순으로 자동 채움(기본: 채우지 않음) */
+  auto_fill?: boolean;
 }
 
 export interface RaidSquadCharacter {

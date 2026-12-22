@@ -28,6 +28,26 @@ export interface RaidScarecrowProfile {
   elem: Record<string, number>;
   class: { k: string; v: number }[];
   chars: number[];
+  /** RAID_PASSIVE_GROW_20261222 — 선봉의 기세·차오르는 노래: 0초→60초 동안 차오르는 값 */
+  ramp60?: number;
+  /** RAID_PASSIVE_GROW_20261222 — 초고가 편린 시그니처(시간·방벽·보스 체력에 따라 자라는 값) */
+  grow?: RaidScarecrowGrow[];
+  /** RAID_PASSIVE_GROW_20261222 — 연격이 터지는 공격 횟수 간격(기본 25) */
+  combo_every?: number;
+}
+
+/** 시그니처 성장 항목 (서버 raid_passive_v1_batch 와 같은 규칙) */
+export interface RaidScarecrowGrow {
+  mode: 'TIME_STEP' | 'BARRIER_LOSS' | 'COMPOUND' | 'BOSS_HP' | 'DELAY';
+  key?: string;
+  /** 최대치일 때 더해지는 공명력(보유 보너스 포함) */
+  amt: number;
+  step?: number;
+  steps?: number;
+  rate?: number;
+  cap?: number;
+  at?: number;
+  crit_bp?: number;
 }
 
 export interface RaidScarecrowResponse {

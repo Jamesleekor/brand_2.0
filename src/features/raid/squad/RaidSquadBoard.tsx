@@ -331,7 +331,7 @@ export default function RaidSquadBoard({
     setPicker(false);
   };
 
-  /** 빈 칸을 공명력 순으로 채운다(속성 무시 — 전투 시작 때 자동으로 채워지는 방식과 같다) */
+  /** 빈 칸을 공명력 순으로 채운다(속성 무시). 학생이 직접 누를 때만 — 전투 시작 때 자동으로 채우지는 않는다(SQUAD_NO_AUTOFILL_20261222) */
   const fillByPower = () => {
     const next = copy();
     const used = new Set(next.flat().filter((id): id is number => id != null));
@@ -706,7 +706,7 @@ export default function RaidSquadBoard({
                 <div className="rounded-lg border border-white/10 bg-black/25 p-3">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-[11px] font-black text-yellow-100">SQUAD {cur + 1} 공격력</span>
-                    <span className="text-[11px] text-slate-400">직접 {placedHere}/5명 · 자동 {squadView.members.length - placedHere}명</span>
+                    <span className={`text-[11px] ${placedHere === 0 ? 'font-bold text-amber-300' : 'text-slate-400'}`}>{placedHere}/5명 배치{placedHere === 0 ? ' · 비어 있으면 출전하지 않아요' : ''}</span>
                   </div>
                   <div className="font-mono text-2xl font-black text-emerald-200">{formatPower(squadView.power)}</div>
                   <div className="mt-1 text-[11px] text-cyan-100">{selHint}</div>

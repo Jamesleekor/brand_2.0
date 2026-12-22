@@ -38,7 +38,7 @@ export default function RaidSquadRuleToggle({ raidId, raidStatus, metadata, onSa
             <li>학생 공격력 = 출전 스쿼드(최대 3개 × 5명) 편린 공명력 × 편린별 속성 배율(유리 1.30 / 중립 1.00 / 불리 0.85) × 보유 편린 보너스(쉬는 편린 1명당 +1.5%, 최대 60%)</li>
             <li>데미지 계수는 자동으로 2배로 계산됩니다(화면의 계수 0.02 → 실제 0.04). 계수 칸은 그대로 두세요.</li>
             <li>치명타율과 공명 방벽은 지금처럼 전체 보유 편린 기준입니다.</li>
-            <li>전투 시작 순간 각 학생의 편성이 고정됩니다. 비운 칸은 공명력 순으로 자동으로 채워집니다.</li>
+            <li>전투 시작 순간 각 학생의 편성이 고정됩니다. 학생이 직접 놓은 편린만 출전하고, 비운 칸은 채워지지 않습니다.</li>
           </ul>
           {!editable && <p className="mt-1 text-[12px] font-bold text-warning">시작한 레이드는 바꿀 수 없습니다.</p>}
           {error && <p role="alert" className="mt-1 text-[12px] font-bold text-danger">{error}</p>}
