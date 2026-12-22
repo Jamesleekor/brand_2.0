@@ -69,6 +69,7 @@ import WatchtowerAdmin from '@/features/watchtower/WatchtowerAdmin'; // WATCHTOW
 import AssetArrearsAdmin from '@/features/teacher/AssetArrearsAdmin';
 import AuctionAdmin from '@/features/teacher/AuctionAdmin';
 import AuctionBroadcastPage from '@/features/auction/AuctionBroadcastPage';
+import GrandmasterBroadcastPage from '@/features/grandmaster/GrandmasterBroadcastPage'; // GM_ASCENSION_BROADCAST_WINDOW_20261222
 import AnalyticsPage from '@/features/teacher/AnalyticsPage';
 import MvpFoundationAdmin from '@/features/teacher/MvpFoundationAdmin';
 import LoginHistoryAdmin from '@/features/teacher/LoginHistoryAdmin';
@@ -301,6 +302,8 @@ export default function App() {
         <Route path="/teacher/raid" element={<RaidControlPage />} />
         <Route path="/teacher/raid/analytics" element={<RaidBalanceLabPage />} />
         <Route path="/teacher/raid/:raidId/broadcast" element={<RaidBroadcastPage />} />
+        {/* GM_ASCENSION_BROADCAST_WINDOW_20261222: 그랜드마스터 전직 연출 중계 창 */}
+        <Route path="/teacher/grandmaster/:trialId/screen" element={<GrandmasterBroadcastPage />} />
         <Route path="/teacher/analytics" element={<AnalyticsPage />} />
         <Route path="/teacher/mvp-foundation" element={<MvpFoundationAdmin />} />
         <Route path="/teacher/login-history" element={<LoginHistoryAdmin />} />

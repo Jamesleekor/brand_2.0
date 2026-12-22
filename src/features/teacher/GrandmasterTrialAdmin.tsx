@@ -24,6 +24,7 @@ import {
 // GM_ASCENSION_CINEMATIC_20261221 — 전직 공통 연출 미리보기
 import type { GmAscensionPayload } from '@/lib/rpc/grandmaster_trial_rpc';
 import { GrandmasterAscension, type GmAscensionPerspective } from '@/features/grandmaster/GrandmasterAscension';
+import { grandmasterBroadcastUrl } from '@/features/grandmaster/GrandmasterBroadcastPage'; // GM_ASCENSION_BROADCAST_WINDOW_20261222
 
 const SET_NUMBERS = Array.from({ length: 14 }, (_, i) => i + 1);
 const GRADES: GmAchievementGrade[] = ['희귀', '유니크', '에픽', '초월', '유일', '히든'];
@@ -165,23 +166,28 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
   // GM_MANUAL_PROMOTION_20261221 — 세 시련 통과 후 교사가 [전직 실행]을 눌러야 전직한다
   const readyToPromote = inProgress && !!(trial.memory_passed_at && trial.inscription_passed_at && trial.apex_passed_at);
   const [executing, setExecuting] = useState(false);
-  const [liveShow, setLiveShow] = useState<GmAscensionPayload | null>(null);
   const executePromotion = async () => {
     if (!window.confirm(
       `${trial.student_name} 학생을 그랜드마스터로 전직시킵니다.\n\n`
       + '누르는 즉시 반 전체 학생 화면에 전직 연출이 나가고, 우편·업적이 지급됩니다. 되돌릴 수 없습니다.\n\n'
       + '지금 전직을 실행할까요?',
     )) return;
+    // GM_ASCENSION_BROADCAST_WINDOW_20261222 — 교실 TV용 연출은 '새 창(중계 창)'으로 띄운다 (운영 패널이 학생에게 보이지 않게)
+    // 브라우저 팝업 차단을 피하려고 서버 응답 전에 창을 먼저 연다 → 중계 창이 전직 확정을 기다렸다가 연출을 띄운다
+    const screenWin = window.open(grandmasterBroadcastUrl(trial.trial_id, true), `brand-gm-ascension-${trial.trial_id}`, 'popup=yes,width=1280,height=720');
     setExecuting(true);
     setMessage(null);
     try {
       await grandmasterTrialRpc.executePromotion(supabase, trial.trial_id);
-      setMessage({ kind: 'ok', text: `${trial.student_name} 학생이 그랜드마스터로 전직했습니다. 지금 반 전체 화면에 연출이 나갑니다.` });
+      setMessage({
+        kind: 'ok',
+        text: screenWin
+          ? `${trial.student_name} 학생이 그랜드마스터로 전직했습니다. 새로 열린 중계 창을 교실 TV로 옮기고 F11(전체 화면) → [목격하기]를 눌러 주세요.`
+          : `${trial.student_name} 학생이 그랜드마스터로 전직했습니다. 브라우저가 새 창을 막았습니다 — 주소창 오른쪽의 팝업 차단 표시에서 '항상 허용'을 고른 뒤 [📺 중계 창 열기]를 눌러 주세요.`,
+      });
       await queryClient.invalidateQueries({ queryKey: ['teacher-gm-trials'] });
-      // 선생님 화면(교실 TV)에서도 같은 연출을 바로 상영
-      const payload = await grandmasterTrialRpc.teacherPreviewAscension(supabase, trial.trial_id).catch(() => null);
-      if (payload) setLiveShow(payload);
     } catch (e) {
+      screenWin?.close();
       setMessage({ kind: 'error', text: `전직 실행 실패: ${(e as Error).message}` });
     } finally {
       setExecuting(false);
@@ -235,6 +241,14 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
             ? '학생들이 본 연출과 같은 화면입니다.'
             : '전직하는 순간 반 전체 화면에 나갈 연출입니다. 미리보기는 학생에게 보이지 않습니다.'}
         </span>
+        {/* GM_ASCENSION_BROADCAST_WINDOW_20261222 — 전직 후 중계 창을 다시 열 때 */}
+        {trial.status === 'PASSED' && (
+          <button type="button"
+            onClick={() => { window.open(grandmasterBroadcastUrl(trial.trial_id), `brand-gm-ascension-${trial.trial_id}`, 'popup=yes,width=1280,height=720'); }}
+            className="rounded-md border border-gold/70 bg-black/30 px-3 py-1.5 text-sm font-black text-gold">
+            📺 중계 창 열기
+          </button>
+        )}
       </div>
 
       {/* GM_MANUAL_PROMOTION_20261221 — 전직 실행 */}
@@ -242,7 +256,7 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
         <div className="space-y-2 rounded-card-md border border-gold bg-gradient-to-r from-gold/25 via-gold/10 to-gold/25 p-3">
           <div className="text-base font-black text-white">세 개의 시련을 모두 통과했습니다 — 전직 대기 중</div>
           <div className="text-xs font-bold text-text-primary">
-            [전직 실행]을 누르는 순간 전직이 확정되고, 반 전체 학생 화면에 전직 연출이 나갑니다. 이 화면에서도 같은 연출이 바로 재생되니 교실 TV에 띄워 두세요.
+            [전직 실행]을 누르는 순간 전직이 확정되고, 반 전체 학생 화면에 전직 연출이 나갑니다. 교실 TV용 연출은 새 창(중계 창)으로 열리니, 그 창을 TV로 옮기고 F11(전체 화면)을 누르세요. 이 운영 패널은 TV에 나가지 않습니다.
             누르기 전에 [🌌 전직 연출 미리보기]로 한 번 확인하세요. (전직 대기 중에는 12월 31일 마감이 지나도 실패 처리되지 않습니다.)
           </div>
           <button type="button" disabled={executing || busy} onClick={() => { void executePromotion(); }}
@@ -309,14 +323,6 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
           () => grandmasterTrialRpc.correct(supabase, trial.trial_id, 'PASS_APEX', reason),
           () => '정점의 시련을 통과 처리했습니다.')}
       />
-
-      {liveShow && (
-        <GrandmasterAscension
-          payload={liveShow}
-          perspective="witness"
-          onClose={() => setLiveShow(null)}
-        />
-      )}
 
       {preview && (
         <GrandmasterAscension

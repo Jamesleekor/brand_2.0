@@ -7,7 +7,8 @@
 //  · 그 순간 접속 중인 학생 → 실시간으로 바로 띄움
 //  · 나중에 접속하는 학생 → 알림이 살아 있는 동안(72시간) 처음 접속할 때 1번 띄움
 //  · 레이드·실시간 경매·아케이드·도구함 실시간 활동 중에는 기다렸다가, 그 화면을 벗어나면 띄움
-// 본 기록은 기기(브라우저)별로 저장된다.
+// 본 기록: '건너뛰기'를 누르거나 피날레까지 보거나 닫으면 DB에 남긴다 → 다른 기기·새로고침에도 다시 안 뜬다
+//          (GM_ASCENSION_SEEN_20261222 · 기기 저장소에도 함께 남겨 DB 응답 전에도 막는다)
 // =====================================================================
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -53,13 +54,14 @@ export function GrandmasterAscensionHost() {
   const [queue, setQueue] = useState<QueuedAscension[]>([]);
   const [current, setCurrent] = useState<{ item: QueuedAscension; payload: GmAscensionPayload } | null>(null);
   const loadingRef = useRef(false);
+  const seenTrialsRef = useRef<Set<number>>(new Set()); // DB에 '본 것'으로 기록된 시련 id
 
   const enqueue = useCallback((items: QueuedAscension[]) => {
     if (!studentId) return;
     setQueue((prev) => {
       const next = [...prev];
       for (const item of items) {
-        if (!item.trialId || hasSeen(studentId, item.alertId)) continue;
+        if (!item.trialId || hasSeen(studentId, item.alertId) || seenTrialsRef.current.has(item.trialId)) continue;
         if (next.some((q) => q.alertId === item.alertId)) continue;
         next.push(item);
       }
@@ -72,6 +74,12 @@ export function GrandmasterAscensionHost() {
     if (!studentId || !classroomId) return;
     let cancelled = false;
     void (async () => {
+      // DB에 남은 '본 기록'을 먼저 읽는다 (실패해도 기기 저장소 기록으로 계속)
+      try {
+        const seen = await grandmasterTrialRpc.seenAscensionTrials(supabase);
+        (seen ?? []).forEach((id) => seenTrialsRef.current.add(Number(id)));
+      } catch { /* 무시 */ }
+      if (cancelled) return;
       const { data, error } = await supabase
         .from('global_alerts')
         .select('id, related_source_id, expires_at, emoji')
@@ -132,8 +140,15 @@ export function GrandmasterAscensionHost() {
 
   if (!current || !studentId) return null;
 
-  const finish = () => {
+  // 본 것으로 기록 — 기기 저장소 + DB (건너뛰기·피날레 도달·닫기 때)
+  const recordSeen = () => {
     markSeen(studentId, current.item.alertId);
+    seenTrialsRef.current.add(current.item.trialId);
+    void grandmasterTrialRpc.markAscensionSeen(supabase, current.item.trialId).catch(() => { /* 다음 기회에 다시 기록 */ });
+  };
+
+  const finish = () => {
+    recordSeen();
     setQueue((prev) => prev.filter((q) => q.alertId !== current.item.alertId));
     setCurrent(null);
   };
@@ -144,6 +159,7 @@ export function GrandmasterAscensionHost() {
       perspective={current.payload.student_id === studentId ? 'self' : 'witness'}
       onClose={finish}
       onOpenRecords={() => { finish(); navigate('/records'); }}
+      onDismissed={recordSeen}
     />
   );
 }

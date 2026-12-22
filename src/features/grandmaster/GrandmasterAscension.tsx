@@ -206,6 +206,8 @@ interface GrandmasterAscensionProps {
   onClose: () => void;
   onOpenRecords?: () => void;
   onPerspectiveChange?: (next: GmAscensionPerspective) => void;
+  /** GM_ASCENSION_SEEN_20261222 — '건너뛰기'를 누르거나 피날레까지 본 순간 한 번 호출 (학생 화면: 다시 안 뜨게 기록) */
+  onDismissed?: () => void;
 }
 
 export function GrandmasterAscension(props: GrandmasterAscensionProps) {
@@ -215,11 +217,23 @@ export function GrandmasterAscension(props: GrandmasterAscensionProps) {
 }
 
 function AscensionRun({
-  payload, perspective, preview = false, onClose, onOpenRecords, onPerspectiveChange, onReplay,
+  payload, perspective, preview = false, onClose, onOpenRecords, onPerspectiveChange, onReplay, onDismissed,
 }: GrandmasterAscensionProps & { onReplay: () => void }) {
+  // GM_ASCENSION_SEEN_20261222 — '본 것' 기록은 한 번만
+  const dismissedRef = useRef(false);
+  const dismissOnce = () => {
+    if (dismissedRef.current) return;
+    dismissedRef.current = true;
+    onDismissed?.();
+  };
   const reduced = usePrefersReducedMotion();
   const viewport = useViewportSize();
   const [phase, setPhase] = useState<Phase>('gate');
+  // 피날레까지 왔으면 본 것으로 기록 (GM_ASCENSION_SEEN_20261222)
+  useEffect(() => {
+    if (phase === 'finale') dismissOnce();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
   const [trialStep, setTrialStep] = useState(-1); // 화면에 보이는 시련 카드 (0~2)
   const [launched, setLaunched] = useState(0); // 출발한 시련의 빛 수
   const [charge, setCharge] = useState(0); // 빈자리에 모인 빛 (0~3)
@@ -507,6 +521,7 @@ function AscensionRun({
   };
 
   const skipToEnd = () => {
+    dismissOnce(); // 건너뛰기 = 본 것으로 기록 → 다음부터 다시 뜨지 않는다
     // 피날레 직전까지의 상태를 한 번에 맞추고, 음악도 피날레 위치로 옮긴다
     cuesRef.current.forEach((cue) => { if (cue.t < CUE.finale) cue.done = true; });
     setCaption(null);

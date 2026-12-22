@@ -144,4 +144,9 @@ export const grandmasterTrialRpc = {
   // GM_MANUAL_PROMOTION_20261221 — 세 시련 통과 후 교사가 전직 실행
   executePromotion: (supabase: SupabaseClient, trialId: number) =>
     call<{ ok: boolean; trial_id: number; promoted_at: string }>(supabase, 'teacher_execute_gm_promotion', { p_trial_id: trialId }),
+  // GM_ASCENSION_SEEN_20261222 — 학생이 전직 연출을 '본 것'으로 DB에 기록 (건너뛰기·끝까지 보기·닫기)
+  markAscensionSeen: (supabase: SupabaseClient, trialId: number) =>
+    call<null>(supabase, 'student_mark_gm_ascension_seen', { p_trial_id: trialId }),
+  seenAscensionTrials: (supabase: SupabaseClient) =>
+    call<number[] | null>(supabase, 'student_gm_ascension_seen_trials', {}),
 };
