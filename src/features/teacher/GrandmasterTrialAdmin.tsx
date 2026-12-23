@@ -23,7 +23,7 @@ import {
 } from '@/lib/rpc/grandmaster_trial_rpc';
 // GM_ASCENSION_CINEMATIC_20261221 — 전직 공통 연출 미리보기
 import type { GmAscensionPayload, GmAscensionVoice } from '@/lib/rpc/grandmaster_trial_rpc';
-import { GrandmasterAscension, GM_ASCENSION_VOICES, type GmAscensionPerspective } from '@/features/grandmaster/GrandmasterAscension';
+import { GrandmasterAscension, GM_ASCENSION_VOICES, defaultVoiceForOrdinal, type GmAscensionPerspective } from '@/features/grandmaster/GrandmasterAscension';
 import { grandmasterBroadcastUrl } from '@/features/grandmaster/GrandmasterBroadcastPage'; // GM_ASCENSION_BROADCAST_WINDOW_20261222
 
 const SET_NUMBERS = Array.from({ length: 14 }, (_, i) => i + 1);
@@ -141,11 +141,14 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
   // GM_ASCENSION_CINEMATIC_20261221 — 전직 연출 미리보기 (학생 화면에는 나가지 않음)
   const [preview, setPreview] = useState<{ payload: GmAscensionPayload; perspective: GmAscensionPerspective } | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  // GM_ASCENSION_VOICE_20261223 — 미리보기 회차 (0 = 실제 순서). 8·9·10번째 연출을 전직 전에 미리 볼 수 있다
+  const [previewOrdinal, setPreviewOrdinal] = useState(0);
   const openPreview = async (inscriptionOverride: GmInscription | null) => {
     setPreviewLoading(true);
     try {
-      const payload = await grandmasterTrialRpc.teacherPreviewAscension(supabase, trial.trial_id);
-      if (!payload) throw new Error('미리보기 데이터를 찾지 못했습니다.');
+      const raw = await grandmasterTrialRpc.teacherPreviewAscension(supabase, trial.trial_id);
+      if (!raw) throw new Error('미리보기 데이터를 찾지 못했습니다.');
+      const payload = previewOrdinal > 0 ? simulateAscensionOrdinal(raw, previewOrdinal) : raw;
       const source = inscriptionOverride ?? trial.inscription;
       setPreview({
         perspective: 'witness',
@@ -236,6 +239,19 @@ function TrialPanel({ trial }: { trial: TeacherGmTrial }) {
           className="rounded-md border border-gold/70 bg-gold/15 px-3 py-1.5 text-sm font-black text-gold disabled:opacity-40">
           🌌 전직 연출 미리보기
         </button>
+        {inProgress && (
+          <select
+            className="rounded-md border border-gold/50 bg-black/40 px-2 py-1 text-sm font-bold text-text-primary"
+            value={previewOrdinal}
+            onChange={(e) => setPreviewOrdinal(Number(e.target.value))}
+            title="미리보기에서만 회차를 바꿔 봅니다. 실제 전직 순서는 바뀌지 않습니다."
+          >
+            <option value={0}>실제 순서대로</option>
+            <option value={8}>8번째로 미리보기 (여신)</option>
+            <option value={9}>9번째로 미리보기 (기사왕)</option>
+            <option value={10}>10번째로 미리보기 (고독한 검사 · 별자리 완성)</option>
+          </select>
+        )}
         <span className="text-2xs font-bold text-text-primary">
           {trial.status === 'PASSED'
             ? '학생들이 본 연출과 같은 화면입니다.'
@@ -646,4 +662,26 @@ function GmVoicePicker({ trialId }: { trialId: number }) {
       {error && <span className="text-2xs font-bold text-red-300">저장 실패: {error}</span>}
     </div>
   );
+}
+
+// =====================================================================
+// GM_ASCENSION_VOICE_20261223 — 미리보기 전용: 이 학생이 N번째로 전직한다고 가정한 연출 정보
+//  · 아직 전직하지 않은 앞 회차의 별은 '여덟 번째 별'처럼 이름 대신 회차로 채운다
+//  · 목소리는 교사가 따로 고르지 않았으면 그 회차의 전용 목소리 (8 여신 · 9 기사왕 · 10 고독한 검사)
+// =====================================================================
+const ORDINAL_KO: Record<number, string> = { 7: '일곱', 8: '여덟', 9: '아홉', 10: '열' };
+function simulateAscensionOrdinal(payload: GmAscensionPayload, ordinal: number): GmAscensionPayload {
+  const year = payload.year ?? new Date().getFullYear();
+  const lineage = payload.lineage.filter((e) => (e.order ?? 0) < ordinal);
+  const have = new Set(lineage.map((e) => e.order));
+  for (let order = 7; order < ordinal; order++) {
+    if (!have.has(order)) lineage.push({ order, name: `${ORDINAL_KO[order] ?? order} 번째 별`, year, date: null });
+  }
+  lineage.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  return {
+    ...payload,
+    ordinal,
+    lineage,
+    voice: payload.voice_chosen && payload.voice ? payload.voice : defaultVoiceForOrdinal(ordinal),
+  };
 }

@@ -113,8 +113,8 @@ export interface GmAscensionPayload {
   year?: number;
 }
 
-/** 찬가 목소리 버전: 중후한 남성 · 젊은 기사왕 · 여신 · 자애로운 여성 */
-export type GmAscensionVoice = 'sage' | 'knight' | 'goddess' | 'mercy';
+/** 찬가 목소리 버전: 중후한 남성 · 젊은 기사왕 · 여신 · 자애로운 여성 · 고독한 검사 */
+export type GmAscensionVoice = 'sage' | 'knight' | 'goddess' | 'mercy' | 'blade';
 
 async function call<T>(supabase: SupabaseClient, fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args ?? {});

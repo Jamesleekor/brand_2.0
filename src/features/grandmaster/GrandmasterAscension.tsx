@@ -64,7 +64,12 @@ const HYMN_RIGHT = [
 //   두 번째부터는 '같은 해에 먼저 깨어난 별'이 있으므로 오른쪽 첫 줄이 바뀐다.
 //   '\n' = 화면에서 줄바꿈만 한다 (목소리 파일은 한 줄 그대로)
 const HYMN_PEER_FIRST = '선대의 빛을 잇고,\n먼저 깨어난 별 곁에 나란히 빛나는 자여,';
-interface HymnSet { left: string[]; right: string[] }
+interface HymnSet {
+  left: string[];
+  right: string[];
+  /** GM_ASCENSION_VOICE_20261223 — 줄 사이 여백(ms). 버전마다 찬가 전체가 약 47초가 되도록 맞춘 값 */
+  pacing?: { afterVoiceMs: number; columnGapMs: number; finalGapMs: number };
+}
 const HYMN_SETS: Record<GmAscensionVoice, HymnSet> = {
   sage: { left: HYMN_LEFT, right: HYMN_RIGHT },
   knight: {
@@ -76,6 +81,7 @@ const HYMN_SETS: Record<GmAscensionVoice, HymnSet> = {
       '오래도록 이 세계의 노래가 되리라',
     ],
     right: [HYMN_PEER_FIRST, '유일한 {N} 번째 별이여', '그대의 길에 다함 없는 경의를', '오직 그대를 위해, 꺼지지 않는 찬가를'],
+    pacing: { afterVoiceMs: 1120, columnGapMs: 1370, finalGapMs: 1900 }, // 찬가 약 47.5초
   },
   goddess: {
     left: [
@@ -86,6 +92,7 @@ const HYMN_SETS: Record<GmAscensionVoice, HymnSet> = {
       '별빛이 되어 오래도록 기억되리라',
     ],
     right: [HYMN_PEER_FIRST, '유일한 {N} 번째 별이여', '그대에게 영원한 경의를', '오직 그대에게, 시들지 않는 찬가를'],
+    pacing: { afterVoiceMs: 1080, columnGapMs: 1350, finalGapMs: 1860 }, // 찬가 약 47.5초
   },
   mercy: {
     left: [
@@ -97,18 +104,34 @@ const HYMN_SETS: Record<GmAscensionVoice, HymnSet> = {
     ],
     right: [HYMN_PEER_FIRST, '유일한 {N} 번째 별이여', '그대에게 끝없는 경의를', '오직 그대에게, 잠들지 않는 찬가를'],
   },
+  // 고독한 검사 — 원래 게임의 찬가 짜임(부르는 말 → 영원 → 호칭 → 경의·찬가)을 따른 버전
+  blade: {
+    left: [
+      '꺾이지 않는 검으로 끝내 정점에 올라',
+      '선대의 별들 곁에 나란히 선 자여,',
+      '모든 것이 바래져 잊힌다 해도,',
+      '단 하나, 그대가 걸어온 길만은',
+      '영원토록 이 세계에 새겨져 남으리라',
+    ],
+    right: ['나와 같은 강자여,', '유일한 {N} 번째 별이여', '그대에게 다함 없는 경의를', '오직 그대에게, 꺾이지 않는 찬가를'],
+    pacing: { afterVoiceMs: 1470, columnGapMs: 1580, finalGapMs: 2180 }, // 찬가 약 47.5초
+  },
 };
 const VOICE_LABEL: Record<GmAscensionVoice, string> = {
-  sage: '중후한 남성',
-  knight: '젊은 기사왕 (남성)',
-  goddess: '여신 (여성)',
-  mercy: '자애로운 여성',
+  sage: '중후한 남성 (7번째 · 부희주)',
+  goddess: '여신 (8번째 전용)',
+  knight: '젊은 기사왕 (9번째 전용)',
+  blade: '고독한 검사 (10번째 전용)',
+  mercy: '자애로운 여성 (녹음 없음)',
 };
+/** 전직 순서별 기본 목소리 (DB의 기본 배정과 같다) */
+export const defaultVoiceForOrdinal = (n: number): GmAscensionVoice =>
+  n === 8 ? 'goddess' : n === 9 ? 'knight' : n === 10 ? 'blade' : 'sage';
 export const GM_ASCENSION_VOICES: Array<{ id: GmAscensionVoice; label: string }> =
   (Object.keys(VOICE_LABEL) as GmAscensionVoice[]).map((id) => ({ id, label: VOICE_LABEL[id] }));
 const isVoice = (v: unknown): v is GmAscensionVoice => typeof v === 'string' && v in HYMN_SETS;
 // 시간 배치: 피날레 2:46 → 찬가 아홉 줄이 음악 위에서 이어지고, 마지막 줄 '오직 그대에게, 불멸의 찬가를'이 3:23쯤
-// 늘인 으뜸화음 위에서 울린 뒤 음악이 약 10초 더 남았다가 사라진다 (3:42).
+// 늘인 으뜸화음 위에서 울린 뒤 음악이 더 남았다가 사라진다 (3:49).
 const HYMN_START_S = 1.2; // 피날레 시작 후 찬가가 시작되는 시점 (새 별이 켜진 뒤)
 const HYMN_RISE_S = 2.6; // 한 줄이 아래에서 떠오르는 시간
 const HYMN_VOICE_DELAY_MS = 350; // 글자가 떠오르기 시작한 뒤 목소리가 나오기까지
@@ -155,7 +178,7 @@ const TRIAL_STEP_MS = 1500;
 //   · 마지막 F# 으뜸화음을 길게 늘여, 찬가 마지막 줄 뒤에도 음악이 약 10초 남았다가 사라진다
 //  0:00 고요한 도입 → 0:11.7~0:35 첫 상승(선대 강림) → 0:54~1:10 첫 클라이맥스(세 시련, 1:10.1 최강박)
 //  → 정적의 골짜기(선대가 바라봄) → 1:57 재진입(계승) → 2:21.9 최대 클라이맥스(섬광·전직)
-//  → 2:34 각인 → 2:46 피날레·찬가 → 3:15부터 늘인 으뜸화음 → 3:42 음악 끝
+//  → 2:34 각인 → 2:46 피날레·찬가 → 3:15부터 늘인 으뜸화음 → 3:49 음악 끝 (2026-12-23: 여운 약 8초 늘림)
 // =====================================================================
 const CUE = {
   prologueCaption: 3.4,
@@ -1228,7 +1251,10 @@ function HymnLine({ text, shown, final = false, align }: { text: string; shown: 
  * 찬가 진행: 한 줄이 떠오르기 시작하면 그 줄의 내레이션을 틀고,
  * 내레이션이 끝난 뒤(없으면 일정 간격 뒤) 다음 줄을 올린다 → 성우 속도와 항상 맞는다.
  */
-function useHymnSequence(lines: string[], leftCount: number, audio: HymnAudio, startDelayS = HYMN_START_S): number {
+function useHymnSequence(lines: string[], leftCount: number, audio: HymnAudio, startDelayS = HYMN_START_S, pacing?: HymnSet['pacing']): number {
+  const afterVoiceMs = pacing?.afterVoiceMs ?? HYMN_AFTER_VOICE_MS;
+  const columnGapMs = pacing?.columnGapMs ?? HYMN_COLUMN_GAP_MS;
+  const finalGapMs = pacing?.finalGapMs ?? HYMN_FINAL_GAP_MS;
   const [revealed, setRevealed] = useState(0);
   const audioRef = useRef(audio);
   audioRef.current = audio;
@@ -1241,8 +1267,8 @@ function useHymnSequence(lines: string[], leftCount: number, audio: HymnAudio, s
       for (let i = 0; i < lines.length; i++) {
         if (cancelled) return;
         const isFinal = i === lines.length - 1;
-        if (i === leftCount) await wait(HYMN_COLUMN_GAP_MS); // 왼쪽 기둥 → 오른쪽 기둥 사이 숨 고르기
-        if (isFinal) await wait(HYMN_FINAL_GAP_MS);
+        if (i === leftCount) await wait(columnGapMs); // 왼쪽 기둥 → 오른쪽 기둥 사이 숨 고르기
+        if (isFinal) await wait(finalGapMs);
         if (cancelled) return;
         setRevealed(i + 1);
         const started = Date.now();
@@ -1250,7 +1276,7 @@ function useHymnSequence(lines: string[], leftCount: number, audio: HymnAudio, s
         await wait(HYMN_VOICE_DELAY_MS); // 글자가 떠오르기 시작한 뒤 목소리
         if (url) await audioRef.current.playVoice(url);
         const elapsed = Date.now() - started;
-        await wait(Math.max(HYMN_MIN_LINE_MS - elapsed, HYMN_AFTER_VOICE_MS));
+        await wait(Math.max(HYMN_MIN_LINE_MS - elapsed, afterVoiceMs));
       }
     })();
     return () => { cancelled = true; timers.forEach((id) => window.clearTimeout(id)); };
@@ -1268,7 +1294,7 @@ function FinaleHymn({ wide, ordinalText, audio, set = HYMN_SETS.sage, startDelay
   const left = set.left;
   const right = set.right.map((l) => l.replace('{N}', ordinalText));
   const all = useMemo(() => [...left, ...right], [left.join('\n'), right.join('\n')]); // eslint-disable-line react-hooks/exhaustive-deps
-  const revealed = useHymnSequence(all, left.length, audio, startDelayS);
+  const revealed = useHymnSequence(all, left.length, audio, startDelayS, set.pacing);
 
   if (wide) {
     const rightOpen = revealed > left.length;
