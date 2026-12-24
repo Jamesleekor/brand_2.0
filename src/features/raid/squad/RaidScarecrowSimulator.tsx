@@ -23,6 +23,8 @@ const ELEMENTS: (RaidElement | null)[] = [null, 'EARTH', 'WATER', 'FIRE', 'WIND'
 const ELEMENT_TONE: Record<string, string> = {
   NONE: '#cbd5e1', EARTH: '#d6b98c', WATER: '#7dd3fc', FIRE: '#fca5a5', WIND: '#86efac', LIGHT: '#fde68a', DARK: '#c4b5fd',
 };
+// SCARECROW_ART_20261224 — 속성별 허수아비 그림 (public/scarecrow/EARTH.webp …). '속성 없음'은 기존 그림을 그대로 쓴다
+const scarecrowArt = (e: RaidElement) => `${import.meta.env.BASE_URL}scarecrow/${e}.webp`;
 const HP_PRESETS: [number, string][] = [[500_000, '50만'], [1_000_000, '100만'], [2_000_000, '200만'], [5_000_000, '500만']];
 const TAP_PRESETS: [number, string][] = [[3, '천천히 3번'], [5, '보통 5번'], [7, '빠르게 7번']];
 const HISTORY_KEY = 'brand-raid-scarecrow-history-v1';
@@ -72,6 +74,7 @@ export default function RaidScarecrowSimulator({
   const [history, setHistory] = useState<HistoryRow[]>(() => loadHistory(historyKey));
   const [prevTime, setPrevTime] = useState<number | null>(null);
   const timer = useRef<number | null>(null);
+  const [artFailed, setArtFailed] = useState<RaidElement | null>(null); // SCARECROW_ART_20261224: 그림을 못 불러오면 기존 그림으로
 
   const stopTimer = () => { if (timer.current != null) { window.clearInterval(timer.current); timer.current = null; } };
   useEffect(() => stopTimer, []);
@@ -301,7 +304,7 @@ export default function RaidScarecrowSimulator({
 
         {/* 오른쪽: 허수아비 · 결과 */}
         <div className="flex min-w-0 flex-none flex-col gap-3 p-4 md:flex-1 md:overflow-y-auto">
-          <div className="relative h-[290px] flex-none overflow-hidden rounded-2xl border border-white/10 bg-[radial-gradient(circle_at_50%_70%,#23324f,#0f1a2e_70%)]">
+          <div className="relative h-[360px] flex-none overflow-hidden rounded-2xl border border-white/10 bg-[radial-gradient(circle_at_50%_70%,#23324f,#0f1a2e_70%)]">
             <div className="absolute inset-x-4 top-3 flex flex-col gap-1.5">
               <div className="flex items-baseline justify-between">
                 <span className="text-[13px] font-black text-yellow-100">{elem ? `${elemLabel(elem)} 속성` : '속성 없는'} 허수아비</span>
@@ -316,6 +319,22 @@ export default function RaidScarecrowSimulator({
                 ))}
               </div>
             </div>
+            {elem && artFailed !== elem ? (
+              <div className="absolute bottom-2 left-1/2 -ml-[125px] w-[250px]" style={{ transform: phase === 'run' ? `translateX(${tick % 2 ? -4 : 4}px)` : undefined }}>
+                <img
+                  key={elem}
+                  src={scarecrowArt(elem)}
+                  alt={`${elemLabel(elem)} 속성 허수아비`}
+                  width={250}
+                  height={250}
+                  decoding="async"
+                  draggable={false}
+                  onError={() => setArtFailed(elem)}
+                  className="h-[250px] w-[250px] origin-bottom select-none transition-[transform,filter] duration-500"
+                  style={phase === 'done' && result?.killed ? { transform: 'rotate(14deg)', filter: 'grayscale(0.55) brightness(0.75)' } : undefined}
+                />
+              </div>
+            ) : (
             <div className="absolute bottom-3 left-1/2 -ml-[80px] w-[160px]" style={{ transform: phase === 'run' ? `translateX(${tick % 2 ? -4 : 4}px)` : undefined }}>
               <svg width="160" height="180" viewBox="0 0 170 190" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M85 70 V186" stroke="#a16207" strokeWidth="8" />
@@ -327,6 +346,7 @@ export default function RaidScarecrowSimulator({
                 <path d="M52 32 L118 32 L100 24 L94 4 L76 4 L70 24 Z" fill="#334155" stroke="#94a3b8" strokeWidth="2" />
               </svg>
             </div>
+            )}
             {phase === 'run' && tNow > 0 && (
               <span className="pointer-events-none absolute font-mono font-black [text-shadow:0_2px_0_rgba(0,0,0,0.6)]" style={{ left: `${54 + ((tick * 37) % 22)}%`, top: `${36 + ((tick * 53) % 20)}%`, fontSize: crit ? 28 : 20, color: crit ? '#fb7185' : '#fde68a' }}>
                 {formatPower(tapShown)}{crit ? '!' : ''}
@@ -344,7 +364,7 @@ export default function RaidScarecrowSimulator({
               <button type="button" onClick={skip} className="absolute right-3 top-[84px] rounded-lg border border-white/30 bg-black/40 px-3 py-1.5 text-[12px] font-black text-white">결과 바로 보기 ▶▶</button>
             )}
             {phase === 'idle' && (
-              <p className="absolute inset-x-0 top-[112px] px-4 text-center text-[13px] font-bold text-slate-300">속성과 체력을 고르고 '허수아비 때리기'를 눌러 보세요</p>
+              <p className="absolute inset-x-0 top-[62px] px-4 text-center text-[13px] font-bold text-slate-300">속성과 체력을 고르고 '허수아비 때리기'를 눌러 보세요</p>
             )}
           </div>
 
