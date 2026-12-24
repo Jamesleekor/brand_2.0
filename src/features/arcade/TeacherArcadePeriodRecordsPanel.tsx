@@ -3,12 +3,15 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { arcadeErrorMessage, arcadeTeacherRpc } from '@/lib/rpc/arcade_rpc';
 import type { ArcadePeriodRecordsResult } from '@/lib/zod_schemas/arcade_schemas';
+import { formatArcadeAdminScore } from './arcadeAdminGames';
 
 const GAMES = [
   { code: 'focus_reaction_01', name: '집중 반응' },
   { code: 'pure_reaction_02', name: '순수 반응 속도' },
   { code: 'rakaruka_03', name: '라카루카' },
   { code: 'starlink_04', name: '스타링크' },
+  { code: 'cheongong_05', name: '천공 미궁' },
+  { code: 'bigcatch_06', name: '월척의 바다' },
 ] as const;
 type PeriodRow = { id: number; display_name: string; period_kind: string; status: string; starts_at: string; ends_at_exclusive: string };
 const STATUS: Record<string, string> = { ACTIVE: '기록 접수 중', VERIFICATION: '인증 중', READY_TO_FINALIZE: '확정 대기', FINALIZED: '확정 완료' };
@@ -103,8 +106,8 @@ function RecordRow({ row, isRakaruka }: { row: ArcadePeriodRecordsResult['rows']
   return <tr>
     <td className="px-3 py-3 font-bold">{row.student_name}</td>
     <td className="px-3 py-3">{isRakaruka ? `${row.play_count}전 · ${row.wins}승 ${row.losses}패 ${row.draws}무` : `${row.play_count} / ${row.completed_count} / ${row.rejected_count}`}</td>
-    <td className="px-3 py-3 font-bold text-gold">{isRakaruka ? row.clear_level > 0 ? `Lv.${row.clear_level}` : '승리 기록 없음' : <>{score(row.general_best_score)}{row.average_reaction_ms_x10 !== null && <div className="mt-1 text-white/85">평균 {(row.average_reaction_ms_x10 / 10).toFixed(1)}ms</div>}</>}</td>
-    <td className="px-3 py-3">{isRakaruka ? row.official_score === null ? officialStatus : `Lv.${row.official_difficulty} · ${score(row.official_score)}점` : score(row.official_score)}</td>
+    <td className="px-3 py-3 font-bold text-gold">{isRakaruka ? row.clear_level > 0 ? `Lv.${row.clear_level}` : '승리 기록 없음' : <>{formatArcadeAdminScore(row.game_code, row.general_best_score)}{row.average_reaction_ms_x10 !== null && <div className="mt-1 text-white/85">평균 {(row.average_reaction_ms_x10 / 10).toFixed(1)}ms</div>}</>}</td>
+    <td className="px-3 py-3">{isRakaruka ? row.official_score === null ? officialStatus : `Lv.${row.official_difficulty} · ${score(row.official_score)}점` : formatArcadeAdminScore(row.game_code, row.official_score)}</td>
     <td className="px-3 py-3 font-bold text-gold">{row.current_rank === null ? '—' : `${row.current_rank}위`}</td>
     <td className="px-3 py-3 text-white/85">{kst(row.last_played_at)}</td>
   </tr>;

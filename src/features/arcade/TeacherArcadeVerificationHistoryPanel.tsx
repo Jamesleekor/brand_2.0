@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { arcadeErrorMessage, arcadeTeacherRpc } from '@/lib/rpc/arcade_rpc';
 import type { ArcadeVerificationHistoryResult } from '@/lib/zod_schemas/arcade_schemas';
+import { formatArcadeAdminScore, formatArcadeAdminThreshold } from './arcadeAdminGames';
 
 // 공인 인증 1·2·3차 기록 조회 (교사 전용, 읽기 전용)
 // 업적 판정 규칙은 서버의 _achievement_helper_arcade_evidence_v5 와 동일합니다.
@@ -26,9 +27,10 @@ const OUTCOME: Record<string, string> = {
   REPLAY_REJECTED: '입력 검증 실패',
   INPUT_EVENTS_INVALID: '입력 형식 오류',
   TECHNICAL_CANCELLED: '기술 취소',
+  NOT_CLEARED_TIME: '시간 초과',
+  NOT_CLEARED_STEPS: '걸음 초과',
+  NOT_CLEARED_QUIT: '도중에 멈춤',
 };
-
-function score(value: number | null | undefined) { return value === null || value === undefined ? '—' : Number(value).toLocaleString('ko-KR'); }
 
 export function TeacherArcadeVerificationHistoryPanel({ classroomId, gameCode, gameLabel }: { classroomId: number | null; gameCode: string; gameLabel: string }) {
   const [selectedPeriodId, setSelectedPeriodId] = useState<number | null>(null);
@@ -124,7 +126,7 @@ export function TeacherArcadeVerificationHistoryPanel({ classroomId, gameCode, g
               <th className="px-3 py-3 text-right">최종 공식 기록</th>
             </tr></thead>
             <tbody className="divide-y divide-line/70 text-white">
-              {visible.map((student) => <StudentRows key={student.student_id} student={student} />)}
+              {visible.map((student) => <StudentRows key={student.student_id} student={student} gameCode={gameCode} />)}
             </tbody>
           </table>
         </div>
@@ -149,18 +151,19 @@ function AchievementSummary({ code, title, rule, count }: { code: string; title:
   );
 }
 
-function StudentRows({ student }: { student: StudentRow }) {
+function StudentRows({ student, gameCode }: { student: StudentRow; gameCode: string }) {
   const [main, ...older] = student.sessions;
   const [showOlder, setShowOlder] = useState(false);
   return <>
-    <SessionTableRow student={student} session={main} isMain olderCount={older.length} showOlder={showOlder} onToggleOlder={() => setShowOlder((value) => !value)} />
-    {showOlder && older.map((session) => <SessionTableRow key={session.session_id} student={student} session={session} isMain={false} />)}
+    <SessionTableRow gameCode={gameCode} student={student} session={main} isMain olderCount={older.length} showOlder={showOlder} onToggleOlder={() => setShowOlder((value) => !value)} />
+    {showOlder && older.map((session) => <SessionTableRow gameCode={gameCode} key={session.session_id} student={student} session={session} isMain={false} />)}
   </>;
 }
 
-function SessionTableRow({ student, session, isMain, olderCount = 0, showOlder = false, onToggleOlder }: {
-  student: StudentRow; session: SessionRow; isMain: boolean; olderCount?: number; showOlder?: boolean; onToggleOlder?: () => void;
+function SessionTableRow({ gameCode, student, session, isMain, olderCount = 0, showOlder = false, onToggleOlder }: {
+  gameCode: string; student: StudentRow; session: SessionRow; isMain: boolean; olderCount?: number; showOlder?: boolean; onToggleOlder?: () => void;
 }) {
+  const score = (value: number | null | undefined) => formatArcadeAdminScore(gameCode, value);
   const byOpportunity = [1, 2, 3].map((opp) => pickAttempt(session.attempts, opp));
   const sideAttempts = session.attempts.filter((attempt) => attempt.status === 'TECHNICAL_CANCELLED' || attempt.status === 'RESTORED');
   return (
@@ -178,8 +181,8 @@ function SessionTableRow({ student, session, isMain, olderCount = 0, showOlder =
         )}
       </td>
       <td className="px-3 py-3 text-right font-bold">{session.provisional_score === null ? '일반 기록 없음' : score(session.provisional_score)}</td>
-      <td className="px-3 py-3 text-right">{session.verification_threshold === null ? '기준 없음' : <>{score(session.verification_threshold)}<div className="text-[10px] text-white/80">{session.threshold_percent}%</div></>}</td>
-      {byOpportunity.map((attempt, index) => <AttemptCell key={index} attempt={attempt} hasThreshold={session.verification_threshold !== null} />)}
+      <td className="px-3 py-3 text-right">{session.verification_threshold === null ? '기준 없음' : <>{formatArcadeAdminThreshold(gameCode, session.verification_threshold)}<div className="text-[10px] text-white/80">{session.threshold_percent}%</div></>}</td>
+      {byOpportunity.map((attempt, index) => <AttemptCell key={index} gameCode={gameCode} attempt={attempt} hasThreshold={session.verification_threshold !== null} />)}
       <td className="px-3 py-3 font-black">
         {session.first_success_opportunity ? <span className="text-success">{session.first_success_opportunity}차 성공</span> : session.verification_threshold === null ? '판정 없음' : '성공 없음'}
         {sideAttempts.length > 0 && <div className="mt-1 text-[10px] font-semibold text-white/80">기술 취소·복구 {sideAttempts.length}판</div>}
@@ -208,7 +211,7 @@ function pickAttempt(attempts: AttemptRow[], opportunity: number) {
   return pool.length ? pool[pool.length - 1] : null;
 }
 
-function AttemptCell({ attempt, hasThreshold }: { attempt: AttemptRow | null; hasThreshold: boolean }) {
+function AttemptCell({ gameCode, attempt, hasThreshold }: { gameCode: string; attempt: AttemptRow | null; hasThreshold: boolean }) {
   if (!attempt) return <td className="px-3 py-3 text-white/80">—</td>;
   if (attempt.status === 'ISSUED') return <td className="px-3 py-3 text-gold">진행 중</td>;
   if (attempt.status !== 'TERMINAL') return <td className="px-3 py-3 text-white/85">{OUTCOME[attempt.terminal_outcome ?? ''] ?? attempt.status}</td>;
@@ -217,7 +220,7 @@ function AttemptCell({ attempt, hasThreshold }: { attempt: AttemptRow | null; ha
   }
   return (
     <td className="px-3 py-3">
-      <b className="text-sm text-white">{score(attempt.official_score)}</b>
+      <b className="text-sm text-white">{formatArcadeAdminScore(gameCode, attempt.official_score)}</b>
       {hasThreshold
         ? <div className={`mt-0.5 text-[10px] font-black ${attempt.meets_threshold ? 'text-success' : 'text-warning'}`}>{attempt.meets_threshold ? '✔ 기준 통과' : '기준 미달'}</div>
         : <div className="mt-0.5 text-[10px] font-black text-white/85">기준 없음 · 신규 기록</div>}

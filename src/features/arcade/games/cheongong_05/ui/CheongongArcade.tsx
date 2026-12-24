@@ -7,18 +7,23 @@ import { mountCheongongPlay } from '@/features/arcade/games/cheongong_05/cheongo
 import {
   cheongongErrorMessage,
   cheongongRpc,
+  formatCheongongScore,
   formatCheongongSeconds,
+  formatCheongongThreshold,
+  decodeCheongongScore,
+  verificationNeedMs,
   type CheongongMazePayload,
   type CheongongState,
   type CheongongSubmitResult,
 } from '@/features/arcade/games/cheongong_05/cheongongRpc';
+import type { ArcadeVerificationState } from '@/lib/rpc/arcade_rpc';
 
 /**
  * GAME 5 천공 미궁 — 학생 화면.
  * 탑 지도(1~30층)에서 층을 고르고, 3초 준비 → 작전 10초 → 미로 → 서버 채점 → 결과.
  * 층은 이번 Arcade 기간 안에서 1층부터 차례로 열린다(매달 1층부터). 하루 횟수(현재 25회)는 아직 통과하지 못한 층 도전에만 센다.
  * 이미 통과한 층 재도전(기록 줄이기)은 횟수 차감 없이 계속할 수 있다.
- * 공인도전은 아직 열지 않는다(일반 플레이와 일반 기록만).
+ * 공인 도전: 운영국이 열면 탑 위에 카드가 나온다. 이번 달 최고 층을 3회, 매번 처음 보는 미로. 최고 기록 ÷ 0.8 시간 안에 통과하면 인증.
  */
 
 const MAX_OPEN_FLOOR = 30;
@@ -35,7 +40,12 @@ interface Props {
   canPlayPeriod: boolean;
   periodLabel: string | null;
   onRecorded: () => void;
+  /** 운영국이 연 공인 도전 상태. 없으면 카드를 숨긴다. */
+  verification?: ArcadeVerificationState | null;
+  isVerificationLoading?: boolean;
 }
+
+interface OfficialRun { sessionId: number; opportunity: number; threshold: number | null; maxAttempts: number }
 
 function readSound(): boolean { try { return localStorage.getItem('cg5-sound') !== 'off'; } catch { return true; } }
 function writeSound(on: boolean) { try { localStorage.setItem('cg5-sound', on ? 'on' : 'off'); } catch { /* 저장 불가 기기 */ } }
@@ -51,7 +61,7 @@ function mazeMatches(M: any, maze: CheongongMazePayload): boolean {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecorded }: Props) {
+export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecorded, verification = null, isVerificationLoading = false }: Props) {
   const queryClient = useQueryClient();
   const stateQuery = useQuery({
     queryKey: ['arcade', 'cheongong', 'state', studentId],
@@ -77,13 +87,15 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
   const [countNum, setCountNum] = useState(3);
   const [runFloor, setRunFloor] = useState(1);
   const [message, setMessage] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<{ finish: FinishPayload; server: CheongongSubmitResult | null; floor: number } | null>(null);
+  const [outcome, setOutcome] = useState<{ finish: FinishPayload; server: CheongongSubmitResult | null; floor: number; official: OfficialRun | null } | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
   const [guard, setGuard] = useState(false);
   const [sound, setSound] = useState(readSound);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const playRef = useRef<{ destroy: () => void; phase: string } | null>(null);
-  const pendingSubmitRef = useRef<{ runId: number; nonce: string; finish: FinishPayload; floor: number } | null>(null);
+  const pendingSubmitRef = useRef<{ runId: number; nonce: string; finish: FinishPayload; floor: number; official: OfficialRun | null } | null>(null);
+  const verificationKeyRef = useRef<{ sessionId: number; key: string } | null>(null);
+  const [runOfficial, setRunOfficial] = useState<OfficialRun | null>(null);
   const busyRef = useRef(false);
 
   const overlayOpen = stage !== 'idle';
@@ -132,7 +144,7 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
         continue;
       }
       pendingSubmitRef.current = null;
-      setOutcome({ finish: pending.finish, server: rpc.data, floor: pending.floor });
+      setOutcome({ finish: pending.finish, server: rpc.data, floor: pending.floor, official: pending.official });
       setStage('result');
       setGuard(true);
       setTimeout(() => setGuard(false), 800);
@@ -143,18 +155,28 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
     setStage('error');
   }, [refreshAll]);
 
-  const startRun = useCallback(async (targetFloor: number) => {
+  const startRun = useCallback(async (requestedFloor: number, official: OfficialRun | null = null) => {
+    let targetFloor = requestedFloor;
     if (busyRef.current) return;
     busyRef.current = true;
     playRef.current?.destroy(); playRef.current = null;
     setOutcome(null);
     setMessage(null);
     setRunFloor(targetFloor);
+    setRunOfficial(official);
     setStage('preparing');
     try {
-      const created = await cheongongRpc.createRun(supabase, { p_floor: targetFloor });
-      if (created.success === false) { setMessage(cheongongErrorMessage(created)); setStage('error'); void queryClient.invalidateQueries({ queryKey: ['arcade', 'cheongong', 'state'] }); return; }
+      if (official && verificationKeyRef.current?.sessionId !== official.sessionId) verificationKeyRef.current = { sessionId: official.sessionId, key: crypto.randomUUID() };
+      const created = official
+        ? await cheongongRpc.createVerificationRun(supabase, { p_session_id: official.sessionId, p_idempotency_key: verificationKeyRef.current!.key, p_floor: targetFloor })
+        : await cheongongRpc.createRun(supabase, { p_floor: targetFloor });
+      if (created.success === false) { setMessage(cheongongErrorMessage(created)); setStage('error'); void queryClient.invalidateQueries({ queryKey: ['arcade', 'cheongong', 'state'] }); if (official) onRecorded(); return; }
       const boot = created.data;
+      if (official) {
+        verificationKeyRef.current = null;
+        targetFloor = boot.floor;
+        setRunFloor(targetFloor);
+      }
       if (boot.daily_attempt_remaining !== undefined && boot.daily_attempt_remaining !== null) setRemaining(boot.daily_attempt_remaining);
       void queryClient.invalidateQueries({ queryKey: ['arcade', 'cheongong', 'state'] });
       // 서버 준비 시간(3초)을 화면에서도 센다
@@ -165,13 +187,20 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
       await sleep(Math.max(0, countdownMs - total * 1000) + 150);
       let begun = await cheongongRpc.beginRun(supabase, { p_run_id: boot.run_id });
       for (let retry = 0; begun.success === false && begun.type === 'SERVER' && begun.code === 'P0201' && retry < 4; retry++) { await sleep(500); begun = await cheongongRpc.beginRun(supabase, { p_run_id: boot.run_id }); }
-      if (begun.success === false) { setMessage(cheongongErrorMessage(begun)); setStage('error'); return; }
+      if (begun.success === false) { setMessage(official ? `공인 도전을 시작하지 못했어요. 운영국에 '기술 취소'를 요청하면 이번 기회는 줄지 않아요. (${cheongongErrorMessage(begun)})` : cheongongErrorMessage(begun)); setStage('error'); if (official) onRecorded(); return; }
       const started = begun.data;
       let M: any = null;
       try { M = MZ.generate(started.maze.floor, Number(started.maze.seed)); } catch { M = null; }
       if (!mazeMatches(M, started.maze)) {
+        // 공인 도전은 기회가 줄지 않도록 제출하지 않고 기술 취소를 안내한다.
+        if (official) {
+          setMessage("게임 화면이 최신 버전이 아니에요. 운영국에 '기술 취소'를 요청하고, 페이지를 새로고침한 뒤 다시 도전해 주세요. 이번 기회는 줄지 않아요.");
+          setStage('error');
+          onRecorded();
+          return;
+        }
         // 화면 코드가 서버 미궁과 다르다 → 이 도전은 기록 없이 닫고 새로고침을 안내한다.
-        pendingSubmitRef.current = { runId: started.run_id, nonce: started.run_nonce, finish: { result: 'QUIT', clearMs: null, planMs: 0, events: [], used: 0, par: 0, steps: 0 }, floor: targetFloor };
+        pendingSubmitRef.current = { runId: started.run_id, nonce: started.run_nonce, finish: { result: 'QUIT', clearMs: null, planMs: 0, events: [], used: 0, par: 0, steps: 0 }, floor: targetFloor, official: null };
         await cheongongRpc.submitRun(supabase, { p_run_id: started.run_id, p_run_nonce: started.run_nonce, p_result: 'QUIT', p_plan_ms: 0, p_input_events: [] });
         pendingSubmitRef.current = null;
         setMessage('게임 화면이 최신 버전이 아니에요. 페이지를 새로고침한 뒤 다시 도전해 주세요.');
@@ -187,10 +216,10 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
         floor: targetFloor,
         M,
         sound: readSound(),
-        badge: boot.is_prerelease_test ? '사전 테스트' : null,
+        badge: official ? `공인 도전 ${official.opportunity}차` : boot.is_prerelease_test ? '사전 테스트' : null,
         onFinish: (finish: FinishPayload) => {
           playRef.current?.destroy(); playRef.current = null;
-          pendingSubmitRef.current = { runId: started.run_id, nonce: started.run_nonce, finish, floor: targetFloor };
+          pendingSubmitRef.current = { runId: started.run_id, nonce: started.run_nonce, finish, floor: targetFloor, official };
           void submit();
         },
       });
@@ -200,12 +229,12 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
     } finally {
       busyRef.current = false;
     }
-  }, [queryClient, refreshAll, submit]);
+  }, [onRecorded, queryClient, refreshAll, submit]);
 
   const close = () => {
     playRef.current?.destroy(); playRef.current = null;
     pendingSubmitRef.current = null;
-    setStage('idle'); setOutcome(null); setMessage(null); setSelected(null); setRemaining(null);
+    setStage('idle'); setOutcome(null); setMessage(null); setSelected(null); setRemaining(null); setRunOfficial(null);
   };
 
   const maxCleared = st?.max_cleared_floor ?? 0;
@@ -217,6 +246,8 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
 
   // ------------------------------------------------------------------ 로비
   const lobby = <div className="mt-5 space-y-4" style={{ color: IVORY, wordBreak: 'keep-all' }}>
+    {verification?.available && <OfficialCard state={verification} isLoading={isVerificationLoading} disabled={stage !== 'idle'} maxOpen={maxOpen}
+      onStart={(target, opportunity) => void startRun(target, { sessionId: verification.session_id!, opportunity, threshold: verification.verification_threshold ?? null, maxAttempts: verification.max_attempts ?? 3 })} />}
     {stateQuery.isLoading && <p className="rounded-card-md bg-bg-deep p-3 text-sm font-bold" style={{ color: SOFT }}>탑의 문을 확인하고 있어요.</p>}
     {stateQuery.isError && <p className="rounded-card-md border border-danger/40 bg-danger/10 p-3 text-sm font-bold text-danger">탑 정보를 불러오지 못했어요. <button className="underline" onClick={() => void stateQuery.refetch()}>다시 시도</button></p>}
     {isTest && <p className="rounded-card-md border border-brand-primary/40 bg-brand-primary/10 p-3 text-sm font-bold text-brand-primary">사전 테스트 모드예요. 1~30층을 바로 고를 수 있고, 기록은 서버에서 검증되지만 순위와 Guild 2 점수에는 들어가지 않아요.</p>}
@@ -277,6 +308,7 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
     <div ref={hostRef} />
     {stage !== 'playing' && <div className="fixed inset-0 z-[2100] flex items-center justify-center p-4" style={{ background: 'radial-gradient(900px 500px at 50% 0%,#232a6a 0%,transparent 65%),#0d1230', color: IVORY, wordBreak: 'keep-all' }}>
       {(stage === 'preparing' || stage === 'countdown') && <div className="text-center">
+        {runOfficial && <div className="mb-3 text-lg font-black" style={{ color: GOLD }}>🏅 공인 도전 {runOfficial.opportunity}차</div>}
         <div className="font-display text-3xl" style={{ color: IVORY }}>{runFloor}층 · {MZ.bandOf(runFloor).name}</div>
         <div className="mt-4 font-display text-[96px] leading-none" style={{ color: GOLD, textShadow: '0 4px 0 #6b4a10,0 0 30px rgba(255,201,74,.7)' }}>{stage === 'preparing' ? '…' : countNum}</div>
         <p className="mt-4 text-base font-bold" style={{ color: SOFT }}>{stage === 'preparing' ? '탑의 문을 여는 중이에요.' : '곧 미궁 지도가 열려요. 작전 시간 10초 동안 길을 계획하세요.'}</p>
@@ -290,7 +322,8 @@ export function CheongongArcade({ studentId, canPlayPeriod, periodLabel, onRecor
           <button className="btn-secondary flex-1" onClick={() => { close(); void stateQuery.refetch(); }}>탑으로 돌아가기</button>
         </div>
       </Sheet>}
-      {stage === 'result' && outcome && <ResultSheet outcome={outcome} guard={guard} maxOpen={maxOpen} isTest={isTest}
+      {stage === 'result' && outcome?.official && <OfficialResultSheet outcome={outcome} official={outcome.official} guard={guard} onLobby={close} />}
+      {stage === 'result' && outcome && !outcome.official && <ResultSheet outcome={outcome} guard={guard} maxOpen={maxOpen} isTest={isTest}
         remaining={unlimited ? null : remaining}
         maxClearedBefore={maxCleared}
         onNext={() => { const next = Math.min(maxOpen, outcome.floor + 1); setSelected(next); void startRun(next); }}
@@ -354,5 +387,81 @@ function ResultSheet({ outcome, guard, maxOpen, isTest, remaining, maxClearedBef
       {accepted && floor < maxOpen && !canPlayMore && !isTest && <p className="w-full text-sm font-bold" style={{ color: SOFT }}>오늘 새 층 도전은 모두 썼어요. {floor + 1}층은 내일 도전할 수 있어요. 통과한 층은 계속 도전할 수 있어요.</p>}
       <button disabled={disabled} className="btn-secondary flex-[1_1_120px]" onClick={onLobby}>탑으로 돌아가기</button>
     </div>
+  </Sheet>;
+}
+
+/** 공인 도전 카드: 층 고르기 + 기준까지 필요한 시간 + 남은 기회. */
+function OfficialCard({ state, isLoading, disabled, maxOpen, onStart }: { state: ArcadeVerificationState; isLoading: boolean; disabled: boolean; maxOpen: number; onStart: (floor: number, opportunity: number) => void }) {
+  const threshold = state.verification_threshold ?? null;
+  // 일반 기록이 있으면 그 층만 다시 도전하고, 없으면 1~5층에서 고른다(서버 규칙과 같음)
+  const best = decodeCheongongScore(state.provisional_score);
+  const maxAttempts = state.max_attempts ?? 3;
+  const attempts = (state.attempts ?? []).filter((row) => row.status !== 'RESTORED' && row.status !== 'TECHNICAL_CANCELLED');
+  const [picked, setPicked] = useState(1);
+  const floor = best ? best.floor : Math.min(maxOpen, picked);
+  const limit = MZ.recipe(floor).limit;
+  const need = verificationNeedMs(floor, limit, threshold);
+  const consumed = new Set(attempts.filter((row) => row.consumed).map((row) => row.opportunity_number));
+  const opportunity = Array.from({ length: maxAttempts }, (_, i) => i + 1).find((n) => !consumed.has(n)) ?? maxAttempts;
+  const activeRun = state.active_run_id ?? null;
+  const finished = state.session_status === 'COMPLETED';
+  const goal = !best || need === null
+    ? '이번 달 일반 기록이 없어서 기준 시간이 없어요. 3번 중 가장 좋은 기록이 공인 기록이 돼요.'
+    : need >= limit ? `${floor}층을 제한 시간(${limit / 1000}초) 안에 통과하면 원래 기록 ${formatCheongongSeconds(best.clearMs)}가 공인돼요.`
+    : `${floor}층을 ${formatCheongongSeconds(need)} 안에 통과하면 원래 기록 ${formatCheongongSeconds(best.clearMs)}가 공인돼요.`;
+  return <section className="rounded-card-md border p-4 sm:p-5" style={{ borderColor: 'rgba(255,201,74,.65)', background: 'linear-gradient(180deg,rgba(122,84,16,.55),rgba(40,30,70,.85))', color: IVORY }}>
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <h3 className="font-display text-2xl" style={{ color: GOLD }}>🏅 천공 미궁 공인 도전</h3>
+        <p className="mt-1 text-sm font-bold" style={{ color: IVORY }}>{state.period_name ?? '이번 달'} 기록을 운영국이 공인하는 도전이에요. 모두 {maxAttempts}번씩 도전할 수 있어요.</p>
+      </div>
+      <span className="rounded-pill border border-white/20 bg-black/30 px-3 py-1 text-sm font-black" style={{ color: GOLD }}>남은 기회 {state.remaining_attempts ?? 0}회</span>
+    </div>
+    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      <Stat label="이번 달 일반 최고 기록" value={state.has_provisional_record === false ? '없음' : formatCheongongScore(state.provisional_score)} />
+      <Stat label="인증 기준" value={!best || need === null ? '3번 중 최고 기록' : `${floor}층 · ${formatCheongongSeconds(need)} 이내`} />
+    </div>
+    <div className="mt-3 grid grid-cols-3 gap-2">{Array.from({ length: maxAttempts }, (_, i) => {
+      const row = [...attempts].reverse().find((entry) => entry.opportunity_number === i + 1);
+      const good = Boolean(row?.valid_run && row.official_score !== null && (threshold === null || Number(row.official_score) >= threshold));
+      return <div key={i} className="rounded-xl border bg-black/25 p-2 text-center" style={{ borderColor: good ? '#ffc94a' : 'rgba(255,255,255,.18)' }}>
+        <div className="text-sm font-black" style={{ color: IVORY }}>{i + 1}차</div>
+        <div className="mt-0.5 text-sm font-bold" style={{ color: good ? GOLD : SOFT }}>{!row ? '아직 안 함' : row.status !== 'TERMINAL' ? '진행 중' : row.valid_run ? formatCheongongScore(row.official_score) : '통과 못 함'}</div>
+      </div>;
+    })}</div>
+    {state.success_achieved && <p className="mt-3 rounded-xl border p-3 text-sm font-bold" style={{ borderColor: '#ffc94a', color: GOLD, background: 'rgba(0,0,0,.25)' }}>인증 기준을 넘었어요! 이번 달 최고 기록이 공인돼요.{!finished && (state.remaining_attempts ?? 0) > 0 ? ' 남은 기회로 더 좋은 기록에 도전할 수 있어요.' : ''}</p>}
+    {finished ? <p className="mt-3 text-sm font-bold" style={{ color: IVORY }}>공인 도전을 모두 마쳤어요. 최종 순위는 운영국이 확정하면 정해져요.</p> : activeRun ? <p className="mt-3 rounded-xl border border-white/25 bg-black/30 p-3 text-sm font-bold" style={{ color: IVORY }}>끝나지 않은 공인 도전이 있어요. 게임 화면이 사라졌다면 운영국에 ‘기술 취소’를 요청하세요. 이번 기회는 줄지 않아요.</p> : <>
+      {!best && <>
+        <div className="mt-4 text-sm font-black" style={{ color: IVORY }}>도전할 층 고르기 · 1층~5층</div>
+        <div className="mt-2 grid grid-cols-5 gap-1.5">{[1, 2, 3, 4, 5].map((f) => <button key={f} type="button" aria-pressed={f === floor} aria-label={`공인 도전 ${f}층`} disabled={disabled} onClick={() => setPicked(f)} className="min-h-[44px] rounded-lg border font-display text-lg"
+          style={f === floor ? { background: '#ffc94a', borderColor: '#fff1b8', color: '#3a2300' } : { background: 'rgba(8,12,36,.6)', borderColor: 'rgba(255,201,74,.55)', color: GOLD }}>{f}</button>)}</div>
+      </>}
+      <p className="mt-3 text-base font-bold" style={{ color: GOLD }}>{goal}</p>
+      {best && !state.success_achieved && <p className="mt-1 text-sm font-bold" style={{ color: IVORY }}>기준보다 늦게 통과하면 그 기록이 대신 남고, 3번 모두 통과하지 못하면 이번 달 공인 기록이 없어요.</p>}
+      <p className="mt-1 text-sm font-bold" style={{ color: IVORY }}>매번 처음 보는 미로가 나와요. 시작하면 기회 1번을 쓰고, 도중에 그만두거나 창을 닫아도 돌아오지 않아요.</p>
+      <button className="btn-primary mt-3 w-full text-lg" disabled={disabled || isLoading || !state.can_attempt || !state.session_id} onClick={() => onStart(floor, opportunity)}>{isLoading ? '공인 도전 확인 중…' : state.can_attempt ? `${floor}층 공인 도전 시작 (${opportunity}차)` : '지금은 공인 도전을 시작할 수 없어요'}</button>
+    </>}
+  </section>;
+}
+
+function OfficialResultSheet({ outcome, official, guard, onLobby }: { outcome: { finish: FinishPayload; server: CheongongSubmitResult | null; floor: number }; official: OfficialRun; guard: boolean; onLobby: () => void }) {
+  const { finish, server, floor } = outcome;
+  const accepted = Boolean(server?.accepted);
+  const clearMs = Number(server?.official_duration_ms ?? finish.clearMs ?? 0);
+  const passed = accepted && (official.threshold === null || Number(server?.official_score ?? 0) >= official.threshold);
+  const left = Math.max(0, official.maxAttempts - Number(server?.verification_capture?.consumed_attempts ?? official.opportunity));
+  const failTitle = finish.result === 'TIME' ? '시간이 다 됐어요' : finish.result === 'STEPS' ? '걸음을 다 썼어요' : finish.result === 'QUIT' ? '도전을 멈췄어요' : '공인 기록으로 인정되지 않았어요';
+  return <Sheet>
+    <div className="text-base font-black" style={{ color: GOLD }}>🏅 공인 도전 {official.opportunity}차</div>
+    {accepted ? <>
+      <h2 className="mt-1 font-display text-3xl" style={{ color: GOLD }}>{floor}층 통과!</h2>
+      <div className="my-2 font-display text-6xl leading-none" style={{ color: GOLD }}>{formatCheongongSeconds(clearMs)}</div>
+      <p className="text-base font-bold" style={{ color: IVORY }}>{official.threshold === null ? '공인 기록 후보로 저장했어요.' : passed ? '기준 시간 안에 통과했어요! 이번 달 최고 기록이 공인돼요.' : `인증 기준은 ${formatCheongongThreshold(official.threshold)}예요. 조금 늦었어요.`}</p>
+    </> : <>
+      <h2 className="mt-1 font-display text-3xl" style={{ color: GOLD }}>{failTitle}</h2>
+      <p className="mt-2 text-base" style={{ color: IVORY }}>{finish.result === 'CLEAR' ? `${server?.message ?? '이동 기록을 확인하지 못했어요.'} ` : ''}{floor}층은 이번에 통과하지 못했어요.</p>
+    </>}
+    <p className="mt-2 text-base font-bold" style={{ color: IVORY }}>{left > 0 ? `남은 기회는 ${left}번이에요.` : '공인 도전 기회를 모두 썼어요.'}</p>
+    <button disabled={guard} className="btn-primary mt-4 w-full text-lg" onClick={onLobby}>{left > 0 ? '돌아가서 다시 도전하기' : '탑으로 돌아가기'}</button>
   </Sheet>;
 }

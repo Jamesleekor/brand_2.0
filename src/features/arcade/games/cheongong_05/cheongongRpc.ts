@@ -10,6 +10,7 @@ export const CHEONGONG_SCORE_FLOOR = 1_000_000;
 
 const RunId = z.number().int().positive();
 const CreateSchema = z.object({ p_floor: z.number().int().min(1).max(50) });
+const CreateVerificationSchema = z.object({ p_session_id: z.number().int().positive(), p_idempotency_key: z.string().uuid(), p_floor: z.number().int().min(1).max(50) });
 const BeginSchema = z.object({ p_run_id: RunId });
 const SubmitSchema = z.object({
   p_run_id: RunId,
@@ -80,6 +81,8 @@ export interface CheongongSubmitResult {
   first_clear_this_period?: boolean;
   previous_best_ms?: number | null;
   new_best?: boolean;
+  /** 공인 도전일 때만: 서버가 이번 기회를 기록한 결과 */
+  verification_capture?: { captured?: boolean; consumed_attempts?: number; success_achieved?: boolean } | null;
 }
 
 async function rpc<TOutput>(client: SupabaseClient, fn: string, schema: z.ZodTypeAny | null, input: Record<string, unknown>): Promise<RpcResult<TOutput>> {
@@ -95,6 +98,8 @@ async function rpc<TOutput>(client: SupabaseClient, fn: string, schema: z.ZodTyp
 export const cheongongRpc = {
   getState: (client: SupabaseClient) => rpc<CheongongState>(client, 'student_get_cheongong_05_state', null, {}),
   createRun: (client: SupabaseClient, input: { p_floor: number }) => rpc<CheongongRunBootstrap>(client, 'student_create_cheongong_05_run', CreateSchema, input),
+  /** 공인 도전: 이번 달 최고 층을 1회 시작(기회는 학생당 3회). 일반 기록이 없으면 1~5층. */
+  createVerificationRun: (client: SupabaseClient, input: z.infer<typeof CreateVerificationSchema>) => rpc<CheongongRunBootstrap>(client, 'student_create_cheongong_05_verification_run', CreateVerificationSchema, input),
   beginRun: (client: SupabaseClient, input: { p_run_id: number }) => rpc<CheongongRunStarted>(client, 'student_begin_cheongong_05_run', BeginSchema, input),
   submitRun: (client: SupabaseClient, input: z.infer<typeof SubmitSchema>) => rpc<CheongongSubmitResult>(client, 'student_submit_cheongong_05_run', SubmitSchema, input),
 };
@@ -107,11 +112,20 @@ const CHEONGONG_MESSAGES: Record<string, string> = {
   P05M5: '미궁을 준비하지 못했어요. 다시 도전해 주세요.',
   P05M6: '이 층의 미궁을 준비하지 못했어요. 운영국에 알려 주세요.',
   P05M7: '천공 미궁 공인도전은 아직 열리지 않았어요.',
+  P05M8: '공인 도전은 이번 달에 통과한 가장 높은 층만 도전할 수 있어요.',
+  P0269: '남은 기회가 없거나 진행 중인 공인 도전이 있어요. 새로고침한 뒤 다시 확인해 주세요.',
 };
 
 export function cheongongErrorMessage(error: { type: string; code?: string; error: string }): string {
   if (error.code && CHEONGONG_MESSAGES[error.code]) return CHEONGONG_MESSAGES[error.code];
   return arcadeErrorMessage(error);
+}
+
+/** 이 층을 얼마 안에 통과해야 인증 기준을 넘는지(ms). null = 이 층으로는 기준을 넘을 수 없음. */
+export function verificationNeedMs(floor: number, limitMs: number, threshold: number | null | undefined): number | null {
+  if (threshold === null || threshold === undefined) return limitMs;
+  const need = floor * CHEONGONG_SCORE_FLOOR + 999_999 - Number(threshold);
+  return need < 0 ? null : Math.min(limitMs, need);
 }
 
 /** 순위 점수(층 × 1,000,000 + (999,999 − 통과ms))를 "23층 · 41.27초"로 풀어 쓴다. */
@@ -131,4 +145,11 @@ export function formatCheongongScore(score: number | null | undefined): string {
   const decoded = decodeCheongongScore(score);
   if (!decoded || decoded.floor <= 0) return '—';
   return `${decoded.floor}층 · ${formatCheongongSeconds(decoded.clearMs)}`;
+}
+
+/** 인증 기준: 같은 층을 (최고 기록 ÷ 0.8) 안에. 예: "30층 · 25.00초 이내". */
+export function formatCheongongThreshold(threshold: number | null | undefined): string {
+  const decoded = decodeCheongongScore(threshold);
+  if (!decoded || decoded.floor <= 0) return '—';
+  return `${decoded.floor}층 · ${formatCheongongSeconds(decoded.clearMs)} 이내`;
 }

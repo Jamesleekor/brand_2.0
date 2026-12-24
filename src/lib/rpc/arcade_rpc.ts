@@ -213,6 +213,15 @@ export interface ArcadeVerificationOverview {
   rows: ArcadeVerificationOverviewRow[];
 }
 
+export interface ArcadeStartAllVerificationResult {
+  period_id: number;
+  game_code: string;
+  started_count: number;
+  already_active_count: number;
+  already_done_count: number;
+  failed: Array<{ student_id: number; student_name: string; code: string; message: string }>;
+}
+
 export interface ArcadeRunResult {
   run_id: number;
   status: string;
@@ -355,6 +364,8 @@ export const arcadeTeacherRpc = {
     safeArcadeRpc<ArcadeSchemas.TeacherForceFinalizeArcadePeriodInput, ArcadeForceFinalizeResult>(client, 'teacher_force_finalize_arcade_period', ArcadeSchemas.TeacherForceFinalizeArcadePeriodSchema, input),
   startVerificationSession: (client: SupabaseClient, input: ArcadeSchemas.TeacherStartArcadeVerificationSessionInput) =>
     safeArcadeRpc<ArcadeSchemas.TeacherStartArcadeVerificationSessionInput, Record<string, unknown>>(client, 'teacher_start_arcade_verification_session', ArcadeSchemas.TeacherStartArcadeVerificationSessionSchema, input),
+  startAllVerificationSessions: (client: SupabaseClient, input: ArcadeSchemas.TeacherStartAllArcadeVerificationSessionsInput) =>
+    safeArcadeRpc<ArcadeSchemas.TeacherStartAllArcadeVerificationSessionsInput, ArcadeStartAllVerificationResult>(client, 'teacher_start_all_arcade_verification_sessions', ArcadeSchemas.TeacherStartAllArcadeVerificationSessionsSchema, input),
   endVerificationSession: (client: SupabaseClient, input: ArcadeSchemas.TeacherEndArcadeVerificationSessionInput) =>
     safeArcadeRpc<ArcadeSchemas.TeacherEndArcadeVerificationSessionInput, Record<string, unknown>>(client, 'teacher_end_arcade_verification_session', ArcadeSchemas.TeacherEndArcadeVerificationSessionSchema, input),
   cancelVerificationRun: (client: SupabaseClient, input: ArcadeSchemas.TeacherCancelArcadeVerificationRunInput) =>
@@ -439,6 +450,7 @@ export function arcadeErrorMessage(error: { type: string; code?: string; error: 
     P0292: '기간이 아직 진행 중이에요. "진행 중인 기간을 지금 종료" 옵션을 켜고 다시 시도해주세요.',
     P0293: '이 상태의 기간은 강제 확정할 수 없어요.',
     P0294: '강제 확정 후에도 해결되지 않은 보상권 기록이 남았어요. 인증 현황을 새로고침한 뒤 다시 시도해주세요.',
+    PGRST202: '서버에 이 기능이 아직 적용되지 않았어요. SQL Editor에서 이번 패치의 SQL을 먼저 실행해주세요.',
   };
   if (messages[error.code ?? '']) return messages[error.code ?? ''];
   if (error.type === 'VALIDATION') return error.error;

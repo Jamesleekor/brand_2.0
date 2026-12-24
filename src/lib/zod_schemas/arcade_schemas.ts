@@ -16,7 +16,7 @@ export const ArcadePeriodRecordsResultSchema = z.object({
     student_id: PositiveId,
     student_name: z.string(),
     brand_name: z.string().nullable(),
-    game_code: z.enum(['focus_reaction_01', 'pure_reaction_02', 'rakaruka_03', 'starlink_04', 'cheongong_05']),
+    game_code: z.enum(['focus_reaction_01', 'pure_reaction_02', 'rakaruka_03', 'starlink_04', 'cheongong_05', 'bigcatch_06']),
     play_count: z.number().int().nonnegative(),
     completed_count: z.number().int().nonnegative(),
     rejected_count: z.number().int().nonnegative(),
@@ -280,6 +280,13 @@ export const TeacherStartArcadeVerificationSessionSchema = z.object({
   p_student_id: PositiveId,
 });
 export type TeacherStartArcadeVerificationSessionInput = z.infer<typeof TeacherStartArcadeVerificationSessionSchema>;
+
+// 한 게임의 공인 도전을 공식 참여 학생 전원에게 한 번에 열기
+export const TeacherStartAllArcadeVerificationSessionsSchema = z.object({
+  p_period_id: PositiveId,
+  p_game_code: ArcadeGameCodeSchema,
+});
+export type TeacherStartAllArcadeVerificationSessionsInput = z.infer<typeof TeacherStartAllArcadeVerificationSessionsSchema>;
 
 export const TeacherEndArcadeVerificationSessionSchema = z.object({
   p_session_id: PositiveId,

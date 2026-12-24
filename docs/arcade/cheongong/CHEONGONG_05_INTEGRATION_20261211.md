@@ -6,9 +6,8 @@
 - 이미 통과한 층 재도전(기록 줄이기)은 횟수 차감 없이 무제한(`20261211_04`). 셈은 매번 계산: 도전을 만들기 직전(서버 확정 시각 기준) 최고 통과 층보다 높은 층이면 1회. 테스트요원(is_test_account)은 제한 없음·모든 층 선택.
 - 순위 점수 = 층 × 1,000,000 + (999,999 − 통과 ms). 공용 순위 함수(official_score DESC) 그대로 사용.
   화면에는 "23층 · 41.27초"로 표시(`formatCheongongScore`).
-- 공인도전은 아직 열지 않음: VERIFICATION run은 PLAYING 순간 P05M7로 막힘. 학생 화면의 인증 카드도 숨김.
+- (1차 당시) 공인도전은 열지 않았음 → 2026-12-24 구현. 아래 '공인 도전' 참고.
   인증 설정 행은 ENABLED(10/80/3) — 월간 동결(P0260) 방지용, 스타링크와 같은 이유.
-- **월말 기록 인증 세션을 열기 전에 천공 미궁 공인도전(같은 층 A/B/C 미공개 미로 3회)을 구현해야 한다.**
 
 ## 보안 구조 (스타링크 #04와 같은 모양, 공용 Arcade 함수 변경 없음)
 - 미로 은행 `arcade_cheongong_05_mazes` (engine_version `cheongong_05_engine_v1`, 층마다 60개, pool GENERAL).
@@ -37,6 +36,27 @@
 - 운영 DB PREFLIGHT 6/6 통과(읽기 전용).
 
 ## 아직 안 한 것
-- 공인도전(월말 인증 전 구현), 31~50층(버전 2: 새 엔진 버전 + 새 미로 은행).
-- 운영국 기간 기록 표(`teacher_get_arcade_period_records`)는 게임 목록이 고정이라 천공 미궁 행이 아직 나오지 않음.
+- 31~50층(버전 2: 새 엔진 버전 + 새 미로 은행).
 - React 화면은 사용자 로컬 `npm run build`로 타입 검사 필요(AI는 구문 검사만 함).
+
+## 공인 도전 (2026-12-24, `20261224_01_arcade_open_all_and_cheongong_official.sql`)
+- 학생당 3회. **동결된 이번 달 일반 최고 층만** 다시 도전한다(일반 기록이 없으면 1~5층 중 선택, 기준 없음).
+- 인증 기준은 **같은 층을 최고 기록 시간 ÷ 0.8 안에 통과**(예: 30층 20초 → 30층 25초 이내). 점수(층×100만)의 80%가 아니다.
+  `arcade_cheongong_05_verify_threshold`가 계산하고 `teacher_start_arcade_verification_session`에서 천공 미궁일 때만 쓴다.
+- 성공 → 원래 최고 기록 인정(더 빨랐으면 새 기록). 통과했지만 기준보다 늦음 → 그 늦은 기록이 공인 기록. 3번 모두 통과 못 함 → 공인 기록 없음(공용 규칙과 같음).
+- 미로는 공인 도전 전용 `pool='VERIFY'`(층마다 12개). 기간·층마다 A/B/C 3개를 처음 쓰는 순간 한 번 뽑고(`arcade_cheongong_05_verify_slots`),
+  학생마다 순서를 섞는다(`arcade_cheongong_05_verify_orders`). 지난 기간에 쓴 미로는 뒤로 미룬다.
+  기술 취소·초기화 뒤 이미 본 미로가 걸리면 본 적 없는 VERIFY 미로로 바꾼다.
+- `student_create_cheongong_05_verification_run(p_session_id, p_idempotency_key, p_floor)` → 이후 begin/submit은 일반 플레이와 같은 함수.
+- 오류: P05M8(고를 수 없는 층), P05M6(미로 없음).
+- 학생 화면: `CheongongArcade.tsx`의 OfficialCard / OfficialResultSheet.
+- 그만하기·시간 초과·걸음 초과는 기회 1회 사용(다른 게임과 같음). 화면이 사라지면 운영국 '기술 취소'로 복구.
+
+## 공인 도전 전체 열기 (모든 인증 게임 공용)
+- `teacher_start_all_arcade_verification_sessions(p_period_id, p_game_code)`: 공식 참여 학생 중 아직 안 열린 학생에게만 기존
+  `teacher_start_arcade_verification_session`을 한 명씩 호출. 이미 진행 중·완료 학생은 건드리지 않는다. 마감된 게임은 P0277.
+- 라카루카는 원래 한 번에 열리는 구조(`setOfficialWindow`)라 바꾸지 않았다.
+
+## GAME 06 월척의 바다 (운영 화면만 먼저)
+- 예약 코드 `bigcatch_06`. `arcade_games`에 이 코드로 등록되기 전에는 '준비 중' 안내만 보이고 버튼은 꺼져 있다.
+- 등록할 때 인증 설정 행(`arcade_verification_game_configs`)도 ENABLED로 함께 넣어야 월간 동결(P0260)이 막히지 않는다.
