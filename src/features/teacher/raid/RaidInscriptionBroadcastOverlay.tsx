@@ -27,6 +27,7 @@ const OUTCOME_REASON_LABEL: Record<string, string> = {
   ALL_COMPLETED: '각인자 전원이 주문을 완성했어요',
   TIME_UP: '제한 시간 안에 모두 완성하지 못했어요',
   NO_VOLUNTEERS: '지원자가 없어 주문을 막지 못했어요',
+  NOT_ENOUGH_VOLUNTEERS: '지원자가 부족해 주문을 막지 못했어요',
   TEACHER_CANCELLED: '운영국이 각인을 취소했어요',
   RAID_ENDED: '레이드가 끝났어요',
 };
@@ -121,7 +122,7 @@ function BroadcastVolunteer({ state, serverNow }: { state: RaidInscriptionPublic
         </div>
         {planned > 0 && (
           <div className="rounded-full border border-violet-200/50 bg-violet-500/15 px-6 py-2 text-2xl font-black text-violet-50">
-            각인자 {planned}명 선발
+            각인자 {planned}명 선발 · 모자라면 바로 실패
           </div>
         )}
       </div>
@@ -264,7 +265,10 @@ function BroadcastResult({ state, avoidFace = false }: { state: RaidInscriptionP
   const success = !cancelled && state.outcome === 'SUCCESS';
   const corrupted = state.corrupted ?? [];
   const label = state.corruption_label || '타락';
-  const reason = state.outcome_reason ? OUTCOME_REASON_LABEL[state.outcome_reason] ?? null : null;
+  // INSCRIPTION_SHORTAGE_20261224 — 지원자가 모자라 실패하면 몇 명이 부족했는지 함께 보여 준다
+  const reason = state.outcome_reason === 'NOT_ENOUGH_VOLUNTEERS'
+    ? `${OUTCOME_REASON_LABEL.NOT_ENOUGH_VOLUNTEERS} (${Number(state.volunteer_count ?? 0)}/${Number(state.planned_player_count ?? 0)}명)`
+    : state.outcome_reason ? OUTCOME_REASON_LABEL[state.outcome_reason] ?? null : null;
   return (
     <div className={cn('pointer-events-none absolute inset-x-0 z-[60] flex justify-center', avoidFace ? 'bottom-[18%]' : 'top-[24%]')}>
       <div

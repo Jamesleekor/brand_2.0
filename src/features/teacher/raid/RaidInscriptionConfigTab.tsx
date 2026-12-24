@@ -488,7 +488,7 @@ export default function RaidInscriptionConfigTab({ raidId, raidStatus }: { raidI
         <div className="mt-4">
           <div className="text-sm font-black text-violet-100">
             각인 인원 <span className="ml-1 rounded-full border border-violet-200/50 bg-violet-500/20 px-2 py-0.5 text-white">{form.playerCount}명</span>
-            <span className="ml-2 text-xs font-bold text-violet-200">지원자가 모자라면 지원한 학생만 칩니다 · 지원자가 0명이면 바로 실패</span>
+            <span className="ml-2 text-xs font-bold text-violet-200">지원자가 이 인원보다 적으면 바로 실패 (타락은 참가자 전체 중 무작위)</span>
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {Array.from({ length: 12 }, (_, i) => i + 1).map((count) => (

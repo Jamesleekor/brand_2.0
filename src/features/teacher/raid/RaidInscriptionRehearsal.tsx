@@ -155,12 +155,14 @@ export default function RaidInscriptionRehearsal({ settings }: { settings: Inscr
     // 선발
     if (!run.selected && now >= marks.selectedAt) {
       const volunteers = run.bots.filter((bot) => bot.volunteerAt < VOLUNTEER_MS).map((bot) => bot.id);
-      const others = shuffle(volunteers).slice(0, Math.max(0, run.settings.playerCount - (run.teacherVolunteered ? 1 : 0)));
-      run.selected = run.teacherVolunteered ? [ME_ID, ...others] : others;
+      // INSCRIPTION_SHORTAGE_20261224 — 지원자가 각인 인원보다 적으면 아무도 뽑지 않고 바로 실패(서버 규칙과 같게)
+      const shortage = volunteers.length + (run.teacherVolunteered ? 1 : 0) < run.settings.playerCount;
+      const others = shortage ? [] : shuffle(volunteers).slice(0, Math.max(0, run.settings.playerCount - (run.teacherVolunteered ? 1 : 0)));
+      run.selected = run.teacherVolunteered && !shortage ? [ME_ID, ...others] : others;
       for (const id of others) run.tracks[id] = simulateBot(run.settings.letterCount, run.settings.timeLimitMs);
     }
     // 판정
-    if (run.selected && !run.resolved && now >= marks.playStarts) {
+    if (run.selected && !run.resolved && (now >= marks.playStarts || run.selected.length === 0)) {
       const elapsed = now - marks.playStarts;
       const completions = run.selected.map((id) => (id === ME_ID ? run.me.completedMs : run.tracks[id]?.completedMs ?? null));
       const allDone = completions.length > 0 && completions.every((ms) => ms != null && ms <= elapsed);
@@ -252,7 +254,7 @@ export default function RaidInscriptionRehearsal({ settings }: { settings: Inscr
           }
         : { volunteered: false, selected: false },
       outcome: run.resolved?.outcome ?? null,
-      outcome_reason: run.resolved ? (run.resolved.outcome === 'SUCCESS' ? 'ALL_COMPLETED' : run.selected?.length ? 'TIME_UP' : 'NO_VOLUNTEERS') : null,
+      outcome_reason: run.resolved ? (run.resolved.outcome === 'SUCCESS' ? 'ALL_COMPLETED' : run.selected?.length ? 'TIME_UP' : run.teacherVolunteered || run.bots.some((bot) => bot.volunteerAt < VOLUNTEER_MS) ? 'NOT_ENOUGH_VOLUNTEERS' : 'NO_VOLUNTEERS') : null,
       boss_damage: run.resolved?.outcome === 'SUCCESS' ? Math.round((FAKE_BOSS_HP * s.bossDamagePercent) / 100) : null,
       barrier_heal: run.resolved?.outcome === 'SUCCESS' ? Math.round((FAKE_BARRIER * s.barrierHealPercent) / 100) : null,
       corrupted: (run.resolved?.corrupted ?? []).map((id) => ({ participant_id: id, student_name: nameOf(id), guild_name: null })),

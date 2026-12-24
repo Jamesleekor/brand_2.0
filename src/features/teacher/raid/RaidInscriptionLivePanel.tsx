@@ -29,6 +29,7 @@ const OUTCOME_REASON_LABEL: Record<string, string> = {
   ALL_COMPLETED: '전원 완성',
   TIME_UP: '시간 초과',
   NO_VOLUNTEERS: '지원자 없음',
+  NOT_ENOUGH_VOLUNTEERS: '지원자 부족',
   TEACHER_CANCELLED: '선생님이 취소',
   RAID_ENDED: '레이드 종료',
 };
@@ -283,7 +284,7 @@ export default function RaidInscriptionLivePanel({ raidId, raidStatus }: { raidI
               {volunteering && recruiting && Number.isFinite(closesAt) ? ` · ${Math.max(0, (closesAt - now) / 1000).toFixed(1)}초` : ''}
               {session.phase === 'PLAYING' && Number.isFinite(deadline) ? ` · 남은 ${formatSeconds(deadline - now)}초` : ''}
             </div>
-            {volunteering && <div className="text-sm font-black text-white">지원자 {session.volunteers.length}명 · 필요 {planned}명</div>}
+            {volunteering && <div className="text-sm font-black text-white">지원자 {session.volunteers.length}명 · 필요 {planned}명{session.volunteers.length < planned ? ' (모자라면 바로 실패)' : ''}</div>}
           </div>
 
           {volunteering && !recruiting && (

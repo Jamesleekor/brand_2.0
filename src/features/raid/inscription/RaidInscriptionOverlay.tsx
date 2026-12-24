@@ -226,7 +226,7 @@ function VolunteerPanel({
       )}
 
       <div className="text-center text-sm font-black text-[#e6d9ff]">
-        현재 지원자 {Number(state.volunteer_count ?? 0)}명 · 지원자 중 {Number(state.planned_player_count ?? 0)}명이 주문을 새겨요
+        현재 지원자 {Number(state.volunteer_count ?? 0)}명 · 지원자 중 {Number(state.planned_player_count ?? 0)}명이 주문을 새겨요 · 모자라면 바로 실패!
       </div>
       <div className="rounded-full border border-white/15 bg-black/55 px-4 py-1.5 text-xs font-black text-white/85">
         {inscriptionDifficultyLabel(state.difficulty, state.level)} · {Number(state.letter_count ?? 0)}글자 · 제한 {formatSeconds(Number(state.time_limit_ms ?? 0), 0)}초 · 키 {inscriptionKeysLabel(keys)}
@@ -529,6 +529,8 @@ function InscriptionResultBanner({ state, myParticipantId }: { state: RaidInscri
   const iAmCorrupted = myParticipantId != null && victims.some((victim) => victim.participant_id === myParticipantId);
   const failDetail = state.outcome_reason === 'NO_VOLUNTEERS'
     ? '지원자가 없어 보스의 주문이 완성되었어요.'
+    : state.outcome_reason === 'NOT_ENOUGH_VOLUNTEERS'
+    ? `지원자가 부족해 보스의 주문이 완성되었어요. (${Number(state.volunteer_count ?? 0)}/${Number(state.planned_player_count ?? 0)}명)`
     : '제한 시간 안에 모두 완성하지 못해 주문이 완성되었어요.';
 
   return (
