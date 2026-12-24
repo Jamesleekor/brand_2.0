@@ -18,6 +18,7 @@ import {
 import { formatClock, formatDuration, mergeClassValues, simulateScarecrow, type ScarecrowResult } from './raidScarecrowSim';
 import { squadThumbUrl } from './squadThumb'; // SQUAD_LIGHT_20261222
 import type { SquadSimulation } from './raidSimRoom'; // RAID_SIM_ROOM_V1_20261224
+import type { ContestSubmitResult } from '@/lib/rpc/scarecrow_contest_rpc'; // SCARECROW_CONTEST_V1_20261224
 
 const ELEMENTS: (RaidElement | null)[] = [null, 'EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK'];
 const ELEMENT_TONE: Record<string, string> = {
@@ -64,10 +65,16 @@ export default function RaidScarecrowSimulator({
 }) {
   const historyKey = simulation?.historyKey ?? HISTORY_KEY;
   const fair = simulation?.mode === 'FAIR';
-  const [elem, setElem] = useState<RaidElement | null>(defaultElement);
-  const [hp, setHp] = useState(1_000_000);
+  // SCARECROW_CONTEST_V1_20261224 — 대회 중에는 속성·체력·초당 횟수가 고정된다
+  const contest = simulation?.contest;
+  const [entry, setEntry] = useState<{ state: 'sending' } | { state: 'ok'; result: ContestSubmitResult } | { state: 'error'; text: string } | null>(null);
+  const [elemPick, setElem] = useState<RaidElement | null>(defaultElement);
+  const [hpPick, setHp] = useState(1_000_000);
+  const elem = contest?.element ?? elemPick;
+  const hp = contest?.hp ?? hpPick;
   const [hpInput, setHpInput] = useState('1000000');
-  const [taps, setTaps] = useState(5);
+  const [tapsPick, setTaps] = useState(5);
+  const taps = contest?.taps ?? tapsPick;
   const [classOn, setClassOn] = useState(!fair);
   const [phase, setPhase] = useState<'idle' | 'run' | 'done'>('idle');
   const [frame, setFrame] = useState(0);
@@ -154,6 +161,13 @@ export default function RaidScarecrowSimulator({
 
   const hit = () => {
     if (!result) return;
+    if (contest) {
+      // 버튼을 누른 순간 바로 보낸다(때리는 연출을 기다리다 마감되지 않게)
+      setEntry({ state: 'sending' });
+      contest.submit(effect.squads[0]?.members.map((m) => ({ slot: m.slot, character_id: m.character_id })) ?? [])
+        .then((r) => setEntry({ state: 'ok', result: r }))
+        .catch((e: unknown) => setEntry({ state: 'error', text: e instanceof Error ? e.message : '기록을 보내지 못했어요.' }));
+    }
     stopTimer();
     setFrame(0);
     setPhase('run');
@@ -239,7 +253,14 @@ export default function RaidScarecrowSimulator({
             </div>
           </section>
 
-          <section className="flex flex-col gap-2">
+          {contest && (
+            <section className="rounded-xl border border-yellow-300/50 bg-yellow-500/10 p-3 text-[13px] font-bold leading-relaxed text-yellow-50">
+              <div className="text-[14px] font-black">🏆 {contest.roundNo}라운드 대회 조건</div>
+              {elemLabel(elem)} 속성 · 체력 {man(hp)} · 1초에 {taps}번<br />
+              때릴 때마다 기록이 자동으로 제출돼요. 가장 좋은 기록만 남아요.
+            </section>
+          )}
+          {!contest && <section className="flex flex-col gap-2">
             <div className="text-[12px] font-black text-slate-400">허수아비 속성</div>
             <div className="grid grid-cols-4 gap-1.5">
               {ELEMENTS.map((e) => {
@@ -252,9 +273,9 @@ export default function RaidScarecrowSimulator({
                 );
               })}
             </div>
-          </section>
+          </section>}
 
-          <section className="flex flex-col gap-2">
+          {!contest && <section className="flex flex-col gap-2">
             <label htmlFor="scarecrow-hp" className="text-[12px] font-black text-slate-400">허수아비 체력</label>
             <div className="grid grid-cols-4 gap-1.5">
               {HP_PRESETS.map(([v, l]) => (
@@ -273,9 +294,9 @@ export default function RaidScarecrowSimulator({
               />
               <span className="text-[12px] text-slate-300">직접 입력</span>
             </div>
-          </section>
+          </section>}
 
-          <section className="flex flex-col gap-2">
+          {!contest && <section className="flex flex-col gap-2">
             <div className="text-[12px] font-black text-slate-400">1초에 몇 번 때릴까요?</div>
             <div className="grid grid-cols-3 gap-1.5">
               {TAP_PRESETS.map(([v, l]) => (
@@ -288,7 +309,7 @@ export default function RaidScarecrowSimulator({
               </span>
               우리 반 별자리 효과도 함께 계산
             </button>}
-          </section>
+          </section>}
 
           <button
             type="button"
@@ -368,6 +389,13 @@ export default function RaidScarecrowSimulator({
             )}
           </div>
 
+          {contest && phase === 'done' && entry && (
+            <div role="status" className={`rounded-xl border px-4 py-3 text-[15px] font-black ${entry.state === 'error' ? 'border-rose-300/60 bg-rose-500/15 text-rose-100' : entry.state === 'ok' && entry.result.guild_best ? 'border-yellow-300 bg-yellow-500/20 text-yellow-50' : 'border-cyan-300/40 bg-cyan-500/10 text-cyan-50'}`}>
+              {entry.state === 'sending' ? '기록을 보내는 중…'
+                : entry.state === 'error' ? `기록되지 않았어요: ${entry.text}`
+                  : entry.result.guild_best ? '🏆 우리 길드 최고 기록이에요! 제출 완료' : '제출 완료! 우리 길드 최고 기록은 아직 넘지 못했어요.'}
+            </div>
+          )}
           {phase === 'done' && result && (
             <div className="flex flex-col gap-3 rounded-2xl border border-yellow-300/35 bg-[#141f35] p-4">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

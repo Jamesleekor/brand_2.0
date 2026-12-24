@@ -812,6 +812,13 @@ export default function RaidControlPage() {
             >
               📊 밸런싱 분석실
             </Link>
+            {/* SCARECROW_CONTEST_V1_20261224 */}
+            <Link
+              to="/teacher/raid/scarecrow-contest"
+              className="rounded-card-md border border-yellow-300/50 bg-yellow-500/15 px-4 py-2 text-xs font-black text-yellow-50 hover:border-yellow-200"
+            >
+              🏆 허수아비 대회
+            </Link>
             {/* RAID_ADMIN_LAYOUT_TABS_20261023: "+ 새 레이드"는 아래 고정 상단바에 한 번만 둔다. */}
           </div>
         </header>

@@ -1,7 +1,7 @@
 // RAID_SIM_ROOM_V1_20261224 — 시뮬레이션 룸 (/raid/simulation)
 // 편성판(RaidSquadBoard)과 허수아비를 그대로 쓰되, 모든 편린(미니 엘리제아 제외)을 가진 상태로 연습한다.
-import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase/client';
 import type { RaidElement } from '@/lib/rpc/raid_student_rpc';
@@ -14,6 +14,9 @@ import {
   type SavedSlot, type SimCharacter, type SimMode, type SquadSimulation,
 } from './raidSimRoom';
 import type { SquadDraft } from './raidSquadModel';
+// SCARECROW_CONTEST_V1_20261224 — 천하제일 허수아비 때리기 대회
+import { scarecrowContestRpc, type ContestSlot, type ContestState } from '@/lib/rpc/scarecrow_contest_rpc';
+import { ContestResultDialog, clockText, elementArt, elementName, recordText, useContestRemaining, useScarecrowContest } from './ScarecrowContest';
 
 const BASE_CRIT_BP = 500;
 
@@ -56,9 +59,41 @@ export default function RaidSimRoomPage() {
 }
 
 function SimRoom({ base, all, userId, onExit }: { base: RaidSquadState; all: SimCharacter[]; userId: string; onExit: () => void }) {
-  const [mode, setMode] = useState<SimMode>('FAIR');
-  const [squadCount, setSquadCount] = useState<1 | 2 | 3>(1);
-  const [boss, setBoss] = useState<RaidElement | null>(null);
+  // SCARECROW_CONTEST_V1_20261224 — 라운드가 열려 있으면 '모두 같은 조건 · 스쿼드 1개 · 정해진 속성'으로 고정
+  const queryClient = useQueryClient();
+  const contestQuery = useScarecrowContest();
+  const contest = contestQuery.data ?? null;
+  const remaining = useContestRemaining(contest);
+  const live = contest?.phase === 'OPEN' && remaining > 0;
+  const openRound = live ? contest?.rounds.find((r) => r.round_no === contest.current_round) ?? null : null;
+  const contestId = contest?.id ?? 0;
+  const [load, setLoad] = useState<{ token: number; slots: SavedSlot[] } | null>(null);
+  const [showResult, setShowResult] = useState(false);
+  const refreshContest = useCallback(() => queryClient.invalidateQueries({ queryKey: ['scarecrow-contest'] }), [queryClient]);
+  // 시간이 다 되면 바로 결과를 확인한다
+  useEffect(() => {
+    if (contest?.phase !== 'OPEN' || remaining > 0) return;
+    const timer = window.setTimeout(() => { void refreshContest(); }, 700);
+    return () => window.clearTimeout(timer);
+  }, [contest?.phase, contest?.server_now, remaining, refreshContest]);
+  // 이 화면을 보고 있는 동안 라운드가 끝나면 결과 창을 한 번 띄운다
+  const watched = useRef<string | null>(null);
+  useEffect(() => {
+    if (!contest) return;
+    if (contest.phase === 'OPEN') { watched.current = `${contest.id}:${contest.current_round}`; setShowResult(false); return; }
+    if (contest.phase === 'CLOSED' && watched.current === `${contest.id}:${contest.current_round}`) { watched.current = null; setShowResult(true); }
+  }, [contest]);
+
+  const [modePick, setMode] = useState<SimMode>('FAIR');
+  const [countPick, setSquadCount] = useState<1 | 2 | 3>(1);
+  const [bossPick, setBoss] = useState<RaidElement | null>(null);
+  const mode: SimMode = openRound ? 'FAIR' : modePick;
+  const squadCount = openRound ? 1 : countPick;
+  const boss = openRound?.element ?? bossPick;
+  const contestElement = openRound?.element ?? null;
+  const contestRoundNo = openRound?.round_no ?? 0;
+  const contestHp = contest?.boss_hp ?? 0;
+  const contestTaps = contest?.taps_per_sec ?? 0;
   const [saved, setSaved] = useState<SavedSlot[]>(() => loadTarget(userId, new Set(all.map((c) => c.character_id))));
 
   const storeQuery = useQuery({
@@ -109,7 +144,16 @@ function SimRoom({ base, all, userId, onExit }: { base: RaidSquadState; all: Sim
       critFixedBp: mode === 'FAIR' ? Math.min(10000, BASE_CRIT_BP + all.reduce((s, c) => s + c.crit_bonus_bp, 0)) : null,
       critAddFor: (draft, unlocked) => (mode === 'FAIR' ? 0 : missing(draft, unlocked).reduce((s, id) => s + (critOf.get(id) ?? 0), 0)),
       mySlots: base.saved_slots.filter((s) => allIds.has(s.character_id)),
-      historyKey: `brand-raid-sim-history-v1:${userId}:${mode}`,
+      historyKey: `brand-raid-sim-history-v1:${userId}:${mode}${contestElement ? `:contest${contestId}-${contestRoundNo}` : ''}`,
+      contest: contestElement ? {
+        element: contestElement, hp: contestHp, taps: contestTaps, roundNo: contestRoundNo,
+        submit: async (slots: ContestSlot[]) => {
+          const result = await scarecrowContestRpc.submit(supabase, contestId, contestRoundNo, slots);
+          void refreshContest();
+          return result;
+        },
+      } : undefined,
+      load,
       lockedText: mode === 'MINE'
         ? '내 조건에서는 내가 실제로 연 스쿼드만 쓸 수 있어요.'
         : "위의 '스쿼드 수'를 늘리면 이 스쿼드도 쓸 수 있어요.",
@@ -122,15 +166,19 @@ function SimRoom({ base, all, userId, onExit }: { base: RaidSquadState; all: Sim
           price={price}
           priceLabel={priceLabel}
           crystal={Number(base.wallet?.crystal) || 0}
+          contest={contestElement != null}
         />
       ),
     };
-  }, [base, all, mode, userId, storeQuery.data]);
+  }, [base, all, mode, userId, storeQuery.data, contestElement, contestId, contestRoundNo, contestHp, contestTaps, load, refreshContest]);
+  const byId = useMemo(() => new Map(all.map((c) => [c.character_id, c])), [all]);
 
   const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-[12px] font-black ${on ? 'border-cyan-300 bg-cyan-500/25 text-cyan-50' : 'border-white/15 bg-black/30 text-slate-200'}`;
   return (
     <>
-      <div className="flex flex-none flex-wrap items-center gap-1.5 border-b border-white/10 bg-[#0a1a2c] px-3 py-2">
+      {contest && <ContestBar state={contest} live={live} remaining={remaining} onResult={() => setShowResult(true)} onLoadBest={(slots) => setLoad((v) => ({ token: (v?.token ?? 0) + 1, slots: slots.map((s) => ({ squad_no: 1, slot_no: s.slot, character_id: s.character_id })) }))} />}
+      {contest && showResult && <ContestResultDialog key={`${contest.id}-${contest.current_round}-${contest.phase}`} state={contest} characters={byId} onClose={() => setShowResult(false)} />}
+      {!openRound && <div className="flex flex-none flex-wrap items-center gap-1.5 border-b border-white/10 bg-[#0a1a2c] px-3 py-2">
         <button type="button" aria-pressed={mode === 'FAIR'} onClick={() => setMode('FAIR')} className={chip(mode === 'FAIR')}>🏟️ 모두 같은 조건</button>
         <button type="button" aria-pressed={mode === 'MINE'} onClick={() => setMode('MINE')} className={chip(mode === 'MINE')}>🙋 내 조건</button>
         {mode === 'FAIR' && (
@@ -146,7 +194,7 @@ function SimRoom({ base, all, userId, onExit }: { base: RaidSquadState; all: Sim
             ? '모든 편린을 가졌다고 치고 계산해요. 누가 해도 조건이 같아서 편성 실력만 겨룰 수 있어요.'
             : '내 보유 보너스와 치명타율로 계산해요. 이 편린을 사면 얼마나 강해질지 볼 때 써요.'}
         </span>
-      </div>
+      </div>}
       <div className="min-h-0 flex-1">
         <RaidSquadBoard
           state={state}
@@ -163,13 +211,56 @@ function SimRoom({ base, all, userId, onExit }: { base: RaidSquadState; all: Sim
   );
 }
 
-function SimStrip({ characters, placed, missing, price, priceLabel, crystal }: {
+/** SCARECROW_CONTEST_V1_20261224 — 대회 안내줄: 라운드 · 남은 시간 · 우리 길드 기록 */
+function ContestBar({ state, live, remaining, onResult, onLoadBest }: {
+  state: ContestState;
+  live: boolean;
+  remaining: number;
+  onResult: () => void;
+  onLoadBest: (slots: ContestSlot[]) => void;
+}) {
+  const round = state.rounds.find((r) => r.round_no === state.current_round);
+  const mine = live ? round?.results.find((r) => r.guild_id === state.my_guild_id) : undefined;
+  const best = state.my_guild_best;
+  const button = 'min-h-[40px] flex-none rounded-lg border border-yellow-300/60 bg-yellow-500/20 px-3 text-[13px] font-black text-yellow-50';
+  return (
+    <div className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-yellow-300/40 bg-[#2a1d0a] px-3 py-2">
+      {live && round ? (
+        <>
+          <img src={elementArt(round.element)} alt="" className="h-12 w-12 flex-none object-contain" />
+          <div className="min-w-0">
+            <div className="text-[12px] font-bold text-yellow-100/90">🏆 {round.round_no} / {state.total_rounds} 라운드</div>
+            <div className="text-lg font-black leading-tight text-yellow-50">{elementName(round.element)}</div>
+          </div>
+          <div className={`flex-none font-mono text-3xl font-black tabular-nums ${remaining <= 30_000 ? 'text-rose-300' : 'text-white'}`} aria-label="남은 시간">{clockText(remaining)}</div>
+          <div className="min-w-[150px] flex-1 text-[13px] font-bold leading-snug text-yellow-50">
+            {best ? <>우리 길드 {mine ? <b>{mine.rank}위</b> : ''} · {recordText(best)}<br /><span className="text-yellow-100/80">{best.student_name}의 편성</span></> : '아직 우리 길드 기록이 없어요. 편성하고 허수아비를 때려 보세요!'}
+          </div>
+          {best && <button type="button" onClick={() => onLoadBest(best.slots)} className={button}>길드 최고 편성 불러오기</button>}
+        </>
+      ) : (
+        <>
+          <span className="min-w-0 flex-1 text-[14px] font-black text-yellow-50">
+            🏆 {state.phase === 'READY' ? '허수아비 때리기 대회가 곧 시작돼요! 속성은 라운드가 시작되면 공개돼요.'
+              : state.phase === 'FINISHED' ? '대회가 끝났어요. 모두 멋졌어요!'
+                : state.current_round < state.total_rounds ? `${state.current_round}라운드가 끝났어요. 다음 라운드를 기다려 주세요.` : '모든 라운드가 끝났어요. 최종 결과를 기다려 주세요.'}
+          </span>
+          {state.rounds.some((r) => !r.open) && <button type="button" onClick={onResult} className={button}>결과 보기</button>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function SimStrip({ characters, placed, missing, price, priceLabel, crystal, contest }: {
   characters: SimCharacter[];
   placed: number[];
   missing: number[];
   price: (id: number) => number | null;
   priceLabel: (id: number) => string;
   crystal: number;
+  /** 대회 중에는 구매 안내를 숨긴다 */
+  contest: boolean;
 }) {
   const catalog = useRaidPassiveCatalog();
   const byId = useMemo(() => new Map(characters.map((c) => [c.character_id, c])), [characters]);
@@ -182,9 +273,10 @@ function SimStrip({ characters, placed, missing, price, priceLabel, crystal }: {
     .filter((h) => h.why.length > 0);
   const pending = hidden.filter((h) => h.why.includes(PENDING_REASON));
   const unseen = hidden.filter((h) => !h.why.includes(PENDING_REASON));
+  if (contest && hidden.length === 0) return null;
   return (
     <div className="max-h-[84px] flex-none space-y-1 overflow-y-auto border-t border-white/10 bg-[#101a2c] px-3 py-1.5 text-[11px] font-bold leading-relaxed">
-      {missing.length === 0 ? (
+      {contest ? null : missing.length === 0 ? (
         <div className="text-emerald-200">✅ 이 편성의 편린을 모두 가지고 있어요. 실제 스쿼드로 바로 쓸 수 있어요!</div>
       ) : (
         <div className="text-amber-100">

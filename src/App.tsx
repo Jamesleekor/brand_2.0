@@ -42,6 +42,7 @@ import RaidSquadPage from '@/features/raid/squad/RaidSquadPage'; // RAID_SQUAD_V
 import RaidSimRoomPage from '@/features/raid/squad/RaidSimRoomPage'; // RAID_SIM_ROOM_V1_20261224
 import TeacherArcadePage from '@/features/arcade/TeacherArcadePage';
 import RaidControlPage from '@/features/teacher/raid/RaidControlPage';
+import ScarecrowContestPage from '@/features/teacher/raid/ScarecrowContestPage'; // SCARECROW_CONTEST_V1_20261224
 import RaidBalanceLabPage from '@/features/teacher/raid/RaidBalanceLabPage';
 import RaidBroadcastPage from '@/features/teacher/raid/RaidBroadcastPage';
 // RAID_V15_E4A_BROADCAST_ROUTE
@@ -303,6 +304,7 @@ export default function App() {
         <Route path="/teacher/arcade" element={<TeacherArcadePage />} />
         <Route path="/teacher/raid" element={<RaidControlPage />} />
         <Route path="/teacher/raid/analytics" element={<RaidBalanceLabPage />} />
+        <Route path="/teacher/raid/scarecrow-contest" element={<ScarecrowContestPage />} />
         <Route path="/teacher/raid/:raidId/broadcast" element={<RaidBroadcastPage />} />
         {/* GM_ASCENSION_BROADCAST_WINDOW_20261222: 그랜드마스터 전직 연출 중계 창 */}
         <Route path="/teacher/grandmaster/:trialId/screen" element={<GrandmasterBroadcastPage />} />

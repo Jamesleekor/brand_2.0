@@ -8,11 +8,13 @@ import { supabase } from '@/lib/supabase/client';
 import { useStudentId } from '@/stores/auth_store';
 import { cn } from '@/lib/utils/cn';
 import { RaidResultModal } from '@/features/raid/RaidResultModal';
+import { useScarecrowContest } from '@/features/raid/squad/ScarecrowContest'; // SCARECROW_CONTEST_V1_20261224
 
 export default function RaidPortalPage() {
   const studentId = useStudentId();
   const navigate = useNavigate();
   const [selectedResultRaidId, setSelectedResultRaidId] = useState<number | null>(null);
+  const contest = useScarecrowContest().data ?? null;
 
   const portalQuery = useQuery({
     queryKey: ['raid-portal', studentId],
@@ -87,37 +89,56 @@ export default function RaidPortalPage() {
           </div>
         </header>
 
-        {/* RAID_SQUAD_GRID_3X3_20261212: 상태 상자·흔적 버튼을 빼고, 스쿼드 편성 입구를 크게 */}
-        <button
-          type="button"
-          onClick={() => navigate('/raid/squad')}
-          className="group mt-6 flex w-full items-center gap-4 rounded-card-lg border border-yellow-300/55 bg-gradient-to-r from-yellow-500/20 via-amber-500/10 to-transparent px-5 py-4 text-left shadow-[0_0_30px_rgba(250,204,21,0.12)] transition hover:border-yellow-300 hover:from-yellow-500/30"
-        >
-          <span className="flex h-14 w-14 flex-none items-center justify-center rounded-full border-2 border-yellow-300/50 bg-black/30 text-3xl">⚔️</span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-display text-xl text-yellow-50">스쿼드 편성</span>
-            <span className="mt-0.5 block text-xs font-bold leading-5 text-yellow-100/80">
-              레이드가 열리기 전에도 3×3 배치판에서 출전 스쿼드를 미리 짜 둘 수 있어요.
+        {/* SCARECROW_CONTEST_V1_20261224: 대회가 열려 있을 때만 보이는 입구 */}
+        {contest && contest.phase !== 'FINISHED' && (
+          <button
+            type="button"
+            onClick={() => navigate('/raid/simulation')}
+            className="mt-6 flex w-full items-center gap-4 rounded-card-lg border-2 border-[#fff0b0] bg-[#ffc62b] px-5 py-4 text-left text-[#17130c]"
+          >
+            <img src={`${import.meta.env.BASE_URL}scarecrow/FIRE.webp`} alt="" className="h-16 w-16 flex-none object-contain" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-xl">{contest.title}</span>
+              <span className="mt-0.5 block text-sm font-bold">{contest.phase === 'OPEN' ? `${contest.current_round}라운드 진행 중! 지금 바로 참가하세요.` : '시뮬레이션 룸에 모여 다음 라운드를 기다려 주세요.'}</span>
             </span>
-          </span>
-          <span className="flex-none text-2xl font-black text-yellow-200 transition group-hover:translate-x-1">›</span>
-        </button>
+            <span className="flex-none text-2xl font-black">›</span>
+          </button>
+        )}
 
-        {/* RAID_SIM_ROOM_V1_20261224: 모든 편린으로 편성을 연습하는 시뮬레이션 룸 입구 */}
-        <button
-          type="button"
-          onClick={() => navigate('/raid/simulation')}
-          className="group mt-3 flex w-full items-center gap-4 rounded-card-lg border border-cyan-300/45 bg-gradient-to-r from-cyan-500/15 via-sky-500/5 to-transparent px-5 py-3 text-left transition hover:border-cyan-300 hover:from-cyan-500/25"
-        >
-          <span className="flex h-12 w-12 flex-none items-center justify-center rounded-full border-2 border-cyan-300/50 bg-black/30 text-2xl">🧪</span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-display text-lg text-cyan-50">시뮬레이션 룸</span>
-            <span className="mt-0.5 block text-xs font-bold leading-5 text-cyan-100/80">
-              아직 없는 편린까지 모두 써서 스쿼드를 짜고, 허수아비를 때려 볼 수 있어요.
+        {/* RAID_PORTAL_TWO_COLUMN_20261224: 스쿼드 편성 | 시뮬레이션 룸 좌우 배치(휴대폰은 위아래) */}
+        <div className="mt-6 grid gap-3 md:grid-cols-2">
+          {/* RAID_SQUAD_GRID_3X3_20261212: 상태 상자·흔적 버튼을 빼고, 스쿼드 편성 입구를 크게 */}
+          <button
+            type="button"
+            onClick={() => navigate('/raid/squad')}
+            className="group flex h-full w-full items-center gap-4 rounded-card-lg border border-yellow-300/55 bg-gradient-to-r from-yellow-500/20 via-amber-500/10 to-transparent px-5 py-4 text-left shadow-[0_0_30px_rgba(250,204,21,0.12)] transition hover:border-yellow-300 hover:from-yellow-500/30"
+          >
+            <span className="flex h-14 w-14 flex-none items-center justify-center rounded-full border-2 border-yellow-300/50 bg-black/30 text-3xl">⚔️</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-xl text-yellow-50">스쿼드 편성</span>
+              <span className="mt-0.5 block text-xs font-bold leading-5 text-yellow-100/80">
+                레이드가 열리기 전에도 3×3 배치판에서 출전 스쿼드를 미리 짜 둘 수 있어요.
+              </span>
             </span>
-          </span>
-          <span className="flex-none text-2xl font-black text-cyan-200 transition group-hover:translate-x-1">›</span>
-        </button>
+            <span className="flex-none text-2xl font-black text-yellow-200 transition group-hover:translate-x-1">›</span>
+          </button>
+
+          {/* RAID_SIM_ROOM_V1_20261224: 모든 편린으로 편성을 연습하는 시뮬레이션 룸 입구 */}
+          <button
+            type="button"
+            onClick={() => navigate('/raid/simulation')}
+            className="group flex h-full w-full items-center gap-4 rounded-card-lg border border-cyan-300/45 bg-gradient-to-r from-cyan-500/15 via-sky-500/5 to-transparent px-5 py-4 text-left transition hover:border-cyan-300 hover:from-cyan-500/25"
+          >
+            <span className="flex h-14 w-14 flex-none items-center justify-center rounded-full border-2 border-cyan-300/50 bg-black/30 text-3xl">🧪</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-xl text-cyan-50">시뮬레이션 룸</span>
+              <span className="mt-0.5 block text-xs font-bold leading-5 text-cyan-100/80">
+                아직 없는 편린까지 모두 써서 스쿼드를 짜고, 허수아비를 때려 볼 수 있어요.
+              </span>
+            </span>
+            <span className="flex-none text-2xl font-black text-cyan-200 transition group-hover:translate-x-1">›</span>
+          </button>
+        </div>
 
         <section className="mt-6">
           {active ? (

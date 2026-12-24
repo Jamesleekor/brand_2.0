@@ -237,6 +237,18 @@ export default function RaidSquadBoard({
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
 
   const unlocked = useMemo(() => [true, Boolean(state.unlocked['2']), Boolean(state.unlocked['3'])], [state.unlocked]);
+  // SCARECROW_CONTEST_V1_20261224 — 우리 길드 최고 편성 불러오기
+  const loadToken = useRef(simulation?.load?.token ?? 0);
+  useEffect(() => {
+    const load = simulation?.load;
+    if (!load || load.token === loadToken.current) return;
+    loadToken.current = load.token;
+    setDraft(draftFromSaved(load.slots));
+    setDirty(true);
+    setCur(0);
+    setSel(null);
+    setMessage({ tone: 'ok', text: '우리 길드 최고 편성을 불러왔어요. 여기서 더 강하게 바꿔 보세요!' });
+  }, [simulation?.load]);
   // RAID_SIM_ROOM_V1_20261224 — 조건을 바꿔 지금 보던 스쿼드가 닫히면 1번 스쿼드로 돌아간다
   useEffect(() => { if (simulation && !unlocked[cur]) { setCur(0); setSel(null); } }, [simulation, unlocked, cur]);
   const characters = useMemo(
@@ -712,6 +724,7 @@ export default function RaidSquadBoard({
             {mobile ? '보스' : '상성 기준 보스'}
             <select
               value={bossElement ?? ''}
+              disabled={Boolean(simulation?.contest)}
               onChange={(e) => onBossChange?.((e.target.value || null) as RaidElement | null)}
               className="rounded border border-cyan-300/40 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-black text-cyan-50"
             >
@@ -850,7 +863,7 @@ export default function RaidSquadBoard({
       {/* RAID_SCARECROW_V1_20261218: 허수아비 시뮬레이터 (저장 전 편성으로도 바로 때려 볼 수 있어요) */}
       {scarecrow && (
         <RaidScarecrowSimulator
-          key={simulation?.mode ?? 'NORMAL'}
+          key={simulation?.historyKey ?? 'NORMAL'}
           characters={simulation ? simulation.rosterFor(state.characters ?? [], draft, unlocked) : state.characters ?? []}
           draft={draft}
           unlocked={unlocked}

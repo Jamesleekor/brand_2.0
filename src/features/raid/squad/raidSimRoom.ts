@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RaidElement } from '@/lib/rpc/raid_student_rpc';
 import type { RaidSquadCharacter } from '@/lib/rpc/raid_squad_rpc';
 import type { RaidPassive } from '@/lib/rpc/raid_passive_rpc';
+import type { ContestSlot, ContestSubmitResult } from '@/lib/rpc/scarecrow_contest_rpc'; // SCARECROW_CONTEST_V1_20261224
 import { SQUAD_CELLS, SQUAD_COUNT, emptyDraft, type SquadDraft } from './raidSquadModel';
 
 /** 시뮬레이션 룸에서 빼는 편린 (미니 엘리제아 — 너무 강해서 연습이 되지 않음) */
@@ -17,6 +18,15 @@ export type SavedSlot = { squad_no: number; slot_no: number; character_id: numbe
 export interface SimCharacter extends RaidSquadCharacter {
   epithet: string | null;
   crit_bonus_bp: number;
+}
+
+/** SCARECROW_CONTEST_V1_20261224 — 대회 라운드가 열려 있을 때의 고정 조건 */
+export interface SimContest {
+  element: RaidElement;
+  hp: number;
+  taps: number;
+  roundNo: number;
+  submit: (slots: ContestSlot[]) => Promise<ContestSubmitResult>;
 }
 
 /** RaidSquadBoard 에 넘기는 시뮬레이션 룸 설정. 이 값이 있으면 서버 저장·스쿼드 구매가 모두 꺼진다 */
@@ -37,6 +47,10 @@ export interface SquadSimulation {
   /** 브라우저에 저장. 저장하지 못하면 false */
   onSave: (draft: SquadDraft) => boolean;
   renderStrip: (draft: SquadDraft, unlocked: boolean[]) => ReactNode;
+  /** 대회 라운드 진행 중에만 */
+  contest?: SimContest;
+  /** 바깥에서 편성을 불러올 때(우리 길드 최고 편성). token 이 바뀔 때마다 한 번 적용 */
+  load?: { token: number; slots: SavedSlot[] } | null;
 }
 
 export function placedIds(draft: SquadDraft, unlocked: boolean[]): number[] {
