@@ -1,6 +1,7 @@
 // RAID_SQUAD_V1_20261211 — 레이드 로비의 출전 스쿼드 (요약 카드 + 전체 화면 편성창)
 // 편성판 본체는 RaidSquadBoard (로비 밖 '스쿼드 편성' 페이지와 같은 화면)
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import type { RaidElement, RaidStatus } from '@/lib/rpc/raid_student_rpc';
@@ -109,15 +110,17 @@ export default function RaidSquadEditor({ raidId, status, bossElement }: {
         </div>
       )}
 
-      {open && editable && data && (
-        <div className="fixed inset-0 z-[90] flex items-stretch justify-center bg-black/85 sm:p-3" role="dialog" aria-modal="true" aria-label="출전 스쿼드 편성">
+      {/* RAID_SQUAD_LOBBY_PORTAL_20261224: 로비 오른쪽 패널(backdrop-blur) 안에 갇혀 저장 버튼이 화면 밖으로 밀리지 않도록 body에 띄운다 */}
+      {open && editable && data && createPortal(
+        <div className="fixed inset-0 z-[90] flex items-stretch justify-center bg-black/85 text-white sm:p-3" role="dialog" aria-modal="true" aria-label="출전 스쿼드 편성">
           <div className="h-full w-full max-w-5xl overflow-hidden border-yellow-300/40 sm:rounded-card-lg sm:border">
             <RaidSquadBoard state={data} bossElement={bossElement} onClose={() => setOpen(false)} />
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
-      {unlockSquad && data && <RaidSquadUnlockDialog squadNo={unlockSquad} state={data} onClose={() => setUnlockSquad(null)} />}
+      {unlockSquad && data && createPortal(<RaidSquadUnlockDialog squadNo={unlockSquad} state={data} onClose={() => setUnlockSquad(null)} />, document.body)}
     </div>
   );
 }
