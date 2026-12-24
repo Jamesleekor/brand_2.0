@@ -472,7 +472,8 @@ export default function RaidSquadBoard({
     catalogData?.overlap_rules,
   ), [overlapSquads, catalogData]);
   // RAID_CLASS_PASSIVE_BOARD_20261214: 우리 반 별자리 — 반 전체 효과가 반에서 가장 센지(✨) 아닌지(🌑)
-  const classBoardQuery = useClassPassiveBoard();
+  // SIM_ROOM_LIGHT_20261224 — '모두 같은 조건'에서는 쓰지 않는 값이라 서버에 묻지 않는다(반 전체 편성을 계산하는 무거운 요청)
+  const classBoardQuery = useClassPassiveBoard(simulation?.mode !== 'FAIR');
   const classBoard = simulation?.mode === 'FAIR' ? null : classBoardQuery.data; // RAID_SIM_ROOM_V1_20261224: 모두 같은 조건에서는 반 친구 효과를 뺀다
   const classStandings = useMemo(() => computeClassStandings(
     overlapSquads,

@@ -54,6 +54,8 @@ function applyRow(entry: Entry, row: PulseRow | null, initial = false) {
 
 function startPolling(entry: Entry, client: SupabaseClient, classroomId: number, audience: 'S' | 'T') {
   if (entry.pollTimer !== null) return;
+  // PULSE_LEAK_FIX_20261224 — 이미 정리한 신호면 다시 시작하지 않는다(연결을 닫을 때 오는 CLOSED 때문에 확인 타이머가 영원히 남던 문제)
+  if (entries.get(entry.key) !== entry) return;
   entry.pollTimer = window.setInterval(() => {
     if (document.visibilityState !== 'visible') return;
     void toolboxRpc.pulse(client, classroomId, audience).then((row) => applyRow(entry, row)).catch(() => undefined);
@@ -106,8 +108,8 @@ function release(client: SupabaseClient, entry: Entry) {
   entry.stopTimer = window.setTimeout(() => {
     if (entry.refs > 0) return;
     stopPolling(entry);
+    entries.delete(entry.key); // PULSE_LEAK_FIX_20261224 — 연결을 닫기 전에 먼저 지운다
     if (entry.channel) void client.removeChannel(entry.channel);
-    entries.delete(entry.key);
   }, 4_000);
 }
 

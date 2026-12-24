@@ -114,7 +114,8 @@ export function useQuizLive<T>(client: SupabaseClient, pulseKey: string | null, 
       if (!rel || rel(row.payload ?? {})) schedule(60);
     };
     const poll = () => { void quizRpc.pulse(client, pulseKey).then(apply).catch(() => undefined); };
-    const startPoll = () => { if (pollTimer === null) pollTimer = window.setInterval(() => { if (document.visibilityState === 'visible') poll(); }, FALLBACK_POLL_MS); };
+    // PULSE_LEAK_FIX_20261224 — 화면을 떠난 뒤(stopped)에는 확인 타이머를 다시 켜지 않는다
+    const startPoll = () => { if (!stopped && pollTimer === null) pollTimer = window.setInterval(() => { if (document.visibilityState === 'visible') poll(); }, FALLBACK_POLL_MS); };
     const stopPoll = () => { if (pollTimer !== null) window.clearInterval(pollTimer); pollTimer = null; };
 
     revRef.current = 0;
