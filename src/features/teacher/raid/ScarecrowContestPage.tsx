@@ -183,7 +183,13 @@ function Btn({ children, onClick, disabled, quiet = false }: { children: ReactNo
 
 function SetupForm({ busy, error, onBack, onCreate }: { busy: boolean; error: string | null; onBack: () => void; onCreate: (elements: RaidElement[], roundSeconds: number, hp: number) => void }) {
   const [elements, setElements] = useState<RaidElement[]>(() => shuffled(ALL));
-  const [minutes, setMinutes] = useState(5);
+  // SCARECROW_CONTEST_TIME_20261224 — 라운드 시간 직접 입력(분·초). 서버가 받는 범위: 30초 ~ 60분
+  const [minText, setMinText] = useState('5');
+  const [secText, setSecText] = useState('0');
+  const roundSeconds = (Number(minText) || 0) * 60 + (Number(secText) || 0);
+  const timeOk = roundSeconds >= 30 && roundSeconds <= 3600;
+  const digits = (v: string) => v.replace(/[^0-9]/g, '').slice(0, 2);
+  const duration = (sec: number) => [Math.floor(sec / 60) > 0 ? `${Math.floor(sec / 60)}분` : '', sec % 60 > 0 ? `${sec % 60}초` : ''].filter(Boolean).join(' ') || '0분';
   const [hp, setHp] = useState(2_000_000);
   const chip = (on: boolean) => `min-h-[46px] rounded-xl border px-4 text-base font-black ${on ? 'border-[#ffd84a] bg-[#ffd84a] text-[#17130c]' : 'border-white/30 bg-black/30'}`;
   return (
@@ -205,12 +211,22 @@ function SetupForm({ busy, error, onBack, onCreate }: { busy: boolean; error: st
           ))}
         </div>
       </section>
-      <section className="space-y-2"><h2 className="text-lg font-black">한 라운드 시간</h2><div className="flex flex-wrap gap-2">{[3, 4, 5, 6, 7, 8, 10].map((m) => <button key={m} type="button" aria-pressed={m === minutes} onClick={() => setMinutes(m)} className={chip(m === minutes)}>{m}분</button>)}</div></section>
+      <section className="space-y-2">
+        <h2 className="text-lg font-black">한 라운드 시간</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <input id="contest-min" inputMode="numeric" aria-label="라운드 시간(분)" value={minText} onChange={(e) => setMinText(digits(e.target.value))} onFocus={(e) => e.target.select()} className="h-[52px] w-20 rounded-xl border-2 border-[#ffd84a] bg-black/40 text-center text-2xl font-black text-white" />
+          <label htmlFor="contest-min" className="text-lg font-black">분</label>
+          <input id="contest-sec" inputMode="numeric" aria-label="라운드 시간(초)" value={secText} onChange={(e) => setSecText(digits(e.target.value))} onFocus={(e) => e.target.select()} className="h-[52px] w-20 rounded-xl border-2 border-[#ffd84a] bg-black/40 text-center text-2xl font-black text-white" />
+          <label htmlFor="contest-sec" className="text-lg font-black">초</label>
+        </div>
+        <div className="flex flex-wrap gap-2">{[3, 5, 7, 10, 12, 15, 20].map((m) => <button key={m} type="button" aria-pressed={m * 60 === roundSeconds} onClick={() => { setMinText(String(m)); setSecText('0'); }} className={chip(m * 60 === roundSeconds)}>{m}분</button>)}</div>
+        {!timeOk && <p role="alert" className="text-base font-black text-rose-200">라운드 시간은 30초부터 60분까지 정할 수 있어요.</p>}
+      </section>
       <section className="space-y-2"><h2 className="text-lg font-black">허수아비 체력</h2><div className="flex flex-wrap gap-2">{[[1_000_000, '100만'], [2_000_000, '200만'], [3_000_000, '300만'], [5_000_000, '500만']].map(([v, l]) => <button key={v} type="button" aria-pressed={v === hp} onClick={() => setHp(Number(v))} className={chip(v === hp)}>{l}</button>)}</div>
         <p className="text-sm text-slate-300">체력이 높을수록 전투가 길어져서, 시간이 지날수록 강해지는 편린이 유리해져요.</p></section>
-      <p className="text-lg font-black text-cyan-100">라운드 시간만 모두 {elements.length * minutes}분이에요. 결과를 보는 시간은 따로 잡아 주세요.</p>
+      <p className="text-lg font-black text-cyan-100">라운드 시간만 모두 {duration(elements.length * roundSeconds)}입니다. 결과를 보는 시간은 따로 잡아 주세요.</p>
       {error && <p role="alert" className="text-base font-black text-rose-200">{error}</p>}
-      <div className="flex gap-3"><Btn quiet onClick={onBack}>← 돌아가기</Btn><Btn disabled={busy} onClick={() => onCreate(elements, minutes * 60, hp)}>대회 만들기</Btn></div>
+      <div className="flex gap-3"><Btn quiet onClick={onBack}>← 돌아가기</Btn><Btn disabled={busy || !timeOk} onClick={() => onCreate(elements, roundSeconds, hp)}>대회 만들기</Btn></div>
     </div>
   );
 }
