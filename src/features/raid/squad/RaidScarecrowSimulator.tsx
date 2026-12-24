@@ -17,6 +17,7 @@ import {
 } from './raidSquadModel';
 import { formatClock, formatDuration, mergeClassValues, simulateScarecrow, type ScarecrowResult } from './raidScarecrowSim';
 import { squadThumbUrl } from './squadThumb'; // SQUAD_LIGHT_20261222
+import type { SquadSimulation } from './raidSimRoom'; // RAID_SIM_ROOM_V1_20261224
 
 const ELEMENTS: (RaidElement | null)[] = [null, 'EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK'];
 const ELEMENT_TONE: Record<string, string> = {
@@ -32,11 +33,11 @@ function elemKey(e: RaidElement | null) { return e ?? 'NONE'; }
 function elemLabel(e: RaidElement | null) { return e ? SQUAD_ELEMENT_LABELS[e] : '없음'; }
 function man(n: number) { return n >= 10_000 ? `${(Math.round(n / 1_000) / 10).toLocaleString('ko-KR')}만` : formatPower(n); }
 
-function loadHistory(): HistoryRow[] {
-  try { const raw = window.sessionStorage.getItem(HISTORY_KEY); return raw ? (JSON.parse(raw) as HistoryRow[]) : []; } catch { return []; }
+function loadHistory(key: string): HistoryRow[] {
+  try { const raw = window.sessionStorage.getItem(key); return raw ? (JSON.parse(raw) as HistoryRow[]) : []; } catch { return []; }
 }
-function saveHistory(rows: HistoryRow[]) {
-  try { window.sessionStorage.setItem(HISTORY_KEY, JSON.stringify(rows.slice(0, 5))); } catch { /* 저장 못 해도 괜찮아요 */ }
+function saveHistory(key: string, rows: HistoryRow[]) {
+  try { window.sessionStorage.setItem(key, JSON.stringify(rows.slice(0, 5))); } catch { /* 저장 못 해도 괜찮아요 */ }
 }
 
 export default function RaidScarecrowSimulator({
@@ -46,6 +47,7 @@ export default function RaidScarecrowSimulator({
   rules,
   defaultElement,
   classBoard,
+  simulation,
   onClose,
 }: {
   characters: RaidSquadCharacter[];
@@ -54,16 +56,20 @@ export default function RaidScarecrowSimulator({
   rules: RaidSquadRules;
   defaultElement: RaidElement | null;
   classBoard: ClassPassiveBoard | null | undefined;
+  /** RAID_SIM_ROOM_V1_20261224 — 시뮬레이션 룸에서 열었을 때만 */
+  simulation?: SquadSimulation;
   onClose: () => void;
 }) {
+  const historyKey = simulation?.historyKey ?? HISTORY_KEY;
+  const fair = simulation?.mode === 'FAIR';
   const [elem, setElem] = useState<RaidElement | null>(defaultElement);
   const [hp, setHp] = useState(1_000_000);
   const [hpInput, setHpInput] = useState('1000000');
   const [taps, setTaps] = useState(5);
-  const [classOn, setClassOn] = useState(true);
+  const [classOn, setClassOn] = useState(!fair);
   const [phase, setPhase] = useState<'idle' | 'run' | 'done'>('idle');
   const [frame, setFrame] = useState(0);
-  const [history, setHistory] = useState<HistoryRow[]>(() => loadHistory());
+  const [history, setHistory] = useState<HistoryRow[]>(() => loadHistory(historyKey));
   const [prevTime, setPrevTime] = useState<number | null>(null);
   const timer = useRef<number | null>(null);
 
@@ -100,20 +106,22 @@ export default function RaidScarecrowSimulator({
     staleTime: 60_000,
   });
   const data = profileQuery.data;
+  // RAID_SIM_ROOM_V1_20261224 — 모두 같은 조건이면 고정값, 내 조건이면 새로 살 편린의 치명타 보너스를 더한다
+  const baseCritBp = simulation?.critFixedBp ?? Math.min(10000, (Number(data?.crit_bp) || 500) + (simulation?.critAddFor(draft, unlocked) ?? 0));
 
   const result: ScarecrowResult | null = useMemo(() => {
     if (!data?.profile) return null;
     const classValues = mergeClassValues(data.profile.class, classBoard?.effects, classOn);
     return simulateScarecrow({
       profile: data.profile,
-      critBp: Number(data.crit_bp) || 500,
+      critBp: baseCritBp,
       critMultiplier: Number(data.crit_multiplier) || 2,
       coef: 0.02 * Number(rules.coef_scale ?? 2),
       hp,
       tapsPerSec: taps,
       classValues,
     });
-  }, [data, classBoard, classOn, rules.coef_scale, hp, taps]);
+  }, [data, baseCritBp, classBoard, classOn, rules.coef_scale, hp, taps]);
 
   // 설정이 바뀌면 다시 때릴 준비
   useEffect(() => { resetRun(); }, [elem, hp, taps, classOn, draft]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -137,7 +145,7 @@ export default function RaidScarecrowSimulator({
     const last = history[0];
     setPrevTime(last && last.time != null && last.hp === hp ? last.time : null);
     const next = [row, ...history].slice(0, 5);
-    saveHistory(next);
+    saveHistory(historyKey, next);
     setHistory(next);
   };
 
@@ -224,7 +232,7 @@ export default function RaidScarecrowSimulator({
             </div>
             <div className="text-[11px] text-slate-400">
               {elem ? <span className={advPct >= 2 ? 'font-bold text-emerald-300' : advPct <= -2 ? 'font-bold text-rose-300' : ''}>속성 상성 {advPct >= 0 ? '+' : ''}{advPct.toFixed(1)}%</span> : '속성 상성 없음'}
-              {data && <> · 치명타율 {(Math.min(10000, Number(data.crit_bp) + Number(data.profile?.crit_bp ?? 0)) / 100).toFixed(1)}%</>}
+              {data && <> · 치명타율 {(Math.min(10000, baseCritBp + Number(data.profile?.crit_bp ?? 0)) / 100).toFixed(1)}%</>}
             </div>
           </section>
 
@@ -271,12 +279,12 @@ export default function RaidScarecrowSimulator({
                 <button key={v} type="button" onClick={() => setTaps(v)} className={`min-h-[38px] rounded-lg border text-[12px] font-black ${chip(v === taps)}`}>{l}</button>
               ))}
             </div>
-            <button type="button" onClick={() => setClassOn((v) => !v)} className="flex min-h-[42px] items-center gap-2.5 rounded-lg border border-violet-300/35 bg-violet-500/10 px-3 text-left text-[12px] font-bold text-violet-50">
+            {!fair && <button type="button" onClick={() => setClassOn((v) => !v)} className="flex min-h-[42px] items-center gap-2.5 rounded-lg border border-violet-300/35 bg-violet-500/10 px-3 text-left text-[12px] font-bold text-violet-50">
               <span className={`relative h-5 w-9 flex-none rounded-full ${classOn ? 'bg-violet-500' : 'bg-slate-700'}`}>
                 <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${classOn ? 'left-[18px]' : 'left-0.5'}`} />
               </span>
               우리 반 별자리 효과도 함께 계산
-            </button>
+            </button>}
           </section>
 
           <button
@@ -379,7 +387,7 @@ export default function RaidScarecrowSimulator({
             <div className="flex items-center justify-between">
               <span className="text-[12px] font-black text-slate-400">지난 기록 (편성을 바꿔 가며 비교해 보세요)</span>
               {history.length > 0 && (
-                <button type="button" onClick={() => { setHistory([]); saveHistory([]); setPrevTime(null); }} className="text-[11px] text-slate-400 underline">지우기</button>
+                <button type="button" onClick={() => { setHistory([]); saveHistory(historyKey, []); setPrevTime(null); }} className="text-[11px] text-slate-400 underline">지우기</button>
               )}
             </div>
             {history.length === 0 && <p className="text-[12px] text-slate-400">아직 기록이 없어요.</p>}

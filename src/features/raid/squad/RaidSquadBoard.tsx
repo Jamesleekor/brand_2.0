@@ -13,6 +13,7 @@ import type { RaidPassive } from '@/lib/rpc/raid_passive_rpc';
 import { squadThumbUrl } from './squadThumb';
 import RaidSquadUnlockDialog from './RaidSquadUnlockDialog';
 import RaidScarecrowSimulator from './RaidScarecrowSimulator'; // RAID_SCARECROW_V1_20261218
+import type { SquadSimulation } from './raidSimRoom'; // RAID_SIM_ROOM_V1_20261224
 import { ATTACK_TYPE_META, AttackTypeBadge, CLASS_STANDING_META, attackTypeOf, ClassPassiveBoardPanel, PassiveDetail, PassiveRoleBadge, computeClassStandings, computePassiveOverlaps, prospectiveStanding, useClassPassiveBoard, useRaidPassiveCatalog, type ClassStandingStatus } from './RaidPassiveView';
 import {
   SQUAD_CELLS,
@@ -71,7 +72,7 @@ const cellNo = (index: number) => index + 1;
 const rowOf = (index: number) => SQUAD_ROW_LABELS[Math.floor(index / 3)];
 
 // SQUAD_LIGHT_20261222 — 편린 카드 한 장. 자기 내용이 바뀔 때만 다시 그린다(예전엔 마우스만 움직여도 목록 전체를 다시 그림)
-const SquadListCard = memo(function SquadListCard({ c, atSquad, atCell, passives, status, primaryMark, secondaryMark, mobile, open, popover, popoverAlign, onToggle, onHover, onDragChar }: {
+const SquadListCard = memo(function SquadListCard({ c, atSquad, atCell, passives, status, primaryMark, secondaryMark, unowned, mobile, open, popover, popoverAlign, onToggle, onHover, onDragChar }: {
   c: RaidSquadCharacter;
   atSquad: number | null;
   atCell: number | null;
@@ -79,6 +80,8 @@ const SquadListCard = memo(function SquadListCard({ c, atSquad, atCell, passives
   status: ClassStandingStatus | null;
   primaryMark: boolean;
   secondaryMark: boolean;
+  /** RAID_SIM_ROOM_V1_20261224 — 시뮬레이션 룸에서 내가 아직 없는 편린 */
+  unowned: boolean;
   mobile: boolean;
   open: boolean;
   popover: ReactNode;
@@ -105,6 +108,7 @@ const SquadListCard = memo(function SquadListCard({ c, atSquad, atCell, passives
         <span className="relative block aspect-[4/5] w-full overflow-hidden bg-[#1b2740]">
           <SquadPortrait url={c.image_url} name={c.name} className={at ? 'opacity-60' : ''} />
           <span className="absolute left-1 top-1 flex flex-col items-start gap-0.5">
+            {unowned && <span className="rounded bg-fuchsia-700/95 px-1 text-[10px] font-black leading-[16px] text-white">미보유</span>}
             {at && <span className="rounded bg-yellow-400 px-1.5 text-[11px] font-black leading-[17px] text-black">S{atSquad + 1}·{cellNo(atCell)}번</span>}
             {Number(c.element_bp || 10000) !== 10000 && <span className={`rounded px-1 font-mono text-[11px] font-black leading-[16px] ${squadBadgeTone(c.element_bp)}`}>{multiplierLabel(c.element_bp)}</span>}
           </span>
@@ -165,6 +169,7 @@ export default function RaidSquadBoard({
   title = '출전 스쿼드 편성',
   notice,
   onDirtyChange,
+  simulation,
 }: {
   state: RaidSquadState;
   /** 상성 기준 보스 속성. 연습 모드에서 null이면 상성 없이 공명력만 */
@@ -177,6 +182,8 @@ export default function RaidSquadBoard({
   title?: string;
   notice?: ReactNode;
   onDirtyChange?: (dirty: boolean) => void;
+  /** RAID_SIM_ROOM_V1_20261224 — 시뮬레이션 룸(서버 저장·스쿼드 구매 없음) */
+  simulation?: SquadSimulation;
 }) {
   const queryClient = useQueryClient();
   const width = useViewportWidth();
@@ -197,6 +204,7 @@ export default function RaidSquadBoard({
   const [atkFilter, setAtkFilter] = useState<'ALL' | 'PHYSICAL' | 'MAGIC'>('ALL');
   const [primaryOnly, setPrimaryOnly] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [ownFilter, setOwnFilter] = useState<'ALL' | 'OWNED' | 'MISSING'>('ALL'); // RAID_SIM_ROOM_V1_20261224
   const [message, setMessage] = useState<Msg>(null);
   const drag = useRef<{ kind: 'cell'; index: number } | { kind: 'char'; id: number } | null>(null);
   const passiveQuery = useRaidPassiveCatalog();
@@ -229,14 +237,21 @@ export default function RaidSquadBoard({
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
 
   const unlocked = useMemo(() => [true, Boolean(state.unlocked['2']), Boolean(state.unlocked['3'])], [state.unlocked]);
+  // RAID_SIM_ROOM_V1_20261224 — 조건을 바꿔 지금 보던 스쿼드가 닫히면 1번 스쿼드로 돌아간다
+  useEffect(() => { if (simulation && !unlocked[cur]) { setCur(0); setSel(null); } }, [simulation, unlocked, cur]);
   const characters = useMemo(
     () => (practice ? withPracticeElement(state.characters ?? [], bossElement, state.rules) : state.characters ?? []),
     [practice, state.characters, state.rules, bossElement],
   );
   const byId = useMemo(() => new Map(characters.map((c) => [c.character_id, c])), [characters]);
+  // RAID_SIM_ROOM_V1_20261224 — '내 조건'에서는 내가 가진(또는 배치한) 편린만 보유 보너스에 센다
+  const roster = useMemo(
+    () => (simulation ? simulation.rosterFor(characters, draft, unlocked) : characters),
+    [simulation, characters, draft, unlocked],
+  );
   const preview = useMemo(
-    () => computeSquadPreview(characters, draft, unlocked, state.rules),
-    [characters, draft, unlocked, state.rules],
+    () => computeSquadPreview(roster, draft, unlocked, state.rules),
+    [roster, draft, unlocked, state.rules],
   );
   const placement = useMemo(() => {
     const map = new Map<number, { squad: number; cell: number }>();
@@ -247,6 +262,7 @@ export default function RaidSquadBoard({
     const q = search.trim().toLocaleLowerCase('ko-KR');
     const list = characters.filter((c) => {
       if (q && !c.name.toLocaleLowerCase('ko-KR').includes(q)) return false;
+      if (simulation && ownFilter !== 'ALL' && simulation.ownedIds.has(c.character_id) !== (ownFilter === 'OWNED')) return false;
       if (atkFilter !== 'ALL' && attackTypeOf(passivesOf(c.character_id)) !== atkFilter) return false;
       if (filter === 'GOOD') return Number(c.element_bp) >= 11000;
       if (filter !== 'ALL') return primaryOnly ? c.primary_element === filter : c.primary_element === filter || c.secondary_element === filter;
@@ -258,7 +274,7 @@ export default function RaidSquadBoard({
       return effectivePower(b) - effectivePower(a) || a.name.localeCompare(b.name, 'ko');
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [characters, filter, search, sort, atkFilter, primaryOnly, passiveQuery.data]);
+  }, [characters, filter, search, sort, atkFilter, primaryOnly, passiveQuery.data, simulation, ownFilter]);
 
   const cells = draft[cur];
   const placedHere = countPlaced(cells);
@@ -273,6 +289,7 @@ export default function RaidSquadBoard({
   const copy = () => draft.map((s) => [...s]);
 
   const switchSquad = (index: number) => {
+    if (!unlocked[index] && simulation) { setMessage({ tone: 'warn', text: simulation.lockedText }); return; }
     if (!unlocked[index]) { setUnlockSquad(index === 1 ? 2 : 3); return; }
     setCur(index);
     setSel(firstEmpty(draft, index));
@@ -358,8 +375,24 @@ export default function RaidSquadBoard({
     setSel(SQUAD_FILL_ORDER[0] - 1);
   };
 
+  // RAID_SIM_ROOM_V1_20261224 — 실제로 저장해 둔 내 스쿼드에서 시작하기
+  const loadMine = () => {
+    if (!simulation) return;
+    if (countPlaced(draft.flat()) > 0 && !window.confirm('지금 편성을 지우고 내 실제 스쿼드를 불러올까요?')) return;
+    const next = draftFromSaved(simulation.mySlots);
+    const lost = state.preview ? state.preview.squads.flatMap((s) => s.members).some((m) => !byId.has(m.character_id)) : false;
+    commit(next, { tone: 'ok', text: `내 실제 스쿼드를 불러왔어요.${lost ? ' (미니 엘리제아는 이곳에서 쓸 수 없어 뺐어요)' : ''}` });
+    setSel(firstEmpty(next, cur));
+  };
+
   const save = async () => {
     if (saving) return;
+    if (simulation) {
+      const ok = simulation.onSave(draft);
+      if (ok) setDirty(false);
+      setMessage(ok ? { tone: 'ok', text: '목표 스쿼드로 저장했어요. 이 기기에서 다시 열면 그대로 보여요. (실제 출전 편성은 바뀌지 않아요)' } : { tone: 'error', text: '이 브라우저에는 저장할 수 없어요.' });
+      return;
+    }
     setSaving(true);
     setMessage(null);
     try {
@@ -402,6 +435,7 @@ export default function RaidSquadBoard({
 
   // RAID_SQUAD_NO_DOWNSIDE_20261212: '예전 대비 -%' 대신, 열 수 있는 다음 스쿼드가 있으면 얼마나 강해지는지만 보여 준다
   const upgrade = useMemo(() => {
+    if (simulation) return null; // RAID_SIM_ROOM_V1_20261224 — 연습 화면에서는 구매 안내를 하지 않는다
     const info2 = state.unlock_info?.squad2;
     const info3 = state.unlock_info?.squad3;
     const squadNo: 2 | 3 | null = info2 && !info2.owned && info2.eligible ? 2 : info3 && !info3.owned && info3.eligible ? 3 : null;
@@ -410,7 +444,7 @@ export default function RaidSquadBoard({
     const next = computeSquadPreview(characters, draft, nextUnlocked, state.rules);
     const gain = Math.round((next.finalPower / preview.finalPower - 1) * 100);
     return gain > 0 ? { squadNo, gain } : null;
-  }, [state.unlock_info, preview.finalPower, unlocked, characters, draft, state.rules]);
+  }, [state.unlock_info, preview.finalPower, unlocked, characters, draft, state.rules, simulation]);
 
   const squadView = preview.squads[cur];
   const shownAt = (index: number) => squadView.members.find((m) => m.slot === cellNo(index)) ?? null;
@@ -427,7 +461,7 @@ export default function RaidSquadBoard({
   ), [overlapSquads, catalogData]);
   // RAID_CLASS_PASSIVE_BOARD_20261214: 우리 반 별자리 — 반 전체 효과가 반에서 가장 센지(✨) 아닌지(🌑)
   const classBoardQuery = useClassPassiveBoard();
-  const classBoard = classBoardQuery.data;
+  const classBoard = simulation?.mode === 'FAIR' ? null : classBoardQuery.data; // RAID_SIM_ROOM_V1_20261224: 모두 같은 조건에서는 반 친구 효과를 뺀다
   const classStandings = useMemo(() => computeClassStandings(
     overlapSquads,
     (id) => catalogData?.characters?.[String(id)],
@@ -454,7 +488,8 @@ export default function RaidSquadBoard({
     const here = at != null && at.squad === cur && at.cell === target;
     const replaced = target != null && cells[target] != null && !here ? byId.get(cells[target] as number) : null;
     return (
-      <div className="flex gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
+        {simulation && !simulation.ownedIds.has(c.character_id) && <div className="w-full text-[11px] font-bold text-fuchsia-200">아직 없는 편린이에요 · {simulation.priceLabel(c.character_id)}</div>}
         {!here && (
           <button type="button" disabled={target == null} onClick={() => { pick(c.character_id); done(); }} className="min-w-0 flex-1 truncate rounded-lg border border-yellow-300/70 bg-yellow-500/30 px-2 py-2 text-[12px] font-black text-yellow-50 disabled:opacity-50">
             {target == null ? '꽉 찼어요 · 바꿀 칸을 먼저 눌러 주세요' : `${cellNo(target)}번 칸에 ${at ? '옮기기' : '넣기'}${replaced ? ` (${replaced.name} 대신)` : ''}`}
@@ -521,6 +556,9 @@ export default function RaidSquadBoard({
                       const meta = CLASS_STANDING_META[st.status];
                       return <span className={`absolute right-1 top-7 rounded px-1 text-[9px] font-black leading-[14px] ${meta.chip}`} title={`반 전체 효과: ${meta.short}`}>🌐{meta.icon}</span>;
                     })()}
+                    {simulation && !simulation.ownedIds.has(shown.character_id) && (
+                      <span className="absolute left-7 top-1 rounded bg-fuchsia-700/95 px-1 text-[9px] font-black leading-[18px] text-white">미보유</span>
+                    )}
                     {overlapAt(squadView.squadNo, cellNo(index)).length > 0 && (
                       <span className="absolute left-1 top-7 rounded bg-amber-400/95 px-1 text-[9px] font-black leading-[14px] text-black" title="같은 패시브가 더 센 편린이 있어 이 편린의 패시브는 효과가 없어요">겹침</span>
                     )}
@@ -557,13 +595,14 @@ export default function RaidSquadBoard({
   );
 
   // SQUAD_CARD_FILTER_20261215 — 속성 칩 · 공격 타입 · 주 속성만 · 보는 수
-  const filterActive = filter !== 'ALL' || atkFilter !== 'ALL' || primaryOnly || search.trim() !== '';
+  const filterActive = filter !== 'ALL' || atkFilter !== 'ALL' || primaryOnly || search.trim() !== '' || ownFilter !== 'ALL';
   const filterSummary = [
     filter === 'GOOD' ? '유리 속성' : filter !== 'ALL' ? `${primaryOnly ? '주 속성 ' : ''}${SQUAD_ELEMENT_LABELS[filter]} 속성` : '',
     atkFilter !== 'ALL' ? (atkFilter === 'PHYSICAL' ? '👊 물리' : '🪄 마법') : '',
     search.trim() ? `"${search.trim()}"` : '',
+    ownFilter === 'OWNED' ? '내가 가진 편린' : ownFilter === 'MISSING' ? '아직 없는 편린' : '',
   ].filter(Boolean).join(' + ') || '모든 편린';
-  const resetFilters = () => { setFilter('ALL'); setAtkFilter('ALL'); setPrimaryOnly(false); setSearch(''); };
+  const resetFilters = () => { setFilter('ALL'); setAtkFilter('ALL'); setPrimaryOnly(false); setSearch(''); setOwnFilter('ALL'); };
   const toolbar = (
     <div className="flex flex-col gap-1.5">
       <div className={`flex gap-1.5 ${mobile ? '-mx-1 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]' : 'flex-wrap'}`}>
@@ -603,6 +642,13 @@ export default function RaidSquadBoard({
           </span>
           주 속성만
         </button>
+        {simulation && (
+          <select aria-label="보유 여부" value={ownFilter} onChange={(e) => setOwnFilter(e.target.value as 'ALL' | 'OWNED' | 'MISSING')} className="rounded border border-fuchsia-300/40 bg-black/40 px-2 py-1 text-[12px] font-bold text-white">
+            <option value="ALL">모든 편린</option>
+            <option value="OWNED">내가 가진 편린</option>
+            <option value="MISSING">아직 없는 편린</option>
+          </select>
+        )}
         <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="rounded border border-white/15 bg-black/40 px-2 py-1 text-[12px] font-bold text-white">
           <option value="EFFECT">상성 적용 공격력순</option>
           <option value="POWER">공명력순</option>
@@ -634,6 +680,7 @@ export default function RaidSquadBoard({
               status={(at ? standingsOfChar(c.character_id)[0]?.status : null) ?? prospective.get(c.character_id) ?? null}
               primaryMark={filter === c.primary_element}
               secondaryMark={filter === c.secondary_element && !primaryOnly}
+              unowned={simulation ? !simulation.ownedIds.has(c.character_id) : false}
               mobile={mobile}
               open={openId === c.character_id}
               popover={!mobile && openId === c.character_id ? passivePopover(c) : null}
@@ -730,9 +777,9 @@ export default function RaidSquadBoard({
                   );
                   }}</HoverPanel>
                 </div>
-                <ClassPassiveBoardPanel board={classBoard} standings={classStandings} loading={classBoardQuery.isLoading} collapsible />
+                {simulation?.mode !== 'FAIR' && <ClassPassiveBoardPanel board={classBoard} standings={classStandings} loading={classBoardQuery.isLoading} collapsible />}
                 <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={fillByPower} className="rounded border border-cyan-300/40 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-black text-cyan-100">빈칸 채우기</button>
+                  <button type="button" onClick={simulation ? loadMine : fillByPower} className="rounded border border-cyan-300/40 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-black text-cyan-100">{simulation ? '내 스쿼드 불러오기' : '빈칸 채우기'}</button>
                   <button type="button" onClick={clearSquad} className="rounded border border-white/15 bg-black/30 px-2.5 py-1.5 text-[11px] font-black text-slate-200">이 스쿼드 비우기</button>
                 </div>
               </div>
@@ -743,7 +790,7 @@ export default function RaidSquadBoard({
             {message && <div className={`mt-1 text-[11px] font-bold ${msgTone(message)}`}>{message.text}</div>}
           </div>
           <div className="px-3 pb-3 pt-2">
-            <div className="mb-1 text-[11px] text-slate-400">보유 {characters.length}명 · 편린을 누르면 패시브가 바로 열려요(다시 누르면 닫혀요). 거기서 '넣기'를 누르거나, 칸으로 끌어다 놓으세요. · 👊 물리 · 🪄 마법</div>
+            <div className="mb-1 text-[11px] text-slate-400">{simulation ? '모든 편린' : '보유'} {characters.length}명 · 편린을 누르면 패시브가 바로 열려요(다시 누르면 닫혀요). 거기서 '넣기'를 누르거나, 칸으로 끌어다 놓으세요. · 👊 물리 · 🪄 마법</div>
             {list(listCols)}
           </div>
         </div>
@@ -784,12 +831,12 @@ export default function RaidSquadBoard({
               onClick={() => { if (sel == null || cells[sel] != null) setSel(firstEmpty(draft, cur)); setPicker(true); }}
               className="flex-1 rounded-md border border-yellow-300/50 bg-yellow-500/15 py-2 text-[12px] font-black text-yellow-100"
             >📋 편린 목록 열기 ({characters.length}명)</button>
-            <button type="button" onClick={fillByPower} className="rounded-md border border-cyan-300/40 bg-cyan-500/10 px-2 py-2 text-[11px] font-black text-cyan-100">빈칸 채우기</button>
+            <button type="button" onClick={simulation ? loadMine : fillByPower} className="rounded-md border border-cyan-300/40 bg-cyan-500/10 px-2 py-2 text-[11px] font-black text-cyan-100">{simulation ? '내 스쿼드 불러오기' : '빈칸 채우기'}</button>
           </div>
           <div className="px-2 py-2">
-            <div className="mb-1 text-[11px] text-slate-400">보유 {characters.length}명 · 위에서 칸을 고르고, 편린을 눌러 패시브를 본 뒤 '넣기'를 눌러요.</div>
+            <div className="mb-1 text-[11px] text-slate-400">{simulation ? '모든 편린' : '보유'} {characters.length}명 · 위에서 칸을 고르고, 편린을 눌러 패시브를 본 뒤 '넣기'를 눌러요.</div>
             <div className="mb-1 text-[10px] text-slate-400">👊 물리 · 🪄 마법 · <b className="text-amber-200">겹침</b> = 같은 패시브가 더 센 편린이 있어 효과 없음{overlaps.length > 0 ? ` (지금 ${overlaps.length}개)` : ''} · 🌐✨ 반 전체 효과 켜짐 · 🌐🌑 꺼짐</div>
-            <div className="mb-2"><ClassPassiveBoardPanel board={classBoard} standings={classStandings} loading={classBoardQuery.isLoading} collapsible /></div>
+            {simulation?.mode !== 'FAIR' && <div className="mb-2"><ClassPassiveBoardPanel board={classBoard} standings={classStandings} loading={classBoardQuery.isLoading} collapsible /></div>}
             <div className="mb-2">{toolbar}</div>
             {list(3)}
           </div>
@@ -797,17 +844,20 @@ export default function RaidSquadBoard({
       )}
 
       {/* 바닥: 합계 + 저장 */}
-      <Footer preview={preview} rules={state.rules} dirty={dirty} saving={saving} onSave={() => void save()} upgrade={upgrade} onUpgrade={(n) => setUnlockSquad(n)} onScarecrow={() => setScarecrow(true)} />
+      {simulation?.renderStrip(draft, unlocked)}
+      <Footer simulation={Boolean(simulation)} preview={preview} rules={state.rules} dirty={dirty} saving={saving} onSave={() => void save()} upgrade={upgrade} onUpgrade={(n) => setUnlockSquad(n)} onScarecrow={() => setScarecrow(true)} />
 
       {/* RAID_SCARECROW_V1_20261218: 허수아비 시뮬레이터 (저장 전 편성으로도 바로 때려 볼 수 있어요) */}
       {scarecrow && (
         <RaidScarecrowSimulator
-          characters={state.characters ?? []}
+          key={simulation?.mode ?? 'NORMAL'}
+          characters={simulation ? simulation.rosterFor(state.characters ?? [], draft, unlocked) : state.characters ?? []}
           draft={draft}
           unlocked={unlocked}
           rules={state.rules}
           defaultElement={bossElement}
           classBoard={classBoard}
+          simulation={simulation}
           onClose={() => setScarecrow(false)}
         />
       )}
@@ -846,7 +896,7 @@ export default function RaidSquadBoard({
   );
 }
 
-function Footer({ preview, rules, dirty, saving, onSave, upgrade, onUpgrade, onScarecrow }: {
+function Footer({ preview, rules, dirty, saving, onSave, upgrade, onUpgrade, onScarecrow, simulation = false }: {
   preview: SquadPreview;
   rules: RaidSquadState['rules'];
   dirty: boolean;
@@ -855,6 +905,7 @@ function Footer({ preview, rules, dirty, saving, onSave, upgrade, onUpgrade, onS
   upgrade: { squadNo: 2 | 3; gain: number } | null;
   onUpgrade: (squadNo: 2 | 3) => void;
   onScarecrow: () => void;
+  simulation?: boolean;
 }) {
   return (
     <div className="flex-none border-t border-white/10 bg-[#0a111d] px-3 py-2">
@@ -876,7 +927,7 @@ function Footer({ preview, rules, dirty, saving, onSave, upgrade, onUpgrade, onS
         </div>
         <button type="button" onClick={onScarecrow} className="flex-none rounded-card-md border border-cyan-300/60 bg-cyan-500/15 px-3 py-2.5 text-sm font-black text-cyan-50" title="허수아비 시뮬레이터">🎯 허수아비</button>
         <button type="button" disabled={saving || !dirty} onClick={onSave} className="flex-none rounded-card-md border border-yellow-300/70 bg-yellow-500/30 px-5 py-2.5 text-sm font-black text-yellow-50 disabled:opacity-50">
-          {saving ? '저장 중...' : dirty ? '저장' : '저장됨'}
+          {saving ? '저장 중...' : dirty ? (simulation ? '목표로 저장' : '저장') : '저장됨'}
         </button>
       </div>
     </div>
