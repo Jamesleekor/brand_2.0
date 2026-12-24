@@ -7,6 +7,7 @@ import { recordsRpc, type GuildOfficialHistoryRow } from '@/lib/rpc/records_rpc'
 import { supabase } from '@/lib/supabase/client';
 import { useClassroomId, useStudentId } from '@/stores/auth_store';
 import { formatDateTime, formatNumber } from '@/lib/utils/format';
+import { formatBigcatchScore } from '@/features/arcade/games/bigcatch_06/bigcatchRpc';
 
 interface ArcadeGameRow {
   id: number;
@@ -202,7 +203,7 @@ function OfficialArcadeSection({ boards }: { boards: ArcadeOfficialBoard[] }) {
                           <span className={`font-display w-5 text-center ${rank.rank <= 3 ? 'text-gold' : 'text-text-muted'}`}>{rank.rank}</span>
                           <span className="font-black text-text-primary truncate">{rank.student_name}</span>
                         </div>
-                        <span className="font-mono font-black text-bv shrink-0">{formatNumber(rank.official_score)}</span>
+                        <span className="font-mono font-black text-bv shrink-0">{board.game.code === 'bigcatch_06' ? formatBigcatchScore(rank.official_score) : formatNumber(rank.official_score)}</span>
                       </div>
                     ))}
                   </div>

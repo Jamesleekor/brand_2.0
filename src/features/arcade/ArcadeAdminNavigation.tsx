@@ -14,7 +14,7 @@ const GAME_TABS = [
   { key: 'rakaruka', icon: '🛡️', eyebrow: 'GAME 03', title: '라카루카', subtitle: '대전 · 난이도 관리' },
   { key: 'starlink', icon: '✨', eyebrow: 'GAME 04', title: '스타링크', subtitle: '별 잇기 · 기록 인증' },
   { key: 'cheongong', icon: '🗼', eyebrow: 'GAME 05', title: '천공 미궁', subtitle: '미로 탈출 · 기록 인증' },
-  { key: 'bigcatch', icon: '🎣', eyebrow: 'GAME 06', title: '월척의 바다', subtitle: '바다 낚시 · 준비 중' },
+  { key: 'bigcatch', icon: '🎣', eyebrow: 'GAME 06', title: '월척의 바다', subtitle: '바다 낚시 · 도감 점수' },
 ] as const;
 
 const COMMON_TAB = { key: 'periods', icon: '🗓️', eyebrow: 'SHARED', title: '공통 기간 관리', subtitle: '랭킹 기간 · 월간 확정' } as const;

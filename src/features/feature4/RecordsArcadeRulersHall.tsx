@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { HallOfGloryEntry } from '@/lib/rpc/records_history_rpc';
 import { formatNumber } from '@/lib/utils/format';
-import { arcadeGameLabel, arcadeKoreanText, arcadeRecordGroups } from './records_arcade_display';
+import { arcadeGameLabel, arcadeKoreanText, arcadeRecordGroups, arcadeScoreValue } from './records_arcade_display';
 import './records-arcade-rulers.css';
 
 type RecordGroup = HallOfGloryEntry[];
@@ -136,7 +136,7 @@ function HighScoreStage({ rows, index }: { rows: RecordGroup; index: number }) {
       </div>
       <div className="arcade07-stage-record">
         <div className="arcade07-stage-score-line">
-          <div className="arcade07-stage-big-score"><strong>{first.value_primary == null ? '—' : formatNumber(first.value_primary)}</strong><small>{arcadeKoreanText(first.unit) || '점'}</small></div>
+          <div className="arcade07-stage-big-score"><strong>{first.value_primary == null ? '—' : formatNumber(arcadeScoreValue(first) ?? 0)}</strong><small>{arcadeKoreanText(first.unit) || '점'}</small></div>
           {recordPeriod(first) && <span className="arcade07-stage-score-period">{recordPeriod(first)}</span>}
         </div>
       </div>

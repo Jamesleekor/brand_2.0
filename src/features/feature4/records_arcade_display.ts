@@ -1,4 +1,5 @@
 import type { HallOfGloryEntry } from '@/lib/rpc/records_history_rpc';
+import { bigcatchPoints } from '@/features/arcade/games/bigcatch_06/bigcatchRpc';
 
 /** Presentation only: historical identities, scores and snapshot data remain untouched. */
 export function arcadeKoreanText(value: string | null | undefined): string {
@@ -8,6 +9,12 @@ export function arcadeKoreanText(value: string | null | undefined): string {
     .replace(/순수 반응속도/g, '순수 반응 속도')
     .replace(/FINALIZED/gi, '공인기록')
     .replace(/TOP\s*(\d+)/gi, '상위 $1위');
+}
+
+/** 월척의 바다는 순위 점수에 동점 가르기 값이 붙어 있어 화면에는 점수만 보여 준다. 다른 게임은 그대로다. */
+export function arcadeScoreValue(entry: HallOfGloryEntry): number | null {
+  const isScore = entry.record_type === 'ALL_TIME_HIGH_SCORE__bigcatch_06' || entry.record_type === 'FIRST_ARCADE_MONTHLY_CHAMPION__bigcatch_06';
+  return isScore && entry.value_primary != null ? bigcatchPoints(Number(entry.value_primary)) : entry.value_primary;
 }
 
 export function arcadeGameLabel(entry: HallOfGloryEntry): string {

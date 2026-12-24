@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { arcadeErrorMessage, arcadeTeacherRpc, type ArcadeForceFinalizePlan, type ArcadeForceFinalizePreview, type ArcadeForceFinalizeResult } from '@/lib/rpc/arcade_rpc';
 import { supabase } from '@/lib/supabase/client';
+import { formatArcadeAdminScore } from './arcadeAdminGames';
 
 interface PeriodLike {
   id: number;
@@ -69,7 +70,7 @@ export function TeacherArcadeForceFinalizePanel({ periods, onDone }: { periods: 
     <div className="mb-4">
       <div className="text-xs font-black tracking-[0.16em] text-rose-200">MONTHLY FORCE FINALIZE</div>
       <h2 className="mt-1 font-display text-lg text-white">⏹ 미완료 포함 즉시 확정</h2>
-      <p className="mt-1 text-xs text-white/85">공인 도전이 끝나지 않은 학생이 있어도 이번 달 Arcade(집중 반응·순수 반응속도·라카루카·스타링크·천공 미궁)를 지금 확정합니다. 먼저 영향을 미리 보고, 사유를 적은 뒤 확정하세요. 서버가 한 번에 처리하며 중간에 실패하면 아무것도 바뀌지 않습니다.</p>
+      <p className="mt-1 text-xs text-white/85">공인 도전이 끝나지 않은 학생이 있어도 이번 달 Arcade(집중 반응·순수 반응속도·라카루카·스타링크·천공 미궁·월척의 바다)를 지금 확정합니다. 먼저 영향을 미리 보고, 사유를 적은 뒤 확정하세요. 서버가 한 번에 처리하며 중간에 실패하면 아무것도 바뀌지 않습니다.</p>
     </div>
 
     {!candidates.length ? <p className="rounded-card-md border border-white/15 bg-[#0d1330] p-4 text-sm text-white/85">확정할 수 있는 월간 기간이 없습니다.</p> : <>
@@ -109,7 +110,7 @@ export function TeacherArcadeForceFinalizePanel({ periods, onDone }: { periods: 
           </div>
           {g.plan_counts && <ul className="mt-2 grid gap-1 sm:grid-cols-2">{(Object.keys(PLAN_LABEL) as ArcadeForceFinalizePlan[]).filter((k) => (g.plan_counts?.[k] ?? 0) > 0).map((k) => <li key={k} className={PLAN_LABEL[k].tone}>• {PLAN_LABEL[k].label}: <b>{g.plan_counts![k]}명</b></li>)}</ul>}
           {!!g.projected_top10?.length && <details className="mt-2"><summary className="cursor-pointer font-black text-amber-100">확정 후 예상 Top 10 보기</summary>
-            <ol className="mt-2 grid gap-1 sm:grid-cols-2">{g.projected_top10.map((r) => <li key={r.rank}>{r.rank}위 {r.student_name} <b>{Number(r.score).toLocaleString('ko-KR')}</b> <span className="text-sky-100">({SOURCE_LABEL[r.source]})</span></li>)}</ol>
+            <ol className="mt-2 grid gap-1 sm:grid-cols-2">{g.projected_top10.map((r) => <li key={r.rank}>{r.rank}위 {r.student_name} <b>{formatArcadeAdminScore(g.game_code, r.score)}</b> <span className="text-sky-100">({SOURCE_LABEL[r.source]})</span></li>)}</ol>
           </details>}
         </div>)}
 

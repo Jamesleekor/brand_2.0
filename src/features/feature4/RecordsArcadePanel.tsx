@@ -7,6 +7,7 @@ import { recordsRpc, type ArcadeHistoryRow } from '@/lib/rpc/records_rpc';
 import { supabase } from '@/lib/supabase/client';
 import { useClassroomId, useStudentId } from '@/stores/auth_store';
 import { formatDateTime, formatNumber } from '@/lib/utils/format';
+import { formatBigcatchScore } from '@/features/arcade/games/bigcatch_06/bigcatchRpc';
 import { formatCheongongScore } from '@/features/arcade/games/cheongong_05/cheongongRpc';
 
 interface ArcadeGameRow {
@@ -278,8 +279,9 @@ function RunRow({ row }: { row: ArcadeHistoryRow }) {
         <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs font-bold">
           {row.official_score != null && (row.game_code === 'cheongong_05'
             ? <span className="text-gold">기록 {formatCheongongScore(row.official_score)}</span>
+            : row.game_code === 'bigcatch_06' ? <span className="text-gold">도감 점수 {formatBigcatchScore(row.official_score)}</span>
             : <span className="text-gold">점수 {formatNumber(row.official_score)}</span>)}
-          {row.official_duration_ms != null && row.game_code !== 'cheongong_05' && <span className="text-text-secondary">플레이 {durationLabel(row.official_duration_ms)}</span>}
+          {row.official_duration_ms != null && row.game_code !== 'cheongong_05' && row.game_code !== 'bigcatch_06' && <span className="text-text-secondary">플레이 {durationLabel(row.official_duration_ms)}</span>}
         </div>
 
         {row.status === 'REJECTED' && (
@@ -330,6 +332,7 @@ function gameLabel(game: ArcadeGameRow) {
   if (game.code === 'pure_reaction_02') return '순수 반응속도 #02';
   if (game.code === 'starlink_04') return '스타링크 #04';
   if (game.code === 'cheongong_05') return '천공 미궁 #05';
+  if (game.code === 'bigcatch_06') return '월척의 바다 #06';
   return game.internal_name || game.code;
 }
 
@@ -338,6 +341,7 @@ function friendlyGameName(row: ArcadeHistoryRow) {
   if (row.game_code === 'pure_reaction_02') return '순수 반응속도 #02';
   if (row.game_code === 'starlink_04') return '스타링크 #04';
   if (row.game_code === 'cheongong_05') return '천공 미궁 #05';
+  if (row.game_code === 'bigcatch_06') return '월척의 바다 #06';
   return row.game_name || row.game_code;
 }
 
