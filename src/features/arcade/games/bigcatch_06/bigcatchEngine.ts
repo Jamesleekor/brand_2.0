@@ -77,11 +77,11 @@ const CLS = {
 // 바다별 난이도. sp 바늘 빠르기(%), dist 거리(%), blue·yel 칸 넓이(%), life 칸이 머무는 시간(%), miss 빗나갈 때 잃는 틱,
 // dy·db 노란·파란 칸이 1틱에 움직이는 거리, react 입질에 반응할 시간(ms), fake 헛입질 최대 횟수, com 일반 물고기 방해 [종류 수, 첫 시각, 간격], rare·leg 희귀·전설 방해
 const MODE = [null,
-  { n: '이지',     sp: 92,  dist: 100, blue: 115, yel: 170, life: 100, miss: 80,  dy: 0,  db: 0, react: 1500, fake: 1, com: null,         rare: [2, 300, 560], leg: [4, 230, 430] },
-  { n: '하드',     sp: 130, dist: 120, blue: 80,  yel: 100,  life: 88,  miss: 110, dy: 9,  db: 0, react: 1300, fake: 2, com: [1, 380, 640], rare: [3, 240, 460], leg: [5, 200, 400] },
-  { n: '익스트림', sp: 156, dist: 128, blue: 68,  yel: 62,  life: 80,  miss: 130, dy: 15, db: 8, react: 1100,  fake: 3, com: [2, 260, 500], rare: [4, 200, 400], leg: [5, 160, 380] },
+  { n: '이지',     sp: 92,  dist: 130, blue: 115, yel: 170, life: 100, miss: 80,  dy: 0,  db: 0, react: 1500, fake: 1, com: null,         rare: [2, 300, 560], leg: [4, 230, 430] },
+  { n: '하드',     sp: 130, dist: 156, blue: 80,  yel: 100,  life: 88,  miss: 125, dy: 9,  db: 0, react: 1300, fake: 2, com: [1, 380, 640], rare: [3, 240, 460], leg: [5, 200, 400] },
+  { n: '익스트림', sp: 156, dist: 166, blue: 68,  yel: 62,  life: 80,  miss: 150, dy: 15, db: 8, react: 1100,  fake: 3, com: [2, 260, 500], rare: [4, 200, 400], leg: [5, 160, 380] },
 ];
-const BASE = { ms: 21000, pull: 26, blue: 1900, yel: 620, blueLife: 520, yelLife: 650, miss: 80, vanish: 60, cool: 12, combo: 10, comboMax: 5 };
+const BASE = { ms: 16000, pull: 26, blue: 1900, yel: 620, blueLife: 520, yelLife: 650, miss: 80, vanish: 60, cool: 12, combo: 10, comboMax: 5 };
 
 // 낚싯대: ms 버티는 시간, pull 당기는 힘(%), blue·yel 칸 넓이(%), luck 희귀 확률 가산(천분율), leg 전설 가산(천분율), big 큰 크기
 const RODS = {
