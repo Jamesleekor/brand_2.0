@@ -149,6 +149,8 @@ export function classKeyOf(p: RaidPassive): string | null {
   if (p.skill_code === 'D2') return p.element ? `D2:${p.element}` : null;
   if (p.effect === 'LUCIFERA_WINGS') return 'WINGS';
   if (p.effect === 'ELYSIA_CHARM') return 'CHARM';
+  if (p.effect === 'MORGANA_ENCORE') return 'ENCORE'; // RAID_MORGANA_BARAKAS_20261225
+  if (p.effect === 'BARAKAS_VERDICT') return 'VERDICT';
   if (p.skill_code && CLASS_CODES.has(p.skill_code)) return p.skill_code;
   return null;
 }
@@ -156,6 +158,8 @@ export function classKeyOf(p: RaidPassive): string | null {
 function classValueOf(p: RaidPassive): number {
   if (p.effect === 'LUCIFERA_WINGS') return 0.05;
   if (p.effect === 'ELYSIA_CHARM') return 0.2;
+  if (p.effect === 'MORGANA_ENCORE') return 0.25; // RAID_MORGANA_BARAKAS_20261225 — 앙코르: 보스가 받는 피해 +25%
+  if (p.effect === 'BARAKAS_VERDICT') return 0.1; // 종언의 선고: 반 전체 +10%
   return Number(p.value ?? 0);
 }
 

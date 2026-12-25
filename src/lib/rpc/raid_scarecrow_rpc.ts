@@ -34,6 +34,12 @@ export interface RaidScarecrowProfile {
   grow?: RaidScarecrowGrow[];
   /** RAID_PASSIVE_GROW_20261222 — 연격이 터지는 공격 횟수 간격(기본 25) */
   combo_every?: number;
+  /** RAID_MORGANA_BARAKAS_20261225 — 바라카스 '단 한 번의 발검': 보스 체력이 처음 50% 아래로 내려간 뒤 더해지는 공명력 */
+  draw?: number;
+  /** RAID_MORGANA_BARAKAS_20261225 — 모르가나 '앙코르': 그로기가 끝난 뒤 10초 동안 모르가나에게 더해지는 공명력 */
+  encore_self?: number;
+  /** RAID_MORGANA_BARAKAS_20261225 — 바라카스 '종언의 선고': 바라카스를 가진 모험가만 받는 보스 피해 증가(발검 뒤) */
+  verdict_owner?: number;
 }
 
 /** 시그니처 성장 항목 (서버 raid_passive_v1_batch 와 같은 규칙) */

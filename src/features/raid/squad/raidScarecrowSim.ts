@@ -3,6 +3,7 @@
 //  · 치명타는 운에 따라 달라지지 않도록 기대값(확률 × 배율)으로 계산
 //  · 허수아비는 그로기·광폭화·약점 부위가 없다
 //  · 공명 방벽은 9초마다 3.5%씩 줄어든다고 가정(매혹 중에는 절반) — 루시페라 날개·라피네아 해방 확인용
+//  · RAID_MORGANA_BARAKAS_20261225: 바라카스 발검·종언의 선고는 체력 50% 아래부터 계산, 모르가나 앙코르는 그로기가 없어 켜지지 않음
 import type { RaidScarecrowProfile } from '@/lib/rpc/raid_scarecrow_rpc';
 
 export interface ScarecrowInput {
@@ -51,6 +52,7 @@ export function simulateScarecrow(input: ScarecrowInput): ScarecrowResult {
   let left = input.hp;
   let barrier = 1;
   let wingsUsed = false;
+  let drawn = false; // RAID_MORGANA_BARAKAS_20261225 — 바라카스가 검을 뽑았는지(한 번 뽑으면 끝까지)
   let tapNo = 0;
   let petals = 0;
   let t = 0;
@@ -89,12 +91,20 @@ export function simulateScarecrow(input: ScarecrowInput): ScarecrowResult {
     vuln = Math.min(0.3, vuln);
     const charmVuln = charm ? (cv.CHARM ?? 0.2) : 0;
     if (charm) mark('charm', t, '보스 매혹');
+    // RAID_MORGANA_BARAKAS_20261225 — 반에 바라카스가 있으면 체력이 처음 50% 아래로 내려간 순간 검을 뽑는다
+    if (!drawn && hpRatio < 0.5 && (cv.VERDICT ?? 0) > 0) drawn = true;
+    let verdictVuln = 0;
+    if (drawn) {
+      add += pv.draw || 0;
+      verdictVuln = (cv.VERDICT ?? 0) + (pv.verdict_owner || 0);
+      mark('draw', t, '바라카스 발검 · 종언의 선고');
+    }
 
     let dealt = 0;
     for (let i = 0; i < taps; i += 1) {
       tapNo += 1;
       const stacks = Math.min(10, Math.floor(tapNo / 60));
-      const mult = (F + add + stacks * (pv.stack || 0) + Math.min(1000, petals) * (pv.petal || 0)) / F * (1 + vuln + charmVuln);
+      const mult = (F + add + stacks * (pv.stack || 0) + Math.min(1000, petals) * (pv.petal || 0)) / F * (1 + vuln + charmVuln + verdictVuln);
       const bloomed = Boolean(pv.bloom) && petals >= 1000;
       const p = bloomed ? 1 : Math.min(1, (input.critBp + (pv.crit_bp || 0) + critExtra) / 10000);
       const critFactor = (1 - p) + p * input.critMultiplier * (1 + (pv.crit_dmg || 0));
