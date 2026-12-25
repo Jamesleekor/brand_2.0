@@ -41,3 +41,6 @@
 - 기본 버티는 시간 21초 → 16초. 빗나갔을 때 줄어드는 시간: 노을 바다 1.1초 → 1.25초, 달빛 심해 1.3초 → 1.5초 (햇살 연안 0.8초 그대로).
 - 화면 `bigcatchEngine.ts`의 BASE·MODE와 서버 `arcade_bigcatch_06_const()`를 함께 바꿨다 (`20261225_01_bigcatch_06_difficulty.sql`, `20261225_02_bigcatch_06_distance.sql`).
 - 끌어올 거리를 모든 바다에서 30% 늘렸다 (바다별 비율 100/120/128 → 130/156/166).
+
+## 교사용 낚시 횟수 (2026-12-25)
+- 학생 기간 기록의 "플레이"는 항해 수(하루 한 번)라서 실제 낚시 횟수가 보이지 않았다. `teacher_get_bigcatch_06_period_stats`가 던진 횟수·성공·놓침·바다별 횟수를 따로 센다 (`20261225_03_bigcatch_06_teacher_fishing_stats.sql`).

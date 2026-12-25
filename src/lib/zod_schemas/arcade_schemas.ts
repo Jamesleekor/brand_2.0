@@ -34,6 +34,22 @@ export const ArcadePeriodRecordsResultSchema = z.object({
   })),
 });
 export type ArcadePeriodRecordsResult = z.infer<typeof ArcadePeriodRecordsResultSchema>;
+const FishingCount = z.number().int().nonnegative();
+export const BigcatchPeriodStatsResultSchema = z.object({
+  period_id: PositiveId,
+  rows: z.array(z.object({
+    student_id: PositiveId,
+    voyages: FishingCount,
+    casts: FishingCount,
+    caught: FishingCount,
+    lost: FishingCount,
+    species: FishingCount,
+    sea_casts: z.array(FishingCount).length(3),
+    sea_caught: z.array(FishingCount).length(3),
+    last_cast_at: z.string().nullable(),
+  })),
+});
+export type BigcatchPeriodStatsResult = z.infer<typeof BigcatchPeriodStatsResultSchema>;
 
 export const ArcadeGameCodeSchema = z.string()
   .regex(/^[a-z][a-z0-9_]{2,63}$/, '게임 코드 형식이 올바르지 않습니다.');

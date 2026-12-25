@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { arcadeErrorMessage, arcadeTeacherRpc } from '@/lib/rpc/arcade_rpc';
-import type { ArcadePeriodRecordsResult } from '@/lib/zod_schemas/arcade_schemas';
+import type { ArcadePeriodRecordsResult, BigcatchPeriodStatsResult } from '@/lib/zod_schemas/arcade_schemas';
 import { formatArcadeAdminScore } from './arcadeAdminGames';
 
 const GAMES = [
@@ -18,6 +18,7 @@ const STATUS: Record<string, string> = { ACTIVE: '기록 접수 중', VERIFICATI
 function kst(value: string | null) {
   return value ? new Date(value).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '—';
 }
+const SEAS = ['햇살 연안', '노을 바다', '달빛 심해'];
 function score(value: number | null) { return value === null ? '—' : value.toLocaleString('ko-KR'); }
 
 export function TeacherArcadePeriodRecordsPanel({ classroomId, gameCode }: { classroomId: number | null; gameCode: typeof GAMES[number]['code'] }) {
@@ -49,9 +50,20 @@ export function TeacherArcadePeriodRecordsPanel({ classroomId, gameCode }: { cla
       return result.data;
     },
   });
+  const isBigcatch = gameCode === 'bigcatch_06';
+  const fishing = useQuery({
+    queryKey: ['teacher-bigcatch-period-stats', classroomId, period?.id],
+    enabled: isBigcatch && classroomId !== null && Boolean(period),
+    staleTime: 30_000, retry: false, refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const result = await arcadeTeacherRpc.getBigcatchPeriodStats(supabase, { p_period_id: period!.id });
+      if (result.success === false) throw new Error(arcadeErrorMessage(result));
+      return result.data;
+    },
+  });
   const rows = records.data?.rows.filter((row) => row.game_code === gameCode) ?? [];
-  const error = periods.error ?? records.error;
-  const busy = periods.isFetching || records.isFetching;
+  const error = periods.error ?? records.error ?? (isBigcatch ? fishing.error : null);
+  const busy = periods.isFetching || records.isFetching || fishing.isFetching;
   const isRakaruka = gameCode === 'rakaruka_03';
   return (
     <section className="glass-card border-gold/35 p-5">
@@ -61,7 +73,7 @@ export function TeacherArcadePeriodRecordsPanel({ classroomId, gameCode }: { cla
           <h2 className="mt-1 font-display text-lg text-white">학생 기간 기록 · {GAMES.find((game) => game.code === gameCode)?.name}</h2>
           <p className="mt-2 text-xs leading-5 text-white/85">공인 인증을 열기 전에도 일반 기록을 조회할 수 있습니다. 아래 기록은 선택한 기간만 집계합니다.</p>
         </div>
-        <button className="btn-secondary shrink-0 text-xs" disabled={busy} onClick={() => { void periods.refetch(); if (period) void records.refetch(); }}>
+        <button className="btn-secondary shrink-0 text-xs" disabled={busy} onClick={() => { void periods.refetch(); if (period) void records.refetch(); if (period && isBigcatch) void fishing.refetch(); }}>
           {busy ? '불러오는 중...' : '기록 새로고침'}
         </button>
       </div>
@@ -78,7 +90,8 @@ export function TeacherArcadePeriodRecordsPanel({ classroomId, gameCode }: { cla
       {error && <div className="mt-4 rounded-card-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger">기간 기록을 불러오지 못했습니다. {error instanceof Error ? error.message : String(error)}</div>}
       {!error && busy && !records.data && <p className="mt-4 text-sm text-white">기간 기록을 불러오는 중...</p>}
       {!periods.isPending && !error && !available.length && <p className="mt-4 text-sm text-white">조회할 랭킹 기간이 없습니다.</p>}
-      {records.data && !error && <>
+      {records.data && !error && isBigcatch && fishing.data && <BigcatchRecordTable rows={rows} stats={fishing.data.rows} />}
+      {records.data && !error && !isBigcatch && <>
         <p className="mt-4 text-xs leading-5 text-white/85">{isRakaruka
           ? '일반 경기 전적과 기간 내 최고 클리어를 표시합니다. 공인 순위는 별도 5판 도전을 완료하고 3점 이상 인정받은 기록에만 생깁니다. 월간 확정 뒤에는 보존된 Top 10 순위를 표시합니다.'
           : '일반 최고는 기간 내 인정된 일반 플레이 기록입니다. 현재 순위는 인증 중에는 공인 판정을, 확정 뒤에는 보존된 최종 기록을 따릅니다. 사전 테스트·무효 기록은 제외합니다.'}</p>
@@ -111,4 +124,38 @@ function RecordRow({ row, isRakaruka }: { row: ArcadePeriodRecordsResult['rows']
     <td className="px-3 py-3 font-bold text-gold">{row.current_rank === null ? '—' : `${row.current_rank}위`}</td>
     <td className="px-3 py-3 text-white/85">{kst(row.last_played_at)}</td>
   </tr>;
+}
+
+function BigcatchRecordTable({ rows, stats }: { rows: ArcadePeriodRecordsResult['rows']; stats: BigcatchPeriodStatsResult['rows'] }) {
+  const byStudent = new Map(stats.map((item) => [item.student_id, item]));
+  return <>
+    <p className="mt-4 text-xs leading-5 text-white/85">낚시 시도는 떡밥을 써서 던진 횟수이고, 성공은 끝까지 끌어올린 횟수입니다. 연습 항해만 세며 공인 도전 15번은 넣지 않습니다. 도감 점수는 어종마다 가장 큰 한 마리로만 계산하므로, 같은 물고기를 여러 번 잡아도 성공 횟수만 늘 수 있습니다.</p>
+    <div className="mt-3 overflow-x-auto">
+      <table className="w-full min-w-[900px] text-left text-xs">
+        <thead className="bg-bg-deep text-white"><tr>
+          <th className="px-3 py-3">학생</th><th className="px-3 py-3">항해</th><th className="px-3 py-3">낚시 시도</th>
+          <th className="px-3 py-3">성공 / 놓침</th><th className="px-3 py-3">성공률</th><th className="px-3 py-3">바다별 성공 / 시도</th>
+          <th className="px-3 py-3">잡은 어종</th><th className="px-3 py-3">도감 점수</th><th className="px-3 py-3">현재 순위</th><th className="px-3 py-3">마지막 낚시</th>
+        </tr></thead>
+        <tbody className="divide-y divide-line/70 text-white">
+          {rows.map((row) => {
+            const f = byStudent.get(row.student_id);
+            return <tr key={row.student_id}>
+              <td className="px-3 py-3 font-bold">{row.student_name}</td>
+              <td className="px-3 py-3">{f ? `${f.voyages}번` : '—'}</td>
+              <td className="px-3 py-3 font-bold text-gold">{f ? `${f.casts}번` : '—'}</td>
+              <td className="px-3 py-3">{f ? `${f.caught} / ${f.lost}` : '—'}</td>
+              <td className="px-3 py-3">{f && f.casts > 0 ? `${Math.round((f.caught / f.casts) * 100)}%` : '—'}</td>
+              <td className="px-3 py-3 whitespace-nowrap">{f ? SEAS.map((name, i) => f.sea_casts[i] ? <div key={name}>{name} {f.sea_caught[i]} / {f.sea_casts[i]}</div> : null) : '—'}</td>
+              <td className="px-3 py-3">{f ? `${f.species}종` : '—'}</td>
+              <td className="px-3 py-3 font-bold text-gold">{formatArcadeAdminScore(row.game_code, row.general_best_score)}{row.official_score !== null && row.official_score !== row.general_best_score && <div className="mt-1 text-white">순위 기록 {formatArcadeAdminScore(row.game_code, row.official_score)}</div>}</td>
+              <td className="px-3 py-3 font-bold text-gold">{row.current_rank === null ? '—' : `${row.current_rank}위`}</td>
+              <td className="px-3 py-3">{kst(f?.last_cast_at ?? null)}</td>
+            </tr>;
+          })}
+        </tbody>
+      </table>
+      {!rows.length && <p className="p-5 text-sm text-white">조회할 공식 참여 학생이 없습니다.</p>}
+    </div>
+  </>;
 }

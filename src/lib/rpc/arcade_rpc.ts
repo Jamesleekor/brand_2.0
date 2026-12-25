@@ -316,6 +316,15 @@ export interface ArcadeForceFinalizeResult {
 }
 
 export const arcadeTeacherRpc = {
+  getBigcatchPeriodStats: async (client: SupabaseClient, input: ArcadeSchemas.TeacherArcadePeriodRecordsInput): Promise<RpcResult<ArcadeSchemas.BigcatchPeriodStatsResult>> => {
+    const result = await safeArcadeRpc<ArcadeSchemas.TeacherArcadePeriodRecordsInput, unknown>(
+      client, 'teacher_get_bigcatch_06_period_stats', ArcadeSchemas.TeacherArcadePeriodRecordsSchema, input,
+    );
+    if (result.success === false) return result;
+    const parsed = ArcadeSchemas.BigcatchPeriodStatsResultSchema.safeParse(result.data);
+    if (!parsed.success) return { success: false, type: 'SERVER', error: '낚시 횟수 응답 형식이 올바르지 않습니다. 새로고침 후 다시 확인해주세요.' };
+    return { success: true, data: parsed.data };
+  },
   getPeriodRecords: async (client: SupabaseClient, input: ArcadeSchemas.TeacherArcadePeriodRecordsInput): Promise<RpcResult<ArcadeSchemas.ArcadePeriodRecordsResult>> => {
     const result = await safeArcadeRpc<ArcadeSchemas.TeacherArcadePeriodRecordsInput, unknown>(
       client, 'teacher_get_arcade_period_records', ArcadeSchemas.TeacherArcadePeriodRecordsSchema, input,
