@@ -26,6 +26,8 @@ export interface RaidPassive {
   skill_name: string;
   role: RaidPassiveRole;
   description: string;
+  /** RAID_PASSIVE_V2_20261226: PVP 설명. undefined/null = 서버가 아직 보내지 않음(대결이 열리기 전 학생), 비어 있으면 PVE와 같음 */
+  pvp_description?: string | null;
   range: RaidPassiveRange;
   class_wide: boolean;
   attack_type: string | null;
@@ -63,6 +65,8 @@ export interface RaidPassiveCatalog {
   version: string;
   /** 우리 반에 패시브가 켜진(준비·로비·전투 중) 레이드가 있으면 true */
   battle_enabled: boolean;
+  /** RAID_PASSIVE_V2_20261226: PVP 설명을 보여 줄지 (지금은 선생님만 true, 대결을 열 때 학생에게도 true) */
+  pvp_visible?: boolean;
   characters: Record<string, RaidPassive[]>;
   /** RAID_PASSIVE_V1_OVERLAP_20261214: 같은 패시브는 가장 센 것 1개만 (student = 학생당 1개, squad = 스쿼드마다 1개) */
   overlap_rules?: { student: string[]; squad: string[] };

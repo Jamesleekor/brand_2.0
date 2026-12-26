@@ -23,6 +23,8 @@ import {
   SQUAD_ROW_LABELS,
   SQUAD_SIZE,
   computeSquadPreview,
+  elementModsOf,
+  withElementMods,
   countPlaced,
   draftFromSaved,
   effectivePower,
@@ -258,8 +260,12 @@ export default function RaidSquadBoard({
   const byId = useMemo(() => new Map(characters.map((c) => [c.character_id, c])), [characters]);
   // RAID_SIM_ROOM_V1_20261224 — '내 조건'에서는 내가 가진(또는 배치한) 편린만 보유 보너스에 센다
   const roster = useMemo(
-    () => (simulation ? simulation.rosterFor(characters, draft, unlocked) : characters),
-    [simulation, characters, draft, unlocked],
+    () => {
+      // RAID_PASSIVE_V2_20261226 — 백모롱·지오를 배치하면 상성 배율이 달라진다(서버 raid_squad_v1_compute 와 같은 규칙)
+      const mods = elementModsOf(draft.flatMap((cells, i) => (unlocked[i] ? cells : [])).filter((id): id is number => id != null), (id) => passiveQuery.data?.characters?.[String(id)]);
+      return withElementMods(simulation ? simulation.rosterFor(characters, draft, unlocked) : characters, bossElement, state.rules, mods);
+    },
+    [simulation, characters, draft, unlocked, bossElement, state.rules, passiveQuery.data],
   );
   const preview = useMemo(
     () => computeSquadPreview(roster, draft, unlocked, state.rules),

@@ -809,6 +809,12 @@ export default function RaidBattlePage() {
     }, 900);
   }, []);
 
+  // RAID_PASSIVE_V2_20261226 — 우리 반 함성(반 전체 치명타 1,000회마다 10초 동안 보스가 받는 피해 +15%)
+  const [shoutOn, setShoutOn] = useState(false);
+  const shoutKeyRef = useRef<string | null>(null);
+  const shoutTimerRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(shoutTimerRef.current), []);
+
   const onBatchResult = useCallback(
     (batch: RaidTapBatchResult) => {
       setBattleError(null);
@@ -819,6 +825,13 @@ export default function RaidBattlePage() {
         showTargetingGuide(targeting.miss_text, true, targeting.show_miss_guide_ms);
       }
       showPatternFeedback(batch);
+      // RAID_PASSIVE_V2_20261226 — 우리 반 함성: 새로 켜졌을 때만 10초 안내를 띄운다
+      if (batch.class_shout_until && batch.class_shout_until !== shoutKeyRef.current) {
+        shoutKeyRef.current = batch.class_shout_until;
+        setShoutOn(true);
+        window.clearTimeout(shoutTimerRef.current);
+        shoutTimerRef.current = window.setTimeout(() => setShoutOn(false), 10_000);
+      }
 
       if (batch.pattern || batch.clash_triggered || batch.clash_active || batch.inscription_active /* RAID_INSCRIPTION_V1_20261118 */) {
         void queryClient.invalidateQueries({ queryKey: ['raid-battle-state', raidId] });
@@ -1159,6 +1172,13 @@ export default function RaidBattlePage() {
             secondsRemaining={secondsToPatternEnd ?? 0}
             placement={targetAwareHudLayout.pattern}
           />
+        )}
+
+        {/* RAID_PASSIVE_V2_20261226 — 우리 반 함성 안내 (터치를 막지 않음) */}
+        {shoutOn && (
+          <div role="status" className="pointer-events-none absolute inset-x-0 bottom-[18%] z-30 flex justify-center px-4">
+            <span className="rounded-full border-2 border-yellow-300 bg-black/75 px-4 py-1.5 text-center text-[14px] font-black text-yellow-100 shadow-lg">📣 우리 반 함성! 보스가 받는 피해 +15%</span>
+          </div>
         )}
 
         {!hudV3Enabled && groggyActive && (

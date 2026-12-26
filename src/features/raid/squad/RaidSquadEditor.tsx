@@ -8,11 +8,14 @@ import type { RaidElement, RaidStatus } from '@/lib/rpc/raid_student_rpc';
 import { raidSquadRpc, type RaidSquadComputed, type RaidSquadState } from '@/lib/rpc/raid_squad_rpc';
 import RaidSquadBoard, { SquadPortrait } from './RaidSquadBoard';
 import RaidSquadUnlockDialog from './RaidSquadUnlockDialog';
+import { useRaidPassiveCatalog } from './RaidPassiveView'; // RAID_PASSIVE_V2_20261226
 import {
   SQUAD_ELEMENT_EMOJI,
   SQUAD_ELEMENT_LABELS,
   SQUAD_SIZE,
   computeSquadPreview,
+  elementModsOf,
+  withElementMods,
   draftFromSaved,
   formatPower,
   multiplierLabel,
@@ -36,6 +39,7 @@ export default function RaidSquadEditor({ raidId, status, bossElement }: {
     refetchInterval: editable ? 20000 : false,
   });
   const data = query.data;
+  const catalog = useRaidPassiveCatalog().data;
   const [open, setOpen] = useState(false);
   const [unlockSquad, setUnlockSquad] = useState<2 | 3 | null>(null);
 
@@ -43,8 +47,11 @@ export default function RaidSquadEditor({ raidId, status, bossElement }: {
   const preview = useMemo(() => {
     if (!data) return null;
     const unlocked = [true, Boolean(data.unlocked['2']), Boolean(data.unlocked['3'])];
-    return computeSquadPreview(data.characters ?? [], draftFromSaved(data.saved_slots), unlocked, data.rules);
-  }, [data]);
+    const draft = draftFromSaved(data.saved_slots);
+    // RAID_PASSIVE_V2_20261226 — 백모롱·지오를 배치하면 상성 배율이 달라진다
+    const mods = elementModsOf(draft.flatMap((cells, i) => (unlocked[i] ? cells : [])).filter((id): id is number => id != null), (id) => catalog?.characters?.[String(id)]);
+    return computeSquadPreview(withElementMods(data.characters ?? [], bossElement, data.rules, mods), draft, unlocked, data.rules);
+  }, [data, catalog, bossElement]);
   const locked: RaidSquadComputed | null = data?.locked ?? null;
 
   return (

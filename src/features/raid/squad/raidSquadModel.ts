@@ -158,7 +158,29 @@ function relation(element: RaidElement | null | undefined, boss: RaidElement): n
   return 0;
 }
 
-export function squadElementBp(character: RaidSquadCharacter, boss: RaidElement | null, rules: RaidSquadRules): number {
+/** RAID_PASSIVE_V2_20261226 — 내 스쿼드에 백모롱(record)·지오(paint)가 있을 때 상성 배율에 더하는 값. 서버 raid_squad_v1_char_bp_mod 와 같은 규칙 */
+export interface ElementMods { record: number; paint: number }
+const NO_MODS: ElementMods = { record: 0, paint: 0 };
+
+export function elementModsOf(placed: Iterable<number>, passivesOf: (id: number) => { effect?: string | null; value?: number | null }[] | undefined): ElementMods {
+  const mods = { ...NO_MODS };
+  for (const id of placed) for (const p of passivesOf(id) ?? []) {
+    if (p.effect === 'WEAK_RECORD') mods.record = Math.max(mods.record, Number(p.value) || 0);
+    if (p.effect === 'FIRE_PAINT') mods.paint = Math.max(mods.paint, Number(p.value) || 0);
+  }
+  return mods;
+}
+
+/** 배치한 편린에 백모롱·지오가 있으면 상성 배율을 다시 계산한 명단을 돌려준다(없으면 그대로) */
+export function withElementMods(characters: RaidSquadCharacter[], boss: RaidElement | null, rules: RaidSquadRules, mods: ElementMods): RaidSquadCharacter[] {
+  if (!boss || (mods.record <= 0 && mods.paint <= 0)) return characters;
+  return characters.map((c) => {
+    const bp = squadElementBp(c, boss, rules, mods);
+    return bp > (Number(c.element_bp) || 10000) ? { ...c, element_bp: bp } : c;
+  });
+}
+
+export function squadElementBp(character: RaidSquadCharacter, boss: RaidElement | null, rules: RaidSquadRules, mods: ElementMods = NO_MODS): number {
   if (!boss) return 10000;
   const pe = character.primary_element as RaidElement | null;
   const se = (character.secondary_element || null) as RaidElement | null;
@@ -169,29 +191,35 @@ export function squadElementBp(character: RaidSquadCharacter, boss: RaidElement 
     return 10000;
   }
   const grade = budget === 8 ? 0 : budget === 9 ? 200 : 500;
-  const rp = relation(pe, boss);
-  const rs = relation(se, boss);
-  let match = 0;
-  if (!se) {
-    match = rp * 1000;
-  } else {
-    const focus = Math.round((50 * (pp - sp)) / budget);
-    const pCore = CORE.includes(pe);
-    const sCore = CORE.includes(se);
-    let type: 'CROSS' | 'ADJACENT' | 'POLAR_DUAL' | 'POLAR_MIXED';
-    if (pCore && sCore) type = Math.abs(CORE.indexOf(pe) - CORE.indexOf(se)) === 2 ? 'CROSS' : 'ADJACENT';
-    else if (!pCore && !sCore) type = 'POLAR_DUAL';
-    else type = 'POLAR_MIXED';
-    const base = type === 'CROSS' || type === 'POLAR_DUAL' ? 400 : 600;
-    if (rp === 1) match = base + focus;
-    else if (rs === 1) match = base - focus;
-    else if (type === 'CROSS' || type === 'POLAR_DUAL') match = 0;
-    else if (rp === -1) match = -base - focus;
-    else if (rs === -1) match = -base + focus;
-  }
+  const matchup = (target: RaidElement): number => {
+    const rp = relation(pe, target);
+    const rs = relation(se, target);
+    let match = 0;
+    if (!se) {
+      match = rp * 1000;
+    } else {
+      const focus = Math.round((50 * (pp - sp)) / budget);
+      const pCore = CORE.includes(pe);
+      const sCore = CORE.includes(se);
+      let type: 'CROSS' | 'ADJACENT' | 'POLAR_DUAL' | 'POLAR_MIXED';
+      if (pCore && sCore) type = Math.abs(CORE.indexOf(pe) - CORE.indexOf(se)) === 2 ? 'CROSS' : 'ADJACENT';
+      else if (!pCore && !sCore) type = 'POLAR_DUAL';
+      else type = 'POLAR_MIXED';
+      const base = type === 'CROSS' || type === 'POLAR_DUAL' ? 400 : 600;
+      if (rp === 1) match = base + focus;
+      else if (rs === 1) match = base - focus;
+      else if (type === 'CROSS' || type === 'POLAR_DUAL') match = 0;
+      else if (rp === -1) match = -base - focus;
+      else if (rs === -1) match = -base + focus;
+    }
+    return match;
+  };
+  const match = matchup(boss);
   const adv = Number(rules.adv_scale ?? 3);
   const disadv = Number(rules.disadv_scale ?? 1.5);
-  return Math.max(0, Math.round(10000 + grade + (match > 0 ? match * adv : match * disadv)));
+  let bp = 10000 + grade + (match > 0 ? match * adv * (1 + mods.record) : match * disadv);
+  if (mods.paint > 0 && pe === 'FIRE') bp = Math.max(bp, 10000 + grade + Math.max(0, matchup('WIND')) * adv * mods.paint); // 지오 덧칠
+  return Math.max(0, Math.round(bp));
 }
 
 export function withPracticeElement(characters: RaidSquadCharacter[], boss: RaidElement | null, rules: RaidSquadRules): RaidSquadCharacter[] {

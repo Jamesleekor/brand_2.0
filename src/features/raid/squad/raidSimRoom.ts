@@ -137,8 +137,8 @@ const HIDDEN_BY_CODE: Record<string, string> = {
 };
 const HIDDEN_BY_EFFECT: Record<string, string> = {
   SHIELD_DAMAGE_MULT: '보호막 깨기',
-  // 아래 넷은 레이드 계산(raid_passive_v1_profile)에 아직 없다. 서버에 넣으면 여기서 지울 것
-  MORGANA_STRINGS: PENDING_REASON, MORGANA_ENCORE: PENDING_REASON, BARAKAS_DRAW: PENDING_REASON, BARAKAS_OATH: PENDING_REASON,
+  // RAID_PASSIVE_V2_20261226 — 모르가나·바라카스는 이제 계산된다. 허수아비에 없는 상황에서만 켜지는 스킬만 남긴다
+  MORGANA_ENCORE: '그로기', BASKET: '그로기', CHAIR_ORDER: '광폭화', PATTERN_READ: '패턴 성공',
 };
 
 export function hiddenReasons(passives: RaidPassive[] | undefined): string[] {

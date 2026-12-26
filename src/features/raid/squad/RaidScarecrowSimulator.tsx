@@ -11,12 +11,15 @@ import { raidScarecrowRpc, type RaidScarecrowEffect } from '@/lib/rpc/raid_scare
 import {
   SQUAD_ELEMENT_LABELS,
   computeSquadPreview,
+  elementModsOf,
+  withElementMods,
   formatPower,
   withPracticeElement,
   type SquadDraft,
 } from './raidSquadModel';
 import { formatClock, formatDuration, mergeClassValues, simulateScarecrow, type ScarecrowResult } from './raidScarecrowSim';
 import { squadThumbUrl } from './squadThumb'; // SQUAD_LIGHT_20261222
+import { useRaidPassiveCatalog } from './RaidPassiveView'; // RAID_PASSIVE_V2_20261226
 import type { SquadSimulation } from './raidSimRoom'; // RAID_SIM_ROOM_V1_20261224
 import type { ContestSubmitResult } from '@/lib/rpc/scarecrow_contest_rpc'; // SCARECROW_CONTEST_V1_20261224
 
@@ -87,7 +90,13 @@ export default function RaidScarecrowSimulator({
   useEffect(() => stopTimer, []);
   const resetRun = () => { stopTimer(); setPhase('idle'); setFrame(0); };
 
-  const chars = useMemo(() => withPracticeElement(characters, elem, rules), [characters, elem, rules]);
+  // RAID_PASSIVE_V2_20261226 — 백모롱·지오를 배치하면 상성 배율이 달라진다
+  const catalogQuery = useRaidPassiveCatalog();
+  const mods = useMemo(
+    () => elementModsOf(draft.flatMap((cells, i) => (unlocked[i] ? cells : [])).filter((id): id is number => id != null), (id) => catalogQuery.data?.characters?.[String(id)]),
+    [draft, unlocked, catalogQuery.data],
+  );
+  const chars = useMemo(() => withElementMods(withPracticeElement(characters, elem, rules), elem, rules, mods), [characters, elem, rules, mods]);
   const preview = useMemo(() => computeSquadPreview(chars, draft, unlocked, rules), [chars, draft, unlocked, rules]);
   const effect = useMemo<RaidScarecrowEffect>(() => ({
     squads: preview.squads.filter((s) => s.unlocked && s.members.length > 0).map((s) => ({

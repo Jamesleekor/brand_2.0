@@ -636,6 +636,8 @@ export interface RaidTapBatchResult {
   my_total_damage: number;
   raid_status: RaidStatus;
   barrier_collapsed?: boolean;
+  // RAID_PASSIVE_V2_20261226: '우리 반 함성'이 켜져 있으면 끝나는 시각
+  class_shout_until?: string | null;
   // RAID_CLASH_V1_20261028: 이번 묶음에서 격돌이 시작됐는지 / 격돌 중이라 모두 거절됐는지
   clash_triggered?: boolean;
   clash_active?: boolean;

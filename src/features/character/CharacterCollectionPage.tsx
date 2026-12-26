@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils/cn';
 import { characterSealRpc, resolveSealImageUrl, type SealedCharacterTeaser } from '@/lib/rpc/character_seal_rpc';
 import { EXPEDITION_ASSETS } from './expedition/expeditionAssets';
 // CHARACTER_DETAIL_PASSIVE_20261216 — 편린 영입 창에 레이드 패시브 표시 (B안: 패시브 버튼 + 상세 한 칸)
-import { ATTACK_TYPE_META, PASSIVE_ROLE_META, PassiveRangeGrid, attackTypeOf, useRaidPassiveCatalog } from '@/features/raid/squad/RaidPassiveView';
+import { ATTACK_TYPE_META, PASSIVE_ROLE_META, PassiveModeSwitch, PassiveRangeGrid, PvpDiffBadge, attackTypeOf, passiveText, useRaidPassiveCatalog, type PassiveMode } from '@/features/raid/squad/RaidPassiveView';
 
 // =====================================================================
 // B.R.A.N.D 2.0 — Character Collection C2 + C4-C + S1 + E1-A
@@ -1595,6 +1595,10 @@ function CharacterPassivePanel({ characterId }: { characterId: number }) {
   const passives = catalogQuery.data?.characters?.[String(characterId)] ?? [];
   const [sel, setSel] = useState(0);
   useEffect(() => { setSel(0); }, [characterId]);
+  // RAID_PASSIVE_V2_20261226 — PVE(레이드)·PVP(대결) 설명 전환. 대결이 열리기 전에는 선생님 화면에만 보인다
+  const pvpVisible = catalogQuery.data?.pvp_visible === true;
+  const [modePick, setMode] = useState<PassiveMode>('PVE');
+  const mode: PassiveMode = pvpVisible ? modePick : 'PVE';
 
   if (catalogQuery.isLoading) {
     return <div className="mt-3 rounded-card-lg border border-line bg-bg-card p-4 text-xs font-bold text-text-secondary">패시브 효과를 불러오는 중...</div>;
@@ -1609,6 +1613,7 @@ function CharacterPassivePanel({ characterId }: { characterId: number }) {
       <div className="mb-2 flex items-center gap-2">
         <span className="text-[14px] font-black text-[#FFD58A]">패시브 효과 {passives.length}</span>
         {atk && <span className="text-[12px] font-bold text-[#D9CBB7]">{ATTACK_TYPE_META[atk].icon} {atk === 'PHYSICAL' ? '물리' : '마법'} 대미지</span>}
+        {pvpVisible && <PassiveModeSwitch mode={mode} onChange={setMode} className="ml-auto" />}
       </div>
       {passives.length > 1 && (
         <div role="tablist" className="mb-2 flex gap-1.5">
@@ -1651,9 +1656,10 @@ function CharacterPassivePanel({ characterId }: { characterId: number }) {
             {cur.tier && <span className="rounded border border-gold/50 px-1.5 text-[11px] font-black text-[#F5D48B]">{cur.tier}</span>}
             {role && <span className={cn('rounded border px-1.5 text-[11px] font-black', role.chip)}>{role.icon} {role.label}</span>}
             {cur.class_wide && <span className="rounded border border-violet-300/55 bg-violet-500/20 px-1.5 text-[11px] font-black text-violet-50">🌐 반 전체</span>}
+            {pvpVisible && cur.pvp_description && <PvpDiffBadge />}
           </div>
-          <p className="mt-2 whitespace-pre-wrap break-words text-[14px] font-semibold leading-6 text-[#F3EEFB]">{cur.description}</p>
-          {cur.range.note && (
+          <p className="mt-2 whitespace-pre-wrap break-words text-[14px] font-semibold leading-6 text-[#F3EEFB]">{passiveText(cur, mode)}</p>
+          {mode === 'PVE' && cur.range.note && (
             <p className="mt-2 text-[12px] font-bold leading-5 text-white">📍 적용 범위 · {cur.range.note}</p>
           )}
         </div>

@@ -146,6 +146,8 @@ export function computePassiveOverlaps(
 const CLASS_CODES = new Set(['D1', 'D2', 'D3', 'D4', 'D5', 'G1', 'G2', 'G3', 'G5', 'G6']);
 
 export function classKeyOf(p: RaidPassive): string | null {
+  // RAID_PASSIVE_V2_20261226 — 균열 표식·낙인·약점 폭로는 이제 나의 스쿼드에만 적용된다(반 전체 아님)
+  if (!p.class_wide && (p.skill_code === 'D1' || p.skill_code === 'D2' || p.skill_code === 'D5')) return null;
   if (p.skill_code === 'D2') return p.element ? `D2:${p.element}` : null;
   if (p.effect === 'LUCIFERA_WINGS') return 'WINGS';
   if (p.effect === 'ELYSIA_CHARM') return 'CHARM';
@@ -388,6 +390,38 @@ export function PassiveRangeGrid({ range, size = 18 }: { range: RaidPassiveRange
   );
 }
 
+// ── RAID_PASSIVE_V2_20261226: PVE(레이드) · PVP(대결) 설명 전환 ──
+export type PassiveMode = 'PVE' | 'PVP';
+
+/** 고른 모드의 설명. PVP 설명이 비어 있으면 PVE와 같은 스킬이다 */
+export function passiveText(p: RaidPassive, mode: PassiveMode): string {
+  if (mode === 'PVE') return p.description;
+  return p.pvp_description ? p.pvp_description : `PVE와 같습니다. ${p.description}`;
+}
+
+export function PassiveModeSwitch({ mode, onChange, className = '' }: { mode: PassiveMode; onChange: (m: PassiveMode) => void; className?: string }) {
+  return (
+    <div role="group" aria-label="스킬 설명 고르기" className={`inline-flex overflow-hidden rounded-lg border border-white/25 ${className}`}>
+      {(['PVE', 'PVP'] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={mode === m}
+          title={m === 'PVE' ? '레이드에서의 효과' : '대결에서의 효과'}
+          onClick={(e) => { e.stopPropagation(); onChange(m); }}
+          className={`min-h-[32px] min-w-[56px] px-3 text-[12px] font-black ${mode === m ? (m === 'PVE' ? 'bg-cyan-500/40 text-white' : 'bg-rose-500/45 text-white') : 'bg-black/30 text-slate-300'}`}
+        >
+          {m}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function PvpDiffBadge() {
+  return <span className="rounded border border-rose-300/50 bg-rose-500/20 px-1.5 text-[10px] font-black leading-4 text-rose-50">PVP에서 달라짐</span>;
+}
+
 /** 편린 한 명의 패시브 전체 */
 export function PassiveDetail({
   name,
@@ -409,12 +443,17 @@ export function PassiveDetail({
   /** 배치 전 편린은 '넣으면 어떻게 될지'를 친구들과 비교 */
   classBoard?: ClassPassiveBoard | null;
 }) {
+  const catalog = useRaidPassiveCatalog();
+  const pvpVisible = catalog.data?.pvp_visible === true;
+  const [modePick, setMode] = useState<PassiveMode>('PVE');
+  const mode: PassiveMode = pvpVisible ? modePick : 'PVE';
   if (!passives || passives.length === 0) {
     return <div className="text-[11px] text-slate-400">{name}: 패시브 정보가 아직 없어요.</div>;
   }
   const attack = attackTypeOf(passives);
   return (
     <div className="space-y-2">
+      {pvpVisible ? <PassiveModeSwitch mode={mode} onChange={setMode} /> : null}
       {attack ? (
         <div className="text-[11px] font-black text-slate-100">{ATTACK_TYPE_META[attack].icon} {ATTACK_TYPE_META[attack].label}</div>
       ) : null}
@@ -433,8 +472,9 @@ export function PassiveDetail({
                 <span className={`rounded border px-1.5 text-[10px] font-black leading-4 ${meta.chip}`}>{meta.icon} {meta.label}</span>
                 {p.class_wide ? <span className="rounded border border-cyan-300/50 bg-cyan-500/15 px-1.5 text-[10px] font-black leading-4 text-cyan-50">🌐 반 전체</span> : null}
                 <span className="text-[12px] font-black text-yellow-50">{p.display_name}</span>
+                {pvpVisible && p.pvp_description ? <PvpDiffBadge /> : null}
               </div>
-              <p className="mt-1 text-[11px] leading-snug text-slate-100">{p.description}</p>
+              <p className="mt-1 text-[11px] leading-snug text-slate-100">{passiveText(p, mode)}</p>
               {(() => {
                 const key = classKeyOf(p);
                 if (!key) return null;

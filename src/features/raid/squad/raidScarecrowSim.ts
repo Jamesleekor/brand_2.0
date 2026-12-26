@@ -49,6 +49,11 @@ export function simulateScarecrow(input: ScarecrowInput): ScarecrowResult {
   const seen = new Set<string>();
   const mark = (key: string, t: number, label: string) => { if (!seen.has(key)) { seen.add(key); events.push({ t, label }); } };
 
+  // RAID_PASSIVE_V2_20261226 — 디버퍼는 나의 스쿼드에만. 서버가 아직 own 을 보내지 않으면 예전처럼 반 전체 값을 쓴다
+  const own = pv.own ?? cv;
+  const reunion = pv.reunion === true;
+  let drawn6 = false;
+  let onceLeft = pv.once ?? 0;
   let left = input.hp;
   let barrier = 1;
   let wingsUsed = false;
@@ -83,30 +88,43 @@ export function simulateScarecrow(input: ScarecrowInput): ScarecrowResult {
     }
     if (critExtra > 0) mark('transform', t, '마르셀라 변신 완료');
     if (t >= 24 && t % 24 < 8) add += pv.drum || 0;
-    if (barrier <= 0.5 && pv.rafinea > 0) { add += pv.rafinea; mark('raf', t, '라피네아 해방'); }
+    // RAID_PASSIVE_V2_20261226 — 새 패시브
+    const atk = Math.floor(t / BOSS_ATTACK_SEC);
+    if (t >= 24) for (const d of pv.drum_ex ?? []) if (t % 24 < d.len) add += Number(d.amt) || 0;
+    for (const d of pv.door ?? []) add += Number(d.rows[Math.floor(t / Math.max(1, d.step)) % 3]) || 0;
+    add += t < 20 ? pv.note0 ?? 0 : pv.note1 ?? 0;
+    if (t >= 20 && (pv.note1 ?? 0) > 0) mark('note', t, '엘레노아 첫 음');
+    add += ((pv.steal ?? 0) + (pv.judge ?? 0)) * Math.min(10, atk);
+    if (atk > 0 && t % BOSS_ATTACK_SEC < 3) add += pv.win ?? 0;
+    if (barrier <= (reunion ? 0.6 : 0.5) && pv.rafinea > 0) { add += pv.rafinea; mark('raf', t, '라피네아 해방'); }
     if (barrier < 0.6 && pv.lucifera > 0) { add += pv.lucifera; mark('wing', t, '루시페라 날개'); }
-    for (const [el, power] of Object.entries(pv.elem ?? {})) add += Number(power) * (cv[`D2:${el}`] ?? 0);
+    for (const [el, power] of Object.entries(pv.elem ?? {})) add += Number(power) * (own[`D2:${el}`] ?? 0);
     let vuln = 0;
-    if (t >= 20 && t % 20 < 6) vuln += cv.D1 ?? 0;
+    if (t >= 20 && t % 20 < 6) vuln += own.D1 ?? 0;
+    vuln += (pv.vstk ?? 0) * Math.min(8, Math.floor(tapNo / 60)); // 네리아
     vuln = Math.min(0.3, vuln);
     const charmVuln = charm ? (cv.CHARM ?? 0.2) : 0;
     if (charm) mark('charm', t, '보스 매혹');
     // RAID_MORGANA_BARAKAS_20261225 — 반에 바라카스가 있으면 체력이 처음 50% 아래로 내려간 순간 검을 뽑는다
     if (!drawn && hpRatio < 0.5 && (cv.VERDICT ?? 0) > 0) drawn = true;
     let verdictVuln = 0;
+    if (reunion && hpRatio < 0.6) drawn6 = true; // 종언의 재회: 바라카스가 60%부터 검을 뽑음
+    if (drawn || drawn6) { add += pv.draw || 0; if (!drawn) mark('reunion', t, '종언의 재회 · 발검'); }
     if (drawn) {
-      add += pv.draw || 0;
       verdictVuln = (cv.VERDICT ?? 0) + (pv.verdict_owner || 0);
       mark('draw', t, '바라카스 발검 · 종언의 선고');
     }
 
     let dealt = 0;
+    const tapStart = tapNo;
+    let critP = 0;
     for (let i = 0; i < taps; i += 1) {
       tapNo += 1;
       const stacks = Math.min(10, Math.floor(tapNo / 60));
       const mult = (F + add + stacks * (pv.stack || 0) + Math.min(1000, petals) * (pv.petal || 0)) / F * (1 + vuln + charmVuln + verdictVuln);
       const bloomed = Boolean(pv.bloom) && petals >= 1000;
-      const p = bloomed ? 1 : Math.min(1, (input.critBp + (pv.crit_bp || 0) + critExtra) / 10000);
+      const p = bloomed ? 1 : pityRate(Math.min(1, (input.critBp + (pv.crit_bp || 0) + critExtra) / 10000), (pv.pity_bp ?? 0) / 10000);
+      critP = p;
       const critFactor = (1 - p) + p * input.critMultiplier * (1 + (pv.crit_dmg || 0));
       dealt += base * mult * critFactor * (1 + (pv.combo || 0) / Math.max(1, Number(pv.combo_every) || 25));
       if (pv.bloom && petals < 1000) {
@@ -114,8 +132,15 @@ export function simulateScarecrow(input: ScarecrowInput): ScarecrowResult {
         if (petals >= 1000) mark('bloom', t, '엘리제아 만개');
       }
     }
+    // RAID_PASSIVE_V2_20261226 — 횟수마다 터지는 스킬(알렉·해루), 체력 30%에서 한 번(백설 릴리스)
+    const vulnAll = 1 + vuln + charmVuln + verdictVuln;
+    for (const b of pv.bursts ?? []) {
+      const n = Math.floor(tapNo / b.every) - Math.floor(tapStart / b.every);
+      if (n > 0) { dealt += n * b.amt * vulnAll; mark(b.key, t, b.key === 'PEARL_THROW' ? '해루 진주 던지기' : '알렉 파괴의 일격'); }
+    }
+    if (onceLeft > 0 && hpRatio <= 0.3) { dealt += onceLeft * vulnAll; onceLeft = 0; mark('once', t, '릴리스 단 한 번의 일격'); }
     if (t % BOSS_ATTACK_SEC === BOSS_ATTACK_SEC - 1) {
-      dealt += (pv.thorns || 0) + (pv.ember || 0);
+      dealt += (pv.thorns || 0) + (pv.ember || 0) + (pv.flow ?? 0) * Math.min(10, BOSS_ATTACK_SEC * taps * critP);
       barrier = Math.max(0, barrier - BARRIER_STEP * (charm ? 0.5 : 1));
       if (barrier < 0.6 && !wingsUsed && (cv.WINGS ?? 0) > 0) { wingsUsed = true; barrier = Math.min(1, barrier + 0.05); }
     }
@@ -145,6 +170,18 @@ export function simulateScarecrow(input: ScarecrowInput): ScarecrowResult {
     first60,
     events,
   };
+}
+
+/** RAID_PASSIVE_V2_20261226 — 리쥬: 치명타가 안 터질 때마다 확률이 오를 때의 평균 치명타율 */
+function pityRate(p: number, step: number): number {
+  if (step <= 0) return p;
+  let alive = 1;
+  let expected = 0;
+  for (let u = 0; u < 400 && alive > 1e-9; u += 1) {
+    expected += alive;
+    alive *= 1 - Math.min(1, p + step * u);
+  }
+  return 1 / expected;
 }
 
 /** 내 반 전체 효과 + (켜면) 반 친구들 중 가장 센 값 */
