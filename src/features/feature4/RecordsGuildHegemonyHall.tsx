@@ -1,10 +1,10 @@
+import { useState } from 'react';
 import {
   Medal,
   Shield,
   ShieldCheck,
   Swords,
   Trophy,
-  Users,
 } from 'lucide-react';
 import type { HallOfGloryEntry } from '@/lib/rpc/records_history_rpc';
 import { formatNumber } from '@/lib/utils/format';
@@ -29,6 +29,61 @@ const GUILD_HEGEMONY_STYLE = `
   animation: tcxBorderFlow 5.5s ease infinite, tcxAuraImperial 3.2s ease-in-out infinite;
 }
 .commander-spotlight { animation: commanderSpotlight 4.8s ease-in-out infinite; }
+.victors-standard { container-type: inline-size; padding: clamp(12px, 2.6vw, 24px); border: 1px solid #614043; border-radius: 24px; background: linear-gradient(155deg, #261718, #150e12 90%); }
+.victors-heading { margin: 0 0 14px; color: #fff1e3; font-size: clamp(26px, 5cqi, 34px); line-height: 1.18; }
+.victors-navigation { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.victors-season-list { display: flex; flex: 1 1 auto; min-width: 0; gap: 8px; overflow-x: auto; scrollbar-width: thin; padding: 4px; }
+.victors-season {
+  flex: 0 0 auto; display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center;
+  gap: 10px; min-width: 150px; min-height: 64px; padding: 7px 12px; border: 1px solid #634749;
+  border-radius: 10px; background: #26191f; color: #fff1e3; text-align: left; cursor: pointer;
+}
+.victors-season[aria-pressed="true"] { border-color: #e0a877; background: #43272a; }
+.victors-season:hover { border-color: #edbc94; }
+.victors-season small { display: block; color: #f6cda7; font-size: 13px; line-height: 1.3; }
+.victors-season strong { display: block; font-size: 18px; line-height: 1.25; }
+.victors-year { min-height: 42px; padding: 0 10px; border: 1px solid #634749; border-radius: 9px; background: #26191f; color: #fff1e3; font-size: 15px; font-weight: 700; cursor: pointer; }
+.victors-season:focus-visible, .victors-year:focus-visible { outline: 2px solid #ffd095; outline-offset: 2px; }
+.victors-stage {
+  display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); overflow: hidden;
+  border: 1px solid #ac7559; border-radius: 19px; background: linear-gradient(110deg, #39201f, #27171c 47%, #20151b);
+}
+.victors-identity {
+  display: grid; grid-template-columns: 126px minmax(0, 1fr); align-items: center; gap: 14px;
+  padding: 21px; background: radial-gradient(ellipse at 23% 45%, #751f27, transparent 67%);
+}
+.victors-crest { display: grid; place-items: center; height: 156px; color: #f6cda7; }
+.victors-crest img { display: block; width: 114px; height: 152px; object-fit: contain; filter: drop-shadow(0 8px 13px #120509); }
+.victors-crest svg { width: 64px; height: 64px; }
+.victors-season img, .victors-season svg { width: 30px; height: 40px; object-fit: contain; }
+.victors-caption { color: #f6cda7; font-size: 15px; font-weight: 700; line-height: 1.25; }
+.victors-name { margin: 3px 0 0; color: #fff1e3; font-size: clamp(36px, 5.8cqi, 54px); font-weight: 900; line-height: 1.08; letter-spacing: -.045em; word-break: keep-all; overflow-wrap: anywhere; }
+.victors-score { margin: 9px 0 0; color: #ffce91; font-size: 24px; font-weight: 800; line-height: 1.12; white-space: nowrap; }
+.victors-score span { margin-left: 4px; font-size: 14px; }
+.victors-roster { display: flex; flex-direction: column; justify-content: center; min-width: 0; border-left: 1px solid #674547; padding: 20px 22px; }
+.victors-roster h5 { margin: 0 0 10px; color: #f8d4b4; font-size: 16px; font-weight: 800; line-height: 1.3; }
+.victors-roster ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.victors-roster li {
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  flex: 0 0 calc((100% - 16px) / 3); min-width: 0; min-height: 48px; padding: 3px 4px;
+  border: 1px solid #8a615b; border-radius: 8px; background: #342128; color: #fff1e3;
+  font-size: 21px; font-weight: 800; line-height: 1; text-align: center; word-break: keep-all; overflow-wrap: anywhere;
+}
+.victors-roster ul[data-count="2"] li, .victors-roster ul[data-count="4"] li { flex-basis: calc((100% - 8px) / 2); }
+@container (max-width: 690px) {
+  .victors-stage { grid-template-columns: minmax(0, 1fr); }
+  .victors-identity { grid-template-columns: 99px minmax(0, 1fr); padding: 9px 15px; gap: 13px; }
+  .victors-crest { height: 126px; }
+  .victors-crest img { width: 91px; height: 121px; }
+  .victors-roster { border-left: 0; border-top: 1px solid #674547; padding: 14px; }
+  .victors-roster li { min-height: 43px; font-size: 19px; }
+}
+@container (max-width: 380px) {
+  .victors-navigation { flex-direction: column-reverse; align-items: stretch; gap: 3px; }
+  .victors-year { align-self: flex-start; min-height: 36px; }
+  .victors-identity { grid-template-columns: 82px minmax(0, 1fr); gap: 9px; }
+  .victors-crest img { width: 78px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .imperial-flow-frame,
   .commander-spotlight { animation: none; }
@@ -57,7 +112,7 @@ const FINAL_BATTLE_ROSTERS: Record<string, string[]> = {
 };
 
 export function RecordsGuildHegemonyHall({ entries }: { entries: HallOfGloryEntry[] }) {
-  const seasonChampion = pickOne(entries, ['SEASON_CHAMPION', 'GUILD_SEASON_CHAMPION'], ['시즌 최종 우승', '최종 우승 길드']);
+  const seasonChampions = pickMany(entries, ['SEASON_CHAMPION', 'GUILD_SEASON_CHAMPION'], ['시즌 최종 우승', '최종 우승 길드']);
   const singleMonthRows = pickMany(entries, ['HIGHEST_SINGLE_MONTH_GS', 'TOP_SINGLE_MONTH_GS', 'GUILD_TOP_SINGLE_MONTH_GS'], ['단일 월', '단일 월 전과']);
   const commanderRows = [...entries]
     .filter((entry) =>
@@ -82,7 +137,7 @@ export function RecordsGuildHegemonyHall({ entries }: { entries: HallOfGloryEntr
         <HallHeader recordCount={recordCount} />
 
         <div className="space-y-10 px-4 py-8 sm:px-7 sm:py-10 lg:px-9">
-          {seasonChampion && <VictorsStandard entry={seasonChampion} />}
+          {seasonChampions.length > 0 && <VictorsStandard entries={seasonChampions} />}
           {singleMonthRows.length > 0 && <StrongestMonth rows={singleMonthRows} />}
           {commanderRows.length > 0 && <FieldHonors rows={commanderRows} />}
           {finalBattle && <FinalBattle entry={finalBattle} />}
@@ -130,88 +185,123 @@ function SectionHeading({ eyebrow, title, description }: { eyebrow: string; titl
   );
 }
 
-function VictorsStandard({ entry }: { entry: HallOfGloryEntry }) {
-  const guildName = firstString(entry, ['guild_name', 'winner_guild_name']) || entry.subject_display_name;
-  const seasonLabel = entry.season_label || firstString(entry, ['season_label']) || entry.period_label || '2026 시즌1';
-  const roster = firstStringArray(entry, ['champion_roster', 'roster', 'members']);
-  const logo = GUILD_LOGOS[guildName];
-  const score = `${formatNumber(entry.value_primary ?? 0)}점`;
+function seasonChampionRecords(entries: HallOfGloryEntry[]) {
+  const records = entries.map((entry) => {
+    const guildName = firstString(entry, ['guild_name', 'winner_guild_name']) || entry.subject_display_name;
+    const label = entry.season_label || firstString(entry, ['season_label']) || entry.period_label || '';
+    const season = label.match(/시즌\s*(\d+)|(?:^|\s)(\d+)\s*학기/);
+    const seasonNumber = Number(season?.[1] || season?.[2]) || 0;
+    const year = entry.school_year ?? Number(label.match(/\b(\d{4})\b/)?.[1] || 0);
+    const roster = firstStringArray(entry, ['champion_roster', 'roster', 'members']).map((name) => name.trim());
 
-  return (
-    <div className="space-y-5">
-      <SectionHeading
-        eyebrow="승전의 군기"
-        title="시즌을 제패한 군기"
-        description="우승은 한 사람의 기록이 아니라, 한 시즌을 함께 버틴 길드 전체의 전과입니다."
-      />
+    return {
+      entry,
+      guildName,
+      year,
+      seasonNumber,
+      seasonLabel: seasonNumber && year ? `${year} 시즌 ${seasonNumber}` : label || '시즌',
+      date: firstString(entry, ['season_end']) || entry.occurred_on || '',
+      seasonId: valueMeta(entry, ['season_id']),
+      logo: firstString(entry, ['guild_logo_url_at_close', 'guild_logo_url']) || GUILD_LOGOS[guildName],
+      roster,
+    };
+  });
 
-      <article className="mx-auto max-w-3xl overflow-hidden rounded-[26px] border border-red-100/24 bg-[radial-gradient(circle_at_18%_14%,rgba(171,61,49,0.16),transparent_30%),radial-gradient(circle_at_82%_18%,rgba(255,226,168,0.05),transparent_24%),linear-gradient(180deg,rgba(43,19,19,0.95),rgba(16,10,12,0.98))] p-4 shadow-[0_0_30px_rgba(255,207,111,0.18),0_0_62px_rgba(157,48,43,0.18)] sm:p-5">
-        <div className="grid gap-3 lg:grid-cols-[.95fr_1.05fr] lg:items-stretch">
-          <div className="flex flex-col items-center justify-center rounded-[22px] border border-red-100/14 bg-black/14 px-4 py-4 text-center sm:px-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-red-100/18 bg-black/15 px-3 py-1.5 text-[11px] font-black text-red-50/88">
-              <Trophy className="h-3.5 w-3.5" strokeWidth={1.7} />
-              시즌 최종 우승 길드
-            </div>
-            <div className="mt-3 flex justify-center">
-              <div className="flex h-[122px] w-[122px] items-center justify-center rounded-[26px] border border-red-100/24 bg-[radial-gradient(circle,rgba(255,230,181,0.08),rgba(29,14,14,0.90)_70%)] shadow-[0_0_26px_rgba(255,220,150,0.07)] sm:h-[138px] sm:w-[138px]">
-                {logo ? (
-                  <img src={logo} alt="" aria-hidden="true" className="h-[96px] w-[96px] object-contain drop-shadow-[0_0_14px_rgba(255,180,120,0.16)] sm:h-[110px] sm:w-[110px]" />
-                ) : (
-                  <Trophy className="h-14 w-14 text-red-50/78" strokeWidth={1.4} />
-                )}
-              </div>
-            </div>
-            <div className="mt-3 whitespace-nowrap text-sm font-bold text-red-50/88">{seasonLabel}</div>
-            <div className="mt-1.5 font-display text-4xl text-red-50 sm:text-5xl">{guildName}</div>
-            <div className="mt-2 whitespace-nowrap font-display text-[2rem] leading-none text-amber-100 sm:text-[2.25rem]">{score}</div>
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-              <RecordBadge live={entry.source_kind === 'PRODUCTION_DERIVED'} compact />
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-center rounded-[22px] border border-red-100/14 bg-[linear-gradient(180deg,rgba(31,16,18,0.82),rgba(13,9,11,0.96))] px-4 py-4 sm:px-5">
-            <div className="flex items-center justify-center gap-2 text-red-50">
-              <Users className="h-4.5 w-4.5 text-red-100/88" strokeWidth={1.7} />
-              <div className="font-display text-lg">우승 길드 로스터</div>
-            </div>
-            <RosterLayout names={roster} highlightRuby={guildName === 'Ruby'} compact />
-          </div>
-        </div>
-      </article>
-    </div>
-  );
-}
-
-function RosterLayout({ names, highlightRuby = false, compact = false }: { names: string[]; highlightRuby?: boolean; compact?: boolean }) {
-  const wrapClass = compact ? 'mt-4 space-y-2.5' : 'mt-5 space-y-3';
-  const gapClass = compact ? 'gap-2.5' : 'gap-3';
-
-  if (highlightRuby && names.length === 5) {
-    return (
-      <div className={wrapClass}>
-        <div className={`mx-auto grid max-w-[300px] grid-cols-2 ${gapClass}`}>
-          {names.slice(0, 2).map((name) => <RosterChip key={name} name={name} compact={compact} />)}
-        </div>
-        <div className={`grid grid-cols-3 ${gapClass}`}>
-          {names.slice(2).map((name) => <RosterChip key={name} name={name} compact={compact} />)}
-        </div>
-      </div>
-    );
+  // The curated record and the locked-season calculation can describe the same champion.
+  const unique = new Map<string, (typeof records)[number]>();
+  for (const record of records) {
+    const seasonKey = record.seasonNumber
+      || record.seasonId
+      || record.seasonLabel.replace(/\s+/g, '');
+    const key = JSON.stringify([record.year, seasonKey, record.guildName.toLocaleLowerCase('ko')]);
+    const previous = unique.get(key);
+    if (!previous || (!previous.roster.length && record.roster.length)) unique.set(key, record);
   }
 
-  const gridCols = names.length === 4 ? 'grid-cols-2' : names.length >= 5 ? 'grid-cols-3' : 'grid-cols-2';
-  return (
-    <div className={`${compact ? 'mt-4' : 'mt-5'} grid ${gapClass} ${gridCols}`}>
-      {names.map((name) => <RosterChip key={name} name={name} compact={compact} />)}
-    </div>
+  return [...unique.values()].sort((a, b) =>
+    b.year - a.year
+    || b.seasonNumber - a.seasonNumber
+    || b.date.localeCompare(a.date)
+    || (b.seasonId ?? 0) - (a.seasonId ?? 0)
   );
 }
 
-function RosterChip({ name, compact = false }: { name: string; compact?: boolean }) {
+function VictorCrest({ logo }: { logo?: string }) {
+  const [failedLogo, setFailedLogo] = useState<string>();
+  if (!logo || failedLogo === logo) return <Trophy aria-hidden="true" strokeWidth={1.4} />;
+  return <img src={logo} alt="" onError={() => setFailedLogo(logo)} />;
+}
+
+function VictorsStandard({ entries }: { entries: HallOfGloryEntry[] }) {
+  const records = seasonChampionRecords(entries);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const selected = records.find(({ entry }) => entry.record_key === selectedKey) ?? records[0];
+  if (!selected) return null;
+
+  const years = [...new Set(records.map(({ year }) => year))];
+  const yearRecords = records.filter(({ year }) => year === selected.year);
+  const { entry, guildName, logo, seasonLabel, roster } = selected;
+
   return (
-    <div className={`min-w-0 whitespace-nowrap rounded-[15px] border border-red-100/20 bg-black/18 text-center font-display text-red-50 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] ${compact ? 'px-2 py-2.5 text-base sm:text-lg' : 'px-2.5 py-3 text-lg sm:px-3 sm:text-xl'}`}>
-      {name}
-    </div>
+    <section className="victors-standard mx-auto max-w-4xl" aria-labelledby="victors-heading">
+      <h4 id="victors-heading" className="victors-heading font-display">시즌을 제패한 군기</h4>
+
+      {records.length > 1 && (
+        <nav className="victors-navigation" aria-label="시즌 우승 기록 선택">
+          <div className="victors-season-list">
+            {yearRecords.map((record) => (
+              <button
+                key={record.entry.record_key}
+                type="button"
+                className="victors-season"
+                aria-pressed={record.entry.record_key === entry.record_key}
+                onClick={() => setSelectedKey(record.entry.record_key)}
+              >
+                <VictorCrest logo={record.logo} />
+                <span>
+                  <small>{record.seasonLabel}</small>
+                  <strong>{record.guildName}</strong>
+                </span>
+              </button>
+            ))}
+          </div>
+          {years.length > 1 && (
+            <select
+              className="victors-year"
+              aria-label="우승 기록 연도"
+              value={selected.year}
+              onChange={(event) => {
+                const firstOfYear = records.find(({ year }) => year === Number(event.target.value));
+                if (firstOfYear) setSelectedKey(firstOfYear.entry.record_key);
+              }}
+            >
+              {years.map((year) => <option key={year} value={year}>{year ? `${year}년` : '연도 미상'}</option>)}
+            </select>
+          )}
+        </nav>
+      )}
+
+      <article className="victors-stage" aria-live="polite">
+        <div className="victors-identity">
+          <div className="victors-crest"><VictorCrest logo={logo} /></div>
+          <div>
+            <p className="victors-caption">{seasonLabel} 우승</p>
+            <p className="victors-name font-display">{guildName}</p>
+            {entry.value_primary != null && (
+              <p className="victors-score">{formatNumber(entry.value_primary)}<span>{entry.unit || 'GS'}</span></p>
+            )}
+          </div>
+        </div>
+        <div className="victors-roster">
+          <h5>우승 길드 로스터</h5>
+          {roster.length ? (
+            <ul data-count={roster.length}>
+              {roster.map((name, index) => <li key={`${index}-${name}`}><span>{name}</span></li>)}
+            </ul>
+          ) : <p className="text-sm text-red-50">확정 로스터 기록 없음</p>}
+        </div>
+      </article>
+    </section>
   );
 }
 
