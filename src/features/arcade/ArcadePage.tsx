@@ -315,7 +315,7 @@ const handleRecorded = (nextResult: ArcadeRunSubmissionResult, summary: FocusPla
                 {!verificationState?.available && <p className="mt-4 rounded-card-md border border-gold/40 bg-gold/10 p-3 text-sm font-bold text-gold" style={{ wordBreak: 'keep-all' }}>🏅 천공 미궁 공인도전은 월말 기록 인증 기간에 열려요. 지금은 일반 플레이 기록이 순위에 반영돼요.</p>}
                 {!selectedPeriod && <p className="mt-4 rounded-card-md bg-warning/10 p-3 text-xs text-warning">플레이 전에 운영국이 랭킹 기간을 열어야 합니다.</p>}
                 <CheongongArcade studentId={studentId ?? null} canPlayPeriod={Boolean(selectedPeriod && selectedPeriod.status === 'ACTIVE')} periodLabel={selectedPeriod?.display_name ?? null} verification={verificationState} isVerificationLoading={verificationQuery.isFetching} onRecorded={() => { void queryClient.invalidateQueries({ queryKey: ['arcade', 'verification-state'] }); void queryClient.invalidateQueries({ queryKey: ['arcade', 'leaderboard'] }); void queryClient.invalidateQueries({ queryKey: ['arcade', 'game-access'] }); }} />
-              </> : game.code === BIGCATCH_CODE ? <>
+              </> : game.code === BIGCATCH_CODE ? <> <p className="mt-4 rounded-card-md border border-[#7fd3ea]/50 bg-[#0c3350] p-3 text-sm font-bold text-white" style={{ wordBreak: 'keep-all' }}>도움 준 사람들 : 부희주, 이태우, 한서현</p>
                 {!verificationState?.available && <p className="mt-4 rounded-card-md border border-gold/40 bg-gold/10 p-3 text-sm font-bold text-gold" style={{ wordBreak: 'keep-all' }}>🏅 월척의 바다 공인 도전은 월말 기록 인증 기간에 열려요. 길드 점수는 공인 도전 순위로만 정해지고, 평소에는 도감 점수로 순위를 겨뤄요.</p>}
                 <BigcatchArcade studentId={studentId ?? null} verification={verificationState} onRecorded={handleBigcatchRecorded} />
               </> : <>

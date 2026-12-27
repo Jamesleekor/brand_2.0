@@ -203,7 +203,7 @@ export const BIGCATCH_HTML = `<div id="app"><div id="stage"><canvas id="cv" aria
   <div><dt>짐 싣기</dt><dd>배에 실을 수 있는 무게가 정해져 있어요. 마법 어창이 큰 물고기를 줄여 싣지만, 모두 실을 수는 없어요.</dd></div>
   <div><dt>도감 점수</dt><dd>이번 달에 낚은 어종마다 점수를 한 번씩 받아요. 같은 어종은 가장 큰 한 마리만 세고, 크게 낚을수록 점수가 올라가요. 이 점수로 이번 달 순위를 정하고, 다음 달에는 새로 시작해요. 도감은 그대로 남아요.</dd></div>
   <div><dt>판매</dt><dd>실은 물고기를 어시장에 팔면 골드를 벌고, 그날 항해가 끝나요. 그 전에는 항구에 들러 다른 바다로 옮겨도 돼요. 바다에 새로 들어갈 때마다 출항료를 내요. 전설의 물고기는 팔 수 없고 도감에 이름을 남겨요.</dd></div></dl>
-  <div class="row"><button class="go" data-x="help">알겠어요</button></div>
+  <p class="note" style="word-break:keep-all">도움 준 사람들 : 부희주, 이태우, 한서현</p><div class="row"><button class="go" data-x="help">알겠어요</button></div>
   </div></div>
 <div class="veil hide" id="shop"><div class="sheet"><h2 id="shH"></h2><p id="shP"></p><div class="rods" id="rods"></div><div class="row"><button class="go" data-x="shop">닫기</button></div></div></div>
 <div class="veil hide" id="col"><div class="sheet"><h2>어종 도감</h2><p id="colT"></p><div id="one" role="status">카드를 누르면 설명이 나와요.</div><div id="cards"></div><div class="row"><button class="go" data-x="col">닫기</button></div></div></div>
