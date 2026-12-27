@@ -819,6 +819,13 @@ export default function RaidControlPage() {
             >
               🏆 허수아비 대회
             </Link>
+            {/* PVP_LEAGUE_V1_20261227 */}
+            <Link
+              to="/teacher/pvp"
+              className="rounded-card-md border border-rose-300/50 bg-rose-500/15 px-4 py-2 text-xs font-black text-rose-50 hover:border-rose-200"
+            >
+              ⚔️ PVP 대회
+            </Link>
             {/* RAID_ADMIN_LAYOUT_TABS_20261023: "+ 새 레이드"는 아래 고정 상단바에 한 번만 둔다. */}
           </div>
         </header>

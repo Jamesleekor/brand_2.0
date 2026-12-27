@@ -9,12 +9,14 @@ import { useStudentId } from '@/stores/auth_store';
 import { cn } from '@/lib/utils/cn';
 import { RaidResultModal } from '@/features/raid/RaidResultModal';
 import { useScarecrowContest } from '@/features/raid/squad/ScarecrowContest'; // SCARECROW_CONTEST_V1_20261224
+import { pvpRpc } from '@/lib/rpc/pvp_rpc'; // PVP_LEAGUE_V1_20261227
 
 export default function RaidPortalPage() {
   const studentId = useStudentId();
   const navigate = useNavigate();
   const [selectedResultRaidId, setSelectedResultRaidId] = useState<number | null>(null);
   const contest = useScarecrowContest().data ?? null;
+  const pvp = useQuery({ queryKey: ['pvp-state', null], queryFn: () => pvpRpc.state(supabase), staleTime: 30_000, refetchInterval: 60_000, retry: 1 }).data ?? null; // PVP_LEAGUE_V1_20261227
 
   const portalQuery = useQuery({
     queryKey: ['raid-portal', studentId],
@@ -100,6 +102,22 @@ export default function RaidPortalPage() {
             <span className="min-w-0 flex-1">
               <span className="block font-display text-xl">{contest.title}</span>
               <span className="mt-0.5 block text-sm font-bold">{contest.phase === 'OPEN' ? `${contest.current_round}라운드 진행 중! 지금 바로 참가하세요.` : '시뮬레이션 룸에 모여 다음 라운드를 기다려 주세요.'}</span>
+            </span>
+            <span className="flex-none text-2xl font-black">›</span>
+          </button>
+        )}
+
+        {/* PVP_LEAGUE_V1_20261227: PVP 대회가 열려 있을 때만 보이는 입구 */}
+        {pvp && (
+          <button
+            type="button"
+            onClick={() => navigate('/pvp')}
+            className="mt-6 flex w-full items-center gap-4 rounded-card-lg border-2 border-[#ffb4a8] bg-[#8f2436] px-5 py-4 text-left text-white hover:bg-[#a52b40]"
+          >
+            <span className="flex h-14 w-14 flex-none items-center justify-center rounded-full border-2 border-[#ffb4a8] bg-black/30 text-3xl">⚔️</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-xl">{pvp.event.title}{pvp.event.audience === 'TEST' ? ' (테스트)' : ''}</span>
+              <span className="mt-0.5 block text-sm font-bold">{pvp.days.some((d) => d.phase === 'OPEN') ? '지금 편성을 받고 있어요. 마감 전에 제출하세요.' : pvp.days.some((d) => d.phase === 'LOCKED') ? '대회가 진행 중이에요. 대진과 전투 기록을 볼 수 있어요.' : '대진표와 결과를 볼 수 있어요.'}</span>
             </span>
             <span className="flex-none text-2xl font-black">›</span>
           </button>

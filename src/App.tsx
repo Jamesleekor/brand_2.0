@@ -87,7 +87,7 @@ import NewbieSupportPage from '@/features/newbie/NewbieSupportPage';
 import NewbieSupportAdmin from '@/features/teacher/NewbieSupportAdmin';
 import GrandmasterTrialAdmin from '@/features/teacher/GrandmasterTrialAdmin';
 import { ProtectedRoute, AppShell } from '@/components/layout/AppShell';
-import { Suspense } from 'react';
+import { Suspense, lazy } from 'react';
 import {
   StudentToolboxHome, StudentPersonalToolPage, StudentActivityPage, TeacherToolboxHub,
   TeacherPersonalToolPage, CreateActivityPage, ActivityConsolePage, ToolboxBroadcastPage,
@@ -95,6 +95,11 @@ import {
 // QUIZ_ROYAL_V1: 모험가 도구함 · 길드 대항 퀴즈 로얄
 import { QuizSetupPage, QuizConsolePage, QuizScreenPage, StudentQuizPage } from '@/features/toolbox/quiz';
 import { TeacherShell } from '@/components/teacher/TeacherShell';
+
+// PVP_LEAGUE_V1_20261227 — PVP 편성 대결
+const PvpPage = lazy(() => import('@/features/pvp/PvpPage'));
+const PvpAdminPage = lazy(() => import('@/features/teacher/pvp/PvpAdminPage'));
+const PvpScreenPage = lazy(() => import('@/features/teacher/pvp/PvpScreenPage'));
 
 // =====================================================================
 // 임시 placeholder (Sub-step 6-C 이후 실제 구현)
@@ -225,6 +230,7 @@ export default function App() {
         <Route path="/raid/squad" element={<RaidSquadPage />} />
         <Route path="/raid/simulation" element={<RaidSimRoomPage />} />
         <Route path="/raid/:raidId/battle" element={<RaidBattlePage />} />
+        <Route path="/pvp" element={<Suspense fallback={null}><PvpPage /></Suspense>} />
         <Route 
           path="/friends" 
           element={<AppShell><FriendsPage /></AppShell>} 
@@ -306,6 +312,9 @@ export default function App() {
         <Route path="/teacher/raid/analytics" element={<RaidBalanceLabPage />} />
         <Route path="/teacher/raid/scarecrow-contest" element={<ScarecrowContestPage />} />
         <Route path="/teacher/raid/:raidId/broadcast" element={<RaidBroadcastPage />} />
+        {/* PVP_LEAGUE_V1_20261227: 운영 화면 · 교실 중계 창 */}
+        <Route path="/teacher/pvp" element={<Suspense fallback={null}><PvpAdminPage /></Suspense>} />
+        <Route path="/teacher/pvp/screen" element={<Suspense fallback={null}><PvpScreenPage /></Suspense>} />
         {/* GM_ASCENSION_BROADCAST_WINDOW_20261222: 그랜드마스터 전직 연출 중계 창 */}
         <Route path="/teacher/grandmaster/:trialId/screen" element={<GrandmasterBroadcastPage />} />
         <Route path="/teacher/analytics" element={<AnalyticsPage />} />
