@@ -153,7 +153,7 @@ export default function PvpScreenPage() {
 
   return (
     <div className={`pvp pvps${bar || !sound ? '' : ' nocur'}`} ref={root}>
-      <iframe ref={frame} title="PVP 전투" src={`${pvpBase}battle.html?v=3`} allow="autoplay" style={{ visibility: playing === null || bye ? 'hidden' : 'visible' }} />
+      <iframe ref={frame} title="PVP 전투" src={`${pvpBase}battle.html?v=4`} allow="autoplay" style={{ visibility: playing === null || bye ? 'hidden' : 'visible' }} />
       {bye && (
         <div className="bye" role="status">
           <p>{guild(bye.m.a)?.name}<span className="vs">vs</span>{guild(bye.m.b)?.name} · {boutNames(bye.m.list.length)[bye.b.no - 1]}전</p>

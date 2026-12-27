@@ -25,8 +25,7 @@ function sprite(k,team){const im=IMG[k],hh=C[k].h*1.12,s=hh/im.height,w=im.width
   x.shadowColor=rgba(TC[team],.95);x.shadowBlur=16;x.drawImage(im,P,P,w,hh);x.shadowBlur=0;x.drawImage(im,P,P,w,hh);
   const wh=mk(c.width,c.height),y=wh.getContext('2d');y.drawImage(c,0,0);y.globalCompositeOperation='source-in';y.fillStyle='#fff';y.fillRect(0,0,c.width,c.height);
   return{c,wh,P,w:c.width,h:c.height}}
-// 그림이 원래 왼쪽을 보는 편린(face:'L')까지 고려해 늘 상대를 보게 한다
-const flip=(k,team)=>(C[k].face==='L')!==(team===1);
+const flip=(k,team)=>C[k].face===(team?'R':'L');   // 상대 쪽을 보게 뒤집는다: 왼쪽 팀은 왼쪽을 보는 그림만, 오른쪽 팀은 오른쪽을 보는 그림만. 정면은 그대로
 const spr=u=>SP[u.k+u.team]||(SP[u.k+u.team]=sprite(u.k,u.team));
 
 /* ── 자리 ── */
