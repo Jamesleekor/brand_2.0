@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { PvpBout, PvpDayInput, PvpGuild, PvpMatchup, PvpMember, PvpOrderItem, PvpTeacherState } from '@/lib/rpc/pvp_rpc';
 import { boutNames, dueText, isDone, leaguePairs, leftMinutes, scoreOf } from '@/features/pvp/pvpModel';
 import { Board, BoutRow, Logo, Score, Standings, useCharacters } from '@/features/pvp/PvpParts';
+import { fillSquads } from './pvpRehearsal';
 import { useRemotePanel } from './pvpRemote';
 import { usePvpTeacher } from './usePvpTeacher';
 
@@ -87,6 +88,8 @@ function Manage({ state, pvp, onGone }: { state: PvpTeacherState; pvp: ReturnTyp
   const next = list.flatMap((m) => m.list.map((b) => ({ m, b }))).find((x) => x.b.status !== 'DONE');
   const [mPick, setMPick] = useState<number | null>(null);
   const cur = list.find((m) => m.id === mPick) ?? next?.m ?? list[0];
+  const flow = day.phase === 'LOCKED' ? next?.m.id ?? null : null;
+  useEffect(() => { setMPick(null); }, [flow]);   // 중계가 다음 대진으로 넘어가면 아래 화면도 따라간다
   const [see, setSee] = useState(false);
   const [openB, setOpenB] = useState<number | null>(null);
   const [due, setDue] = useState(toLocal(day.due_at));
@@ -99,7 +102,12 @@ function Manage({ state, pvp, onGone }: { state: PvpTeacherState; pvp: ReturnTyp
   const need = new Map<string, { m: PvpMember; no: number }>();
   if (day.phase === 'OPEN') {
     roster.filter((r) => r.present).forEach((r) => need.set(`${r.student_id}-1`, { m: r, no: 1 }));
-    list.forEach((m) => [...(m.order_a ?? []), ...(m.order_b ?? [])].filter((o) => o.squad_no === 2).forEach((o) => { const r = roster.find((x) => x.student_id === o.student_id); if (r) need.set(`${r.student_id}-2`, { m: r, no: 2 }); }));
+    // 순서를 아직 내지 않은 길드는 서버의 기본 순서와 같은 방법으로 두 번 나갈 사람을 정해 둔다
+    list.forEach((m) => ([[m.a, m.order_a], [m.b, m.order_b]] as const).forEach(([g, order]) => {
+      const here = roster.filter((r) => r.guild_id === g && r.present).sort((a, b) => a.rnk - b.rnk);
+      const twice = order ? order.filter((o) => o.squad_no === 2).map((o) => o.student_id) : here.filter((r) => r.usable >= 10).slice(0, Math.max(0, m.bouts - here.length)).map((r) => r.student_id);
+      here.filter((r) => twice.includes(r.student_id)).forEach((r) => need.set(`${r.student_id}-2`, { m: r, no: 2 }));
+    }));
   }
   const late = [...need.values()].filter((x) => !sent(x.m.student_id, x.no));
   const noOrder = list.flatMap((m) => [m.ordered_a ? null : m.a, m.ordered_b ? null : m.b]).filter((x) => x !== null).length;
@@ -113,8 +121,6 @@ function Manage({ state, pvp, onGone }: { state: PvpTeacherState; pvp: ReturnTyp
         <span style={{ flex: '1 1 260px' }}>{state.event.status === 'FINISHED' ? '끝난 대회입니다.' : state.event.audience === 'TEST' ? <><b>테스트 대회</b> · 학생에게는 보이지 않습니다.</> : <><b>학생에게 공개된 대회</b></>}</span>
         <button type="button" className="pr" onClick={() => openPvpScreen(state.event.id)}>중계 창 열기</button>
         {state.event.status === 'LIVE' && state.event.audience === 'TEST' && <button type="button" disabled={busy} onClick={() => ask('이 대회를 학생에게 공개할까요? 지금까지 낸 테스트 편성과 결과도 그대로 보입니다.', () => void control('PUBLISH'))}>학생에게 공개</button>}
-        {state.event.status === 'LIVE' && <button type="button" disabled={busy} onClick={() => ask('대회를 끝낼까요? 끝낸 뒤에는 다시 열 수 없습니다. 결과는 학생 화면에 7일 동안 남습니다.', () => void control('FINISH'))}>대회 끝내기</button>}
-        <button type="button" className="dg" disabled={busy} onClick={() => ask(`'${state.event.title}' 대회를 지울까요? 편성과 결과가 모두 사라지고 되돌릴 수 없습니다.`, () => { void control('DELETE').then((ok) => { if (ok) onGone(); }); })}>대회 지우기</button>
       </div>
       {state.event.audience === 'ALL' && state.events.some((e) => e.audience === 'TEST' && e.status === 'LIVE') && <p className="msg er">테스트 대회가 아직 남아 있습니다. 테스트 계정에는 그 대회가 먼저 보입니다. 위에서 골라 지워 주세요.</p>}
       {day.phase === 'LOCKED' && state.event.status === 'LIVE' && all.length > 0 && <Remote eventId={state.event.id} all={list.flatMap((m) => m.list.map((b) => ({ m, b })))} busy={busy} control={control} guild={guild} />}
@@ -130,22 +136,70 @@ function Manage({ state, pvp, onGone }: { state: PvpTeacherState; pvp: ReturnTyp
               {day.phase === 'LOCKED' && <p className="note" style={{ marginTop: 6 }}>{all.every((b) => b.status === 'WAIT') ? `${all.some((b) => b.forfeit) ? `부전패가 있는 경기 ${all.filter((b) => b.forfeit).length}개. ` : ''}첫 경기를 시작하기 전까지 다시 열고 닫을 수 있습니다.` : '경기를 시작한 뒤에는 편성을 다시 받을 수 없습니다.'}</p>}
               {day.phase === 'LOCKED' && waiting > 0 && <p className="note wait" style={{ marginTop: 8 }}>전투 {waiting}판을 계산하는 중…</p>}
               {day.phase === 'LOCKED' && all.length > 0 && all.every((b) => b.status === 'DONE') && <button type="button" className="pr" style={{ width: '100%' }} disabled={busy} onClick={() => void control('DAY_DONE', day.id)}>{day.label} 마치기</button>}
-              {day.phase === 'OPEN' && <p className="note" style={{ marginTop: 8 }}>편성 {need.size - late.length} / {need.size}개 제출{late.length ? ` · 기다리는 학생: ${late.map((x) => x.m.name + (x.no === 2 ? '(스쿼드 2)' : '')).join(', ')}` : ''}</p>}
+              {day.phase === 'OPEN' && <p className="note" style={{ marginTop: 8 }}>편성 {need.size - late.length} / {need.size}개 제출{noOrder ? ` · 출전 순서 ${noOrder}개 남음` : late.length ? '' : ' · 모두 냈습니다'}</p>}
             </div>
           )}
-          {editable && <div className="fd"><label htmlFor="pvp-due">자동 마감 시각 (비워 두면 직접 마감)</label><div style={{ display: 'flex', gap: 6 }}><input id="pvp-due" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} /><button type="button" style={{ flex: 'none' }} disabled={busy || due === toLocal(day.due_at)} onClick={() => void control('DUE', day.id, due ? new Date(due).toISOString() : null)}>저장</button></div>{day.due_at && <p className="note" style={{ marginTop: 4 }}>{dueText(day.due_at)}에 자동으로 마감합니다. 학생 제출은 그 시각에 바로 막히고, 전투 계산은 이 화면이나 중계 창이 열려 있을 때 이어집니다.</p>}</div>}
-          <div className="fd"><b>결석 {editable ? '(누르면 바뀝니다)' : ''}</b>
+          {state.event.audience === 'TEST' && day.phase === 'OPEN' && state.event.status === 'LIVE' && <Rehearsal dayId={day.id} late={[...new Set(late.map((x) => x.m.student_id))]} refresh={async () => { await pvp.query.refetch(); }} />}
+          {editable && <div className="fd"><label htmlFor="pvp-due">자동 마감 시각 (비워 두면 직접 마감)</label><div style={{ display: 'flex', gap: 6 }}><input id="pvp-due" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} /><button type="button" style={{ flex: 'none' }} disabled={busy || due === toLocal(day.due_at)} onClick={() => void control('DUE', day.id, due ? new Date(due).toISOString() : null)}>저장</button></div>{day.phase === 'OPEN' && <div className="seg" style={{ marginTop: 6 }}>{[3, 5, 10].map((n) => <button key={n} type="button" disabled={busy} onClick={() => void control('DUE', day.id, new Date(Date.now() + n * 60_000).toISOString())}>{n}분 뒤 마감</button>)}</div>}{day.due_at && <p className="note" style={{ marginTop: 4 }}>{dueText(day.due_at)}에 자동으로 마감합니다. 학생 제출은 그 시각에 바로 막히고, 전투 계산은 이 화면이나 중계 창이 열려 있을 때 이어집니다.</p>}</div>}
+          {!editable && <p className="fd"><b>결석</b> {absent.length ? roster.filter((r) => !r.present).map((r) => r.name).join(', ') : '없음'}</p>}
+          {editable && <div className="fd"><b>결석 (누르면 바뀝니다)</b>
             {state.guilds.filter((g) => roster.some((r) => r.guild_id === g.id)).map((g) => (
               <div className="abs" key={g.id}><span><Logo guild={g} />{g.name}</span>{roster.filter((r) => r.guild_id === g.id).map((r) => <button key={r.student_id} type="button" disabled={!editable || busy} aria-pressed={!r.present} onClick={() => void control('ABSENT', day.id, r.present ? [...absent, r.student_id] : absent.filter((x) => x !== r.student_id))}>{r.name}</button>)}</div>
             ))}
-          </div>
+          </div>}
           <div className="fd"><b>대진</b>{list.map((m) => { const v = scoreOf(m); return <button key={m.id} type="button" className="mk" aria-current={m.id === cur?.id} onClick={() => { setMPick(m.id); setOpenB(null); }}>{m.seq}. {guild(m.a)?.name}<span className="vs">vs</span>{guild(m.b)?.name}<small>{m.list.some((b) => b.status === 'DONE') ? `${v[0]} : ${v[1]}${isDone(m) ? ' · 끝' : ' · 진행 중'}` : `${m.bouts}경기`}</small></button>; })}</div>
         </section>
+        <div>
+        {day.phase === 'OPEN' && <Progress guilds={state.guilds} roster={roster} list={list} need={[...need.values()]} sent={sent} />}
         {cur && <MatchupPanel key={cur.id} state={state} m={cur} roster={roster} editable={editable} open={day.phase === 'OPEN'} see={see} setSee={setSee} chars={chars} busy={busy} control={control} nextId={day.phase === 'LOCKED' && state.event.status === 'LIVE' ? next?.b.id ?? null : null} openB={openB} setOpenB={setOpenB} />}
+        </div>
       </div>
       <h3 style={{ marginTop: 28 }}>길드 순위</h3>
       <Standings guilds={state.guilds} matchups={state.matchups} />
+      <h3 style={{ marginTop: 28 }}>대회 정리</h3>
+      <div className="bt" style={{ marginTop: 0 }}>
+        {state.event.status === 'LIVE' && <button type="button" disabled={busy} onClick={() => ask('대회를 끝낼까요? 끝낸 뒤에는 다시 열 수 없습니다. 결과는 학생 화면에 7일 동안 남습니다.', () => void control('FINISH'))}>대회 끝내기</button>}
+        <button type="button" className="dg" disabled={busy} onClick={() => ask(`'${state.event.title}' 대회를 지울까요? 편성과 결과가 모두 사라지고 되돌릴 수 없습니다.`, () => { void control('DELETE').then((ok) => { if (ok) onGone(); }); })}>대회 지우기</button>
+      </div>
     </>
+  );
+}
+
+/** 테스트 대회에서만: 학생 없이 선생님 혼자 대회를 끝까지 돌려 본다 */
+function Rehearsal({ dayId, late, refresh }: { dayId: number; late: number[]; refresh: () => Promise<void> }) {
+  const [step, setStep] = useState<[number, number] | null>(null);
+  const [text, setText] = useState<{ t: string; bad?: boolean } | null>(null);
+  const fill = async () => {
+    setText(null); setStep([0, late.length]);
+    try { const n = await fillSquads(dayId, late, (a, b) => setStep([a, b])); setText({ t: `편성 ${n}개를 채웠습니다. 이제 마감하면 됩니다.` }); } catch (e) { setText({ t: e instanceof Error ? e.message : '편성을 채우지 못했습니다.', bad: true }); }
+    await refresh(); setStep(null);
+  };
+  return (
+    <div className="box">
+      <b>혼자 해 보기</b><p className="note">테스트 대회에서만 보입니다. 직접 내 보고 싶은 학생은 학생 화면에서 먼저 내고, 나머지를 한 번에 채우세요.</p>
+      <div className="bt"><button type="button" className="pr" disabled={step !== null || late.length === 0} onClick={() => void fill()}>{step ? `채우는 중 ${step[0]} / ${step[1]}` : late.length ? '남은 편성 모두 채우기' : '모두 채웠습니다'}</button>
+        <button type="button" onClick={() => { const url = new URL(window.location.href); url.hash = '/pvp'; window.open(url.href, 'brand-pvp-student'); }}>학생 화면 열기</button></div>
+      {text && <p className={text.bad ? 'wait' : 'ok'} role="status" style={{ marginTop: 6 }}>{text.t}</p>}
+    </div>
+  );
+}
+
+/** 편성을 받는 동안 누가 아직 내지 않았는지 길드별로 한눈에 */
+function Progress({ guilds, roster, list, need, sent }: { guilds: PvpGuild[]; roster: PvpMember[]; list: PvpMatchup[]; need: { m: PvpMember; no: number }[]; sent: (id: number, no: number) => unknown }) {
+  return (
+    <section className="prg" aria-label="제출 현황">
+      <h3>제출 현황</h3>
+      {guilds.filter((g) => roster.some((r) => r.guild_id === g.id)).map((g) => {
+        const games = list.filter((m) => m.a === g.id || m.b === g.id); const done = games.filter((m) => (m.a === g.id ? m.ordered_a : m.ordered_b)).length;
+        return (
+          <div key={g.id}>
+            <b><Logo guild={g} />{g.name}</b>
+            <p>{need.filter((x) => x.m.guild_id === g.id).map((x) => { const ok = Boolean(sent(x.m.student_id, x.no)); return <span key={`${x.m.student_id}-${x.no}`} className={ok ? 'on' : ''}>{ok ? '✓ ' : ''}{x.m.name}{x.no === 2 ? ' 스쿼드 2' : ''}</span>; })}</p>
+            <em className={done === games.length ? 'ok' : 'wait'}>순서 {done} / {games.length}</em>
+          </div>
+        );
+      })}
+    </section>
   );
 }
 
@@ -171,6 +225,8 @@ function Remote({ eventId, all, busy, control, guild }: { eventId: number; all: 
               : left.length > 0 && <button type="button" className="pr" disabled={busy || !left[0].b.ready} onClick={() => command('START')}>{status.count !== null ? `지금 시작 (${status.count}초 뒤 자동)` : left[0].b.status === 'LIVE' ? '이어서 중계' : '다음 경기 시작'}</button>}
             <button type="button" aria-pressed={status.auto} onClick={() => command('AUTO')}>연속 중계 {status.auto ? '켜짐' : '꺼짐'}</button>
             <button type="button" onClick={() => command('RATE')}>속도 {status.rate}배</button>
+            <button type="button" disabled={status.vol <= 20} aria-label="소리 작게" onClick={() => command('VOL_DOWN')}>소리 −</button>
+            <button type="button" disabled={status.vol >= 100} aria-label="소리 크게" onClick={() => command('VOL_UP')}>소리 + ({status.vol}%)</button>
             <button type="button" onClick={() => command('MUTE')}>{status.mute ? '소리 켜기' : '소리 끄기'}</button>
           </div>}
       {live && status.auto && <p className="note" style={{ marginTop: 6 }}>한 경기가 끝나면 다음 경기를 스스로 시작합니다. 멈추려면 ‘연속 중계’를 끄세요.</p>}

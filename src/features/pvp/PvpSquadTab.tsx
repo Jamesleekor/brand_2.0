@@ -136,7 +136,7 @@ export function SquadTab({ state, dayId, chars, busy, say, onSquad }: {
           </div>
         </div>
         <Summary engine={engine} cells={cells} nameOf={(id) => charOf(id)?.name ?? ''} />
-        <div className="ed-s">
+        <div className={`ed-s${count === 5 && !sent && !closed ? ' go' : ''}`}>
           <p className="note">{closed ? '지금은 편성을 바꿀 수 없어요.' : edit[no] && mineToday(no) ? <span className="wait">고친 편성을 다시 내야 바뀌어요. 그전까지는 먼저 낸 편성이 쓰여요.</span> : sent ? '제출했어요. 마감 전까지 고칠 수 있어요.' : count === 5 ? '제출해야 출전할 수 있어요.' : `${5 - count}명을 더 넣어 주세요.`}</p>
           {sent && !closed
             ? <button type="button" disabled={busy} onClick={() => { setEdit((e) => ({ ...e, [no]: true })); say(null); }}>다시 고치기</button>

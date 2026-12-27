@@ -125,9 +125,9 @@ function unit(i,ts,S,T,q){
 function plate(i,S,T,q,ts){ // 발밑 이름과 체력바
   if(q.k==='last'&&q.q1<3.3)return;
   if(S.ko[i]>=0)return;const u=R.units[i],p=PX(i,ts);const a=q.k==='intro'?cl((T-1.6)/.5):1;if(a<=0)return;
-  const w=158,x=p.x-w/2,y=p.y+14;g.save();g.globalAlpha=a;g.fillStyle='rgba(6,9,28,.86)';g.fillRect(x-3,y-3,w+6,18);
-  g.fillStyle='#fff';g.fillRect(x,y,w*S.lag[i]/u.max,12);const v=S.hp[i]/u.max;g.fillStyle=v<.3?'#ffb02e':TC[u.team];g.fillRect(x,y,w*v,12);
-  const ic=IMG['el-'+u_el(u)];txt(C[u.k].n,p.x+14,y+39,`700 23px ${SANS}`,'#fff','center',6);if(ic){g.font=`700 23px ${SANS}`;const m=g.measureText(C[u.k].n).width;g.drawImage(ic,p.x+14-m/2-32,y+17,28,28)}g.restore()}
+  const w=176,x=p.x-w/2,y=p.y+12;g.save();g.globalAlpha=a;g.fillStyle='rgba(6,9,28,.86)';g.fillRect(x-3,y-3,w+6,22);
+  g.fillStyle='#fff';g.fillRect(x,y,w*S.lag[i]/u.max,16);const v=S.hp[i]/u.max;g.fillStyle=v<.3?'#ffb02e':TC[u.team];g.fillRect(x,y,w*v,16);
+  const ic=IMG['el-'+u_el(u)];const f=`800 ${fit(C[u.k].n,29,190,SANS)}px ${SANS}`;txt(C[u.k].n,p.x+16,y+47,f,'#fff','center',7);if(ic){g.font=f;const m=g.measureText(C[u.k].n).width;g.drawImage(ic,p.x+16-m/2-36,y+21,32,32)}g.restore()}
 const u_el=u=>C[u.k].el.toLowerCase();
 
 /* ── 공격과 타격 ── */
@@ -184,17 +184,17 @@ function charm(e,q,ts,S){ // 매혹: 꽃잎 바람이 상대에게 번진다. �
 /* ── 위쪽 정보 ── */
 function hud(S,T,q){
   const a=q.k==='intro'?cl((T-3.9-HOLD)/.5):q.k==='res'?1-cl(q.q0/.4):q.k==='last'?1-cl(q.q0/.3)+cl((q.q0-4.3)/.4):1;if(a<=0)return;g.save();g.globalAlpha=a;g.translate(0,(1-a)*-40);
-  const gr=g.createLinearGradient(0,0,0,220);gr.addColorStop(0,'rgba(5,8,28,.88)');gr.addColorStop(1,'rgba(5,8,28,0)');g.fillStyle=gr;g.fillRect(0,0,W,220);
+  const gr=g.createLinearGradient(0,0,0,250);gr.addColorStop(0,'rgba(5,8,28,.92)');gr.addColorStop(1,'rgba(5,8,28,0)');g.fillStyle=gr;g.fillRect(0,0,W,250);
   for(const t of[0,1]){g.save();if(t){g.translate(W,0);g.scale(-1,1)}const x=70,y=82,w=730,h=34,k=16,bar=(v,c)=>{if(v<=0)return;const l=w*(1-v);g.beginPath();g.moveTo(x+l,y);g.lineTo(x+w,y);g.lineTo(x+w-k,y+h);g.lineTo(x+l-k,y+h);g.fillStyle=c;g.fill()};
     bar(1,'rgba(255,255,255,.16)');bar(S.pct[t][1],'#fff');const L=g.createLinearGradient(0,y,0,y+h);L.addColorStop(0,TC[t]);L.addColorStop(1,TD[t]);bar(S.pct[t][0],S.rage[t]>=0?'#ff3148':L);
-    for(let j=0;j<PVP.RULE.groggyCrits;j++){const px=x+w-k*2-6-j*25,py=y+h+22;g.beginPath();g.moveTo(px,py-9);g.lineTo(px+9,py);g.lineTo(px,py+9);g.lineTo(px-9,py);g.closePath();g.fillStyle=j<S.gauge[t]?'#ffd24a':'rgba(255,255,255,.24)';g.fill()}
+    for(let j=0;j<PVP.RULE.groggyCrits;j++){const px=x+w-k*2-8-j*29,py=y+h+27;g.beginPath();g.moveTo(px,py-12);g.lineTo(px+12,py);g.lineTo(px,py+12);g.lineTo(px-12,py);g.closePath();g.fillStyle=j<S.gauge[t]?'#ffd24a':'rgba(255,255,255,.24)';g.fill()}
     g.restore();const X=v=>t?W-v:v,al=t?'right':'left',ar=t?'left':'right';
-    txt(NAME[t],X(62),64,`900 40px ${SERIF}`,'#fff',al);g.font=`900 40px ${SERIF}`;const nw=g.measureText(NAME[t]).width;txt(WHO[t],X(62+nw+22),62,`600 25px ${SANS}`,'#d5dcf2',al);
+    const nf=`900 ${fit(MAN[t],54,300,SERIF)}px ${SERIF}`;txt(MAN[t],X(60),66,nf,'#fff',al);g.font=nf;const nw=g.measureText(MAN[t]).width;txt(NAME[t],X(60+nw+20),64,`800 ${fit(NAME[t],34,540-nw,SANS)}px ${SANS}`,t?'#ffb0a6':'#a9d6ff',al);
     const v=S.pct[t][0];txt((v>0?Math.max(1,Math.round(v*100)):0)+'%',X(794),66,`italic 800 46px ${NUM}`,'#fff',ar);
-    const wk=q.k!=='intro'&&S.weak[t]>0&&S.tsN<S.weak[t]&&S.tsN>=S.gr[t]&&S.gr[t]>0;txt(wk?'약점 노출':'그로기',X(488+(PVP.RULE.groggyCrits<10?50:0)),y+h+30,`${wk?800:600} 22px ${SANS}`,wk?'#ff9d5c':'#d5dcf2',ar);
-    if(R.units.some((u,i)=>u.team===t&&u.id===103&&S.ko[i]<0)){const X0=X(66);leaf(X0,y+h+62,30,.3,0,1);txt('꽃잎 '+S.pet[t].toLocaleString()+(S.pet[t]>=1000?' · 만개':''),X(90),y+h+71,`700 25px ${SANS}`,'#ffb3cb',al)}
-    const al5=R.units.filter((u,i)=>u.team===t&&S.ko[i]<0).length;txt('남은 편린 '+al5,X(54),y+h+30,`600 22px ${SANS}`,'#d5dcf2',al)}
-  txt(lbl(),960,62,`900 36px ${SERIF}`,'#fff');txt(M.score.join(' : '),960,122,`italic 800 64px ${NUM}`,'#ffd36b');{const lf=Math.max(0,Math.ceil(PVP.RULE.limit-S.tsN));txt('남은 시간 '+lf+'초',960,158,`700 ${lf<=20?32:25}px ${SANS}`,lf<=20?'#ff8a7a':'#d5dcf2')}g.restore()}
+    const wk=q.k!=='intro'&&S.weak[t]>0&&S.tsN<S.weak[t]&&S.tsN>=S.gr[t]&&S.gr[t]>0;txt(wk?'약점 노출':'그로기',X(764-PVP.RULE.groggyCrits*29),y+h+37,`${wk?800:700} 28px ${SANS}`,wk?'#ff9d5c':'#e6ebfa',ar);
+    if(R.units.some((u,i)=>u.team===t&&u.id===103&&S.ko[i]<0)){const X0=X(66);leaf(X0,y+h+72,30,.3,0,1);txt('꽃잎 '+S.pet[t].toLocaleString()+(S.pet[t]>=1000?' · 만개':''),X(90),y+h+82,`700 28px ${SANS}`,'#ffb3cb',al)}
+    const al5=R.units.filter((u,i)=>u.team===t&&S.ko[i]<0).length;txt('남은 편린 '+al5,X(54),y+h+37,`700 28px ${SANS}`,'#e6ebfa',al)}
+  txt(lbl(),960,52,`900 38px ${SERIF}`,'#fff');txt(M.score.join(' : '),960,122,`italic 800 76px ${NUM}`,'#ffd36b');{const lf=Math.max(0,Math.ceil(PVP.RULE.limit-S.tsN));txt('남은 시간 '+lf+'초',960,170,`800 ${lf<=20?42:34}px ${SANS}`,lf<=20?'#ff8a7a':'#fff')}g.restore()}
 
 /* ── 큰 알림: 그로기, 광폭화 ── */
 function banner(ts){let L=null;for(const e of R.log){if(e.t>ts)break;if((e.ty==='groggy'||e.ty==='rage')&&ts-e.t<1.3)L=e}if(!L)return;const q=ts-L.t,a=1-cl((q-.95)/.35),t=L.team,x=t?1440:480;
@@ -230,7 +230,8 @@ function cutin(e,q){
 function intro(T){
   if(T<.7){g.fillStyle=`rgba(3,5,18,${1-T/.7})`;g.fillRect(0,0,W,H)}
   const a=cl((T-1)/.35)*(1-cl((T-3.5-HOLD)/.35));if(a>0){g.save();g.globalAlpha=a;if(IMG.vs){const z=1.06-.04*cl((T-1)/2.5);g.drawImage(IMG.vs,960-960*z,540-540*z,W*z,H*z)}
-    for(const t of[0,1]){const d=t?1:-1,x=960+d*lerp(900,520,eo((T-1)/.5));txt(NAME[t],x,470,`900 118px ${SERIF}`,'#fff','center',18,TD[t]);txt(WHO[t],x,545,`700 46px ${SANS}`,'#fff','center',10)}
+    for(const t of[0,1]){const d=t?1:-1,x=960+d*lerp(900,520,eo((T-1)/.5));txt(NAME[t],x,330,`900 ${fit(NAME[t],72,640,SERIF)}px ${SERIF}`,'#fff','center',14,TD[t]);txt(MAN[t],x,500,`900 ${fit(MAN[t],156,700,SERIF)}px ${SERIF}`,'#fff','center',22,TD[t]);
+      R.units.filter(u=>u.team===t).forEach((u,j)=>{const k=eo((T-1.7-j*.1)/.35),z=140,X=x-5*z/2+j*z,Y=590+(1-k)*40;if(k<=0)return;g.save();g.globalAlpha=a*k;g.fillStyle=t?'rgba(74,26,44,.82)':'rgba(22,48,95,.82)';g.fillRect(X+4,Y,z-8,z-8);face(u.id,X+4,Y,z-8);txt(C[u.k].n,X+z/2,Y+z+26,`700 ${fit(C[u.k].n,24,z-4,SANS)}px ${SANS}`,'#fff','center',6);g.restore()})}
     if(T>1.4){const z=lerp(3,1,eo((T-1.4)/.22));g.save();g.translate(960,470);g.scale(z,z);txt('VS',-6,24,`italic 800 210px ${NUM}`,'#ffd36b','center',22,'rgba(50,20,0,.95)');g.restore()}
     txt(lbl(),960,292,`900 60px ${SERIF}`,'#ffe9b8','center',12);g.restore()}
   if(T>3.95+HOLD){const q=T-3.95-HOLD,z=lerp(2.4,1,eo(q/.2));g.save();g.globalAlpha=1-cl((q-.75)/.3);g.translate(960,540);g.scale(z,z);txt('전투 개시',0,40,`900 170px ${SERIF}`,'#fff','center',24);g.restore()}}
@@ -255,7 +256,7 @@ function record(q){const a=cl(q/.4);g.save();g.globalAlpha=a;g.fillStyle='rgba(7
   TOP.forEach(([n,f],j)=>{const i=best(R,f),u=R.units[i],x=360+j*600,k=eo((q-.2-j*.12)/.4);g.save();g.globalAlpha=a*k;g.fillStyle=u.team?'#4a1a2c':'#16305f';g.fillRect(x-270,124,540,124);face(u.id,x-262,128,116);txt(n,x-130,170,`700 28px ${SANS}`,'#ffd98a','left');txt(C[u.k].n,x-130,204,`800 ${fit(C[u.k].n,32,200,SANS)}px ${SANS}`,'#fff','left');txt(Math.round(f(R.stats[i])).toLocaleString(),x-130,238,`italic 800 34px ${NUM}`,'#fff','left');g.restore()});
   const md=Math.max(...R.stats.map(x=>x.dmg),1),ms=Math.max(...R.stats.map(x=>x.sup),1);
   for(const t of[0,1]){const x0=t?990:60,L=R.units.map((u,i)=>i).filter(i=>R.units[i].team===t).sort((a,b)=>R.stats[b].dmg+R.stats[b].sup-R.stats[a].dmg-R.stats[a].sup);
-    txt(NAME[t],x0,312,`900 42px ${SERIF}`,TC[t],'left');txt(R.win===t?'승리':'패배',x0+870,312,`800 32px ${SANS}`,R.win===t?'#ffd36b':'#aab3d0','right');
+    txt(MAN[t],x0,312,`900 46px ${SERIF}`,'#fff','left');g.font=`900 46px ${SERIF}`;txt(NAME[t],x0+g.measureText(MAN[t]).width+18,311,`800 32px ${SANS}`,TC[t],'left');txt(R.win===t?'승리':'패배',x0+870,312,`800 32px ${SANS}`,R.win===t?'#ffd36b':'#aab3d0','right');
     L.forEach((i,j)=>{const y=336+j*138,u=R.units[i],v=R.stats[i],k=eo((q-.5-j*.08)/.7),dead=R.log.some(e=>e.ty==='ko'&&e.u===i);g.globalAlpha=a*cl((q-.35-j*.08)/.25);g.fillStyle='rgba(255,255,255,.055)';g.fillRect(x0,y,870,126);face(u.id,x0+5,y+5,116);
       txt(C[u.k].n,x0+136,y+36,`800 ${fit(C[u.k].n,30,300,SANS)}px ${SANS}`,'#fff','left');if(dead)txt('쓰러짐',x0+858,y+35,`600 24px ${SANS}`,'#aab3d0','right');
       [[v.dmg,md,TC[t],'피해'],[v.sup,ms,'#ffcf5c','강화']].forEach(([n,m,c,l],z)=>{const Y=y+52+z*36;txt(l,x0+136,Y+22,`600 24px ${SANS}`,'#d5dcf2','left');g.fillStyle='rgba(255,255,255,.10)';g.fillRect(x0+196,Y,500,26);g.fillStyle=c;g.fillRect(x0+196,Y,500*n/m*k,26);txt(Math.round(n*k).toLocaleString(),x0+858,Y+25,`italic 800 34px ${NUM}`,'#fff','right')})})}
@@ -297,10 +298,10 @@ function draw(T){
   if(s.k==='res'){if(q<WINS)result(q,S);if(q>WINS-.4)record(q-WINS+.4)}}
 
 /* ── 소리 ── 효과음과 배경음악은 중계 화면에서만 난다 */
-let AC=null,SFX,MUS,BUF={},mute=false,round=-1,cur=null,hitN=0;
+let AC=null,SFX,MUS,MST,vol=1,BUF={},mute=false,round=-1,cur=null,hitN=0;
 const FILES=['hit','mag1','mag2','mag3','crit','start','groggy','cutin','ko','final','rage','buff','debuff','reflect','vs','bgm-show1','bgm-show2','bgm-justice','bgm-vic1','bgm-vic2'];
 const BGM={get fight(){return M.m},show:['bgm-show1','bgm-show2'],just:['bgm-justice'],win:['bgm-vic1','bgm-vic2']};   // 두 곡이면 경기마다 번갈아 나온다
-async function audio(){if(AC){AC.resume();return}try{AC=new(window.AudioContext||webkitAudioContext)();SFX=AC.createGain();MUS=AC.createGain();SFX.gain.value=.9;MUS.gain.value=.5;SFX.connect(AC.destination);MUS.connect(AC.destination);
+async function audio(){if(AC){AC.resume();return}try{AC=new(window.AudioContext||webkitAudioContext)();SFX=AC.createGain();MUS=AC.createGain();SFX.gain.value=.9;MUS.gain.value=.5;MST=AC.createGain();MST.gain.value=vol;SFX.connect(MST);MUS.connect(MST);MST.connect(AC.destination);
   grab(fightNow());await Promise.all(FILES.map(grab))}catch(e){}}
 const fightNow=()=>BGM.fight[Math.max(0,round)%BGM.fight.length],got={},ALLF=[...new Set(Object.values(SONG).flat())];
 // 전투 음악은 길어서 이번 경기에 쓸 곡만 그때 받는다
@@ -343,6 +344,7 @@ const act={load:d=>begin(d.bout),audio:()=>audio(),
   skip:()=>{if(M.squads&&T<END-RESULT){const p=T;T=END-RESULT-.01;quiet(.2);sounds(p>T?T:T-.01,T);if(!on){on=true;if(AC)AC.resume()}}else if(M.squads&&T<END)T=END-.01},
   stop:()=>{busy++;on=false;quiet(.4)},
   rate:d=>{rate=d.rate;if(cur&&cur.key==='just')justice(.05)},
+  vol:d=>{vol=Math.max(0,Math.min(1,+d.vol||0));if(MST)MST.gain.setTargetAtTime(vol,AC.currentTime,.05)},
   mute:d=>{mute=!!d.mute;if(MUS)MUS.gain.value=mute?0:.5}};
 addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&act[e.data.pvpDo])act[e.data.pvpDo](e.data)});
 

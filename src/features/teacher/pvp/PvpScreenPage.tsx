@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { PvpBout, PvpMatchup } from '@/lib/rpc/pvp_rpc';
-import { boutNames, leftMinutes, pvpBase, teamOf } from '@/features/pvp/pvpModel';
+import { boutNames, leftMinutes, pvpBase, scoreOf, teamOf } from '@/features/pvp/pvpModel';
 import { Logo, Score, Standings } from '@/features/pvp/PvpParts';
 import { useRemoteScreen, type RemoteCommand } from './pvpRemote';
 import { usePvpTeacher } from './usePvpTeacher';
@@ -23,6 +23,7 @@ export default function PvpScreenPage() {
   const [warn, setWarn] = useState<string | null>(null);
   const [auto, setAuto] = useState(false);                        // 연속 중계
   const [count, setCount] = useState<number | null>(null);        // 다음 경기까지 남은 초
+  const [vol, setVol] = useState(() => { try { const v = Number(localStorage.getItem('brand-pvp-vol')); return v >= 20 && v <= 100 ? v : 100; } catch { return 100; } });
   const played = useRef(false);                                   // 이 창에서 한 경기라도 끝까지 보여 주었는지
   const byeTimer = useRef(0);
   const send = useCallback((o: Record<string, unknown>) => frame.current?.contentWindow?.postMessage(o, window.location.origin), []);
@@ -119,8 +120,22 @@ export default function PvpScreenPage() {
     RATE: () => { const r = rate === 1 ? 2 : 1; setRate(r); send({ pvpDo: 'rate', rate: r }); },
     MUTE: () => { setMute(!mute); send({ pvpDo: 'mute', mute: !mute }); },
     AUTO: () => setAuto(!auto),
+    VOL_DOWN: () => setVol((v) => Math.max(20, v - 20)),
+    VOL_UP: () => setVol((v) => Math.min(100, v + 20)),
   };
-  useRemoteScreen({ event: state?.event.id ?? null, ready: ready && sound, playing, paused, rate, mute, auto, count }, (c) => act[c]());
+  useRemoteScreen({ event: state?.event.id ?? null, ready: ready && sound, playing, paused, rate, mute, auto, vol, count }, (c) => act[c]());
+
+  useEffect(() => { if (ready) send({ pvpDo: 'vol', vol: vol / 100 }); try { localStorage.setItem('brand-pvp-vol', String(vol)); } catch { /* 저장하지 못해도 이번에는 적용된다 */ } }, [ready, vol, send]);
+
+  // 중계하는 동안 컴퓨터 화면이 저절로 꺼지지 않게 한다
+  useEffect(() => {
+    if (!sound || !('wakeLock' in navigator)) return undefined;
+    let lock: WakeLockSentinel | null = null; let off = false;
+    const hold = () => { if (document.visibilityState === 'visible') void navigator.wakeLock.request('screen').then((l) => { if (off) void l.release(); else lock = l; }).catch(() => undefined); };
+    hold();
+    document.addEventListener('visibilitychange', hold);
+    return () => { off = true; document.removeEventListener('visibilitychange', hold); void lock?.release().catch(() => undefined); };
+  }, [sound]);
 
   // 연속 중계: 한 경기가 끝나면 잠시 대진표를 보여 준 뒤 다음 경기를 시작한다. 대진이 바뀔 때는 조금 더 쉰다
   const go = useRef(startNext);
@@ -133,17 +148,19 @@ export default function PvpScreenPage() {
     const t = window.setInterval(() => { n -= 1; if (n <= 0) { window.clearInterval(t); go.current(); } else setCount(n); }, 1000);
     return () => window.clearInterval(t);
   }, [canGo, nextId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const after = playing === null && next ? left[left.findIndex((x) => x.b.id === next.b.id) + 1] ?? null : null;
   const dayDone = all.length > 0 && all.every((x) => x.b.status === 'DONE');
 
   return (
-    <div className="pvp pvps" ref={root}>
-      <iframe ref={frame} title="PVP 전투" src={`${pvpBase}battle.html?v=2`} allow="autoplay" style={{ visibility: playing === null || bye ? 'hidden' : 'visible' }} />
+    <div className={`pvp pvps${bar || !sound ? '' : ' nocur'}`} ref={root}>
+      <iframe ref={frame} title="PVP 전투" src={`${pvpBase}battle.html?v=3`} allow="autoplay" style={{ visibility: playing === null || bye ? 'hidden' : 'visible' }} />
       {bye && (
         <div className="bye" role="status">
           <p>{guild(bye.m.a)?.name}<span className="vs">vs</span>{guild(bye.m.b)?.name} · {boutNames(bye.m.list.length)[bye.b.no - 1]}전</p>
           {bye.b.forfeit === 'BOTH'
             ? <><h1>승자 없음</h1><p>{bye.b.a?.name}, {bye.b.b?.name} 모두 편성을 내지 않았습니다</p></>
             : <><h2 className={bye.b.forfeit === 'A' ? 't1' : 't0'}>{guild(bye.b.forfeit === 'A' ? bye.m.b : bye.m.a)?.name}</h2><h1>{(bye.b.forfeit === 'A' ? bye.b.b : bye.b.a)?.name} 부전승</h1><p>{(bye.b.forfeit === 'A' ? bye.b.a : bye.b.b)?.name} 편성 미제출</p></>}
+          {bye.b.status === 'DONE' && <div className="byes"><Score m={bye.m} />{bye.b.no === bye.m.list.length && <p>{(() => { const v = scoreOf(bye.m); return v[0] === v[1] ? '최종 결과 무승부' : `${guild(v[0] > v[1] ? bye.m.a : bye.m.b)?.name} 최종 승리`; })()}</p>}</div>}
         </div>
       )}
       {playing === null && state && day && (
@@ -153,14 +170,20 @@ export default function PvpScreenPage() {
             <section>
               <h2>{day.label} 대진</h2>
               {list.map((m) => (
-                <div key={m.id} className={`row${(live ?? next)?.m.id === m.id && !dayDone && m.list.length > 0 ? ' now' : ''}`}><span><Logo guild={guild(m.a)} />{guild(m.a)?.name}</span><Score m={m} /><span>{guild(m.b)?.name} <Logo guild={guild(m.b)} /></span></div>
+                <div key={m.id} className={`row${(live ?? next)?.m.id === m.id && !dayDone && m.list.length > 0 ? ' now' : ''}`}><span><Logo guild={guild(m.a)} />{guild(m.a)?.name}</span>{m.list.some((b) => b.status === 'DONE') ? <Score m={m} /> : <span className="yet">vs</span>}<span>{guild(m.b)?.name} <Logo guild={guild(m.b)} /></span></div>
               ))}
-              {next && next.b.a && next.b.b && <p className="next"><span>다음 경기 · {boutNames(next.m.list.length)[next.b.no - 1]}전</span><b>{next.b.a.name}<span className="vs">vs</span>{next.b.b.name}</b>{count !== null ? <span className="cnt">{count}초 뒤 시작합니다</span> : <span>남은 경기 {left.length} · 약 {leftMinutes(left.map((x) => x.b))}분</span>}</p>}
-              {dayDone && <p className="next"><b>{day.label} 경기가 모두 끝났습니다</b></p>}
-              {day.phase === 'OPEN' && <p className="next"><b>편성을 받고 있습니다</b><span>레이드 관문 → PVP 대회에서 제출하세요</span></p>}
             </section>
             <section><h2>길드 순위</h2><Standings guilds={state.guilds} matchups={state.matchups} /></section>
           </div>
+          {next && next.b.a && next.b.b && (
+            <div className="next">
+              <p><span>다음 경기 · {boutNames(next.m.list.length)[next.b.no - 1]}전</span>{count !== null ? <span className="cnt">{count}초 뒤 시작합니다</span> : <span>남은 경기 {left.length} · 약 {leftMinutes(left.map((x) => x.b))}분</span>}</p>
+              <p className="vsn"><b><small className="t0">{guild(next.m.a)?.name}</small>{next.b.a.name}</b><span className="vs">vs</span><b><small className="t1">{guild(next.m.b)?.name}</small>{next.b.b.name}</b></p>
+              <p>{after?.b.a && after.b.b && <><span>그다음 준비</span><span>{after.b.a.name}<span className="vs">vs</span>{after.b.b.name}</span></>}</p>
+            </div>
+          )}
+          {dayDone && <p className="next one"><b>{day.label} 경기가 모두 끝났습니다</b></p>}
+          {day.phase === 'OPEN' && <p className="next one"><b>편성을 받고 있습니다</b><span>레이드 관문 → PVP 대회에서 제출하세요</span></p>}
         </div>
       )}
       {(!sound || !ready || !state) && (
@@ -183,13 +206,15 @@ export default function PvpScreenPage() {
             </>
           ) : (
             <>
-              <button type="button" disabled={Boolean(bye)} onClick={act.PAUSE}>{paused ? '이어서 재생' : '일시정지'}</button>
+              <button type="button" className="pr" disabled={Boolean(bye)} onClick={act.PAUSE}>{paused ? '이어서 재생' : '일시정지'}</button>
               <button type="button" onClick={act.RATE}>속도 {rate}배</button>
               {now && !bye && <button type="button" onClick={act.RESTART}>처음부터</button>}
               <button type="button" onClick={act.SKIP}>{now?.b.status === 'DONE' ? '대진표로' : '결과로 건너뛰기'}</button>
             </>
           )}
           <button type="button" aria-pressed={auto} onClick={act.AUTO}>연속 중계 {auto ? '켜짐' : '꺼짐'}</button>
+          <button type="button" disabled={vol <= 20} onClick={act.VOL_DOWN} aria-label="소리 작게">소리 −</button>
+          <button type="button" disabled={vol >= 100} onClick={act.VOL_UP} aria-label="소리 크게">소리 + ({vol}%)</button>
           <button type="button" onClick={act.MUTE}>{mute ? '소리 켜기' : '소리 끄기'}</button>
           <button type="button" onClick={full}>전체 화면</button>
         </div>

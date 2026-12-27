@@ -2,12 +2,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const CHANNEL = 'brand-pvp-remote';
-export type RemoteCommand = 'START' | 'PAUSE' | 'SKIP' | 'RESTART' | 'RATE' | 'MUTE' | 'AUTO';
+export type RemoteCommand = 'START' | 'PAUSE' | 'SKIP' | 'RESTART' | 'RATE' | 'MUTE' | 'AUTO' | 'VOL_DOWN' | 'VOL_UP';
 export interface ScreenStatus {
   event: number | null;
   /** 중계 창에서 '중계 준비 완료'를 눌렀는지 */
   ready: boolean;
   playing: number | null; paused: boolean; rate: number; mute: boolean; auto: boolean;
+  /** 소리 크기 20~100 */
+  vol: number;
   /** 연속 중계: 다음 경기까지 남은 초 */
   count: number | null;
 }
