@@ -1,7 +1,8 @@
 // PVP_LEAGUE_V1_20261227 — PVP 화면들이 함께 쓰는 계산
 import type { PvpBout, PvpBoutResult, PvpGuild, PvpMatchup, PvpSlot, PvpTeacherState, PvpUnitStat } from '@/lib/rpc/pvp_rpc';
 
-export const boutNames = (n: number) => (n === 4 ? ['선봉', '차봉', '중견', '대장'] : ['선봉', '차봉', '중견', '부장', '대장']);
+const BOUT_NAMES: Record<number, string[]> = { 1: ['대장'], 2: ['선봉', '대장'], 3: ['선봉', '중견', '대장'], 4: ['선봉', '차봉', '중견', '대장'] };
+export const boutNames = (n: number) => BOUT_NAMES[n] ?? ['선봉', '차봉', '중견', '부장', '대장'];
 export const num = (v: number) => Math.round(v).toLocaleString('ko-KR');
 
 export function dueText(due: string | null): string {

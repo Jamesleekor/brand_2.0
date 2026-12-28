@@ -101,7 +101,16 @@ function Manage({ state, pvp, onGone }: { state: PvpTeacherState; pvp: ReturnTyp
   const sent = (id: number, no: number) => state.squads.find((s) => s.day_id === day.id && s.student_id === id && s.squad_no === no);
   const need = new Map<string, { m: PvpMember; no: number }>();
   if (day.phase === 'OPEN') {
-    roster.filter((r) => r.present).forEach((r) => need.set(`${r.student_id}-1`, { m: r, no: 1 }));
+    // 경기 수가 나온 사람보다 적으면(연습 경기) 실제로 나갈 사람의 편성만 기다린다
+    const plays = (m: PvpMatchup, r: PvpMember) => {
+      const order = m.a === r.guild_id ? m.order_a : m.order_b;
+      if (order) return order.some((o) => o.student_id === r.student_id);
+      return roster.filter((x) => x.guild_id === r.guild_id && x.present).sort((a, b) => a.rnk - b.rnk).slice(0, m.bouts).includes(r);
+    };
+    roster.filter((r) => r.present).forEach((r) => {
+      const games = list.filter((m) => m.a === r.guild_id || m.b === r.guild_id);
+      if (!games.length || games.some((m) => plays(m, r))) need.set(`${r.student_id}-1`, { m: r, no: 1 });
+    });
     // 순서를 아직 내지 않은 길드는 서버의 기본 순서와 같은 방법으로 두 번 나갈 사람을 정해 둔다
     list.forEach((m) => ([[m.a, m.order_a], [m.b, m.order_b]] as const).forEach(([g, order]) => {
       const here = roster.filter((r) => r.guild_id === g && r.present).sort((a, b) => a.rnk - b.rnk);
@@ -257,7 +266,7 @@ function MatchupPanel({ state, m, roster, editable, open, see, setSee, chars, bu
         <>
           <div className="rps">{([0, 1] as const).map((t) => { const r = side[t][0]; const done = t ? m.ordered_b : m.ordered_a; const twice = (orders[t] ?? []).filter((o) => o.squad_no === 2).map((o) => roster.find((x) => x.student_id === o.student_id)?.name); return <div key={t}><b>대표 {r?.name}</b> {open && <span className={done ? 'ok' : 'wait'}>{done ? '순서 제출' : '순서 기다리는 중'}</span>}<small>편린 {r?.owned}명 · 완성 콜렉션 {r?.completed}개 · 출석 {here[t]}명{twice.length ? ` · 두 번 출전 ${twice.join(', ')}` : ''}</small></div>; })}</div>
           {Math.max(...here) < 5 && editable
-            ? <div className="box"><p>{m.bouts > Math.min(...here) ? `모자란 만큼 두 번 출전합니다 (${here[0]}명 대 ${here[1]}명).` : `${here[0]}명 대 ${here[1]}명 경기입니다.`} 경기 수를 고를 수 있습니다.</p><div className="seg">{[5, 4].map((n) => <button key={n} type="button" aria-pressed={m.bouts === n} disabled={busy} onClick={() => { if (n !== m.bouts) void control('BOUTS', m.id, n); }}>{n}경기</button>)}</div></div>
+            ? <div className="box"><p>{m.bouts > Math.min(...here) ? `모자란 만큼 두 번 출전합니다 (${here[0]}명 대 ${here[1]}명).` : `${here[0]}명 대 ${here[1]}명 경기입니다.`}{m.bouts < Math.max(...here) ? ` ${m.bouts}명만 나가고, 누가 나갈지는 길드 대표가 고릅니다.` : ''} 경기 수를 고를 수 있습니다.</p><div className="seg">{[5, 4, 3, 2, 1].map((n) => <button key={n} type="button" aria-pressed={m.bouts === n} disabled={busy || (n !== m.bouts && n > Math.min(...here) * 2)} title={n > Math.min(...here) * 2 ? '한 사람은 두 번까지만 나갈 수 있어서 인원이 모자랍니다' : undefined} onClick={() => { if (n !== m.bouts) void control('BOUTS', m.id, n); }}>{n}경기</button>)}</div></div>
             : Math.min(...here) < 5 && <p className="note" style={{ marginBottom: 8 }}>5명이 모두 나온 길드가 있어 5경기로 진행합니다. 모자란 만큼 두 번 출전합니다.</p>}
           {names.map((n, i) => <div className="tr" key={n}>{cell(0, i)}<div className="ct"><small>{n}</small></div>{cell(1, i)}</div>)}
           {open && <div className="bt"><button type="button" aria-pressed={see} onClick={() => setSee(!see)}>{see ? '편성 숨기기' : '제출한 편성 보기'}</button></div>}

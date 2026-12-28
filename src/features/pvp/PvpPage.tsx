@@ -114,6 +114,8 @@ function OrderCard({ state, m, busy, closed, onOrder, dayId }: { state: PvpState
   const nameOf = (id: number) => (state.members ?? []).find((x) => x.student_id === id)?.name ?? '';
   const swap = (i: number, j: number) => setDraft((d) => { const n = [...d]; [n[i], n[j]] = [n[j], n[i]]; return n; });
   const twice = (id: number) => lineup.filter((o) => o.student_id === id).length > 1;
+  const choose = members.length > m.bouts;   // 경기 수가 나온 사람보다 적으면 대표가 나갈 사람을 고른다
+  const put = (i: number, id: number) => setDraft((d) => { const n = d.map((x) => ({ ...x })); const j = n.findIndex((x) => x.student_id === id); if (j >= 0) n[j].student_id = n[i].student_id; n[i].student_id = id; return n; });
   const has = (o: PvpOrderItem) => (state.squads ?? []).some((s) => s.day_id === dayId && s.student_id === o.student_id && s.squad_no === o.squad_no && !s.auto);
   return (
     <div className="mu">
@@ -128,6 +130,13 @@ function OrderCard({ state, m, busy, closed, onOrder, dayId }: { state: PvpState
           </li>
         );
       })}</ol>
+      {can && choose && lineup.map((o, i) => (
+        <label key={`pick-${i}`} style={{ display: 'block', margin: '10px 0' }}>{lineup.length > 1 ? `${boutNames(m.bouts)[i]}으로 나갈 사람` : '나갈 사람'}
+          <select value={o.student_id} onChange={(e) => put(i, Number(e.target.value))}>
+            {members.map((x) => <option key={x.student_id} value={x.student_id}>{x.name}</option>)}
+          </select>
+        </label>
+      ))}
       {can && extra.map((o, n) => (
         <label key={o.student_id} style={{ display: 'block', margin: '10px 0' }}>두 번 출전할 사람{extra.length > 1 ? ` ${n + 1}` : ''}
           <select value={o.student_id} onChange={(e) => { const id = Number(e.target.value); setDraft((d) => d.map((x) => (x.squad_no === 2 && x.student_id === o.student_id ? { ...x, student_id: id } : x))); }}>
