@@ -42,6 +42,8 @@ import { SpecialBossWardChip, SpecialEndingStill, raidSpecialRemainingMs, useHel
 import { SpecialPatternBroadcastLayer } from '@/features/raid/special/SpecialPatternBroadcast'; // RAID_SPECIAL_PATTERNS_20261211
 import { SpecialBossSlimHud } from '@/features/raid/special/SpecialBossSlimHud'; // ELYSIA_SLIM_HUD_20261214
 import { isRaidSpecialPatternKind, raidSpecialTimeWarningMs } from '@/features/raid/special/specialPatterns';
+import { HydraBroadcastLayer } from '@/features/raid/hydra/HydraBroadcastLayer'; // RAID_HYDRA_V1_20261224
+import { hydraRegrowActive, isHydraPatternType, publicHydra } from '@/features/raid/hydra/hydraCore';
 
 // RAID_AUDIO_MIX_20261212: 전투 중 시네마틱 대사(엘리제아 목소리)를 기존보다 50% 크게
 const RAID_SCENE_VOICE_BOOST = 1.5;
@@ -564,7 +566,7 @@ export default function RaidBroadcastPage() {
           @keyframes raidBroadcastTeamPulse { 0%,100% { filter: brightness(1); } 45% { filter: brightness(1.65) saturate(1.25); } }
         `}</style>
         {/* RAID_BROADCAST_LOBBY_20261211: 로비가 열려 있는 동안(전투 시작 전)은 보스 영상 대신 모험가 집결 로비를 보여 준다 */}
-        {raid.status === 'LOBBY_OPEN' ? <RaidBroadcastLobbyScreen raidId={raidId} title={raid.title} audioReady={audioEnabled} /> : <BroadcastBossMedia state={state} />}
+        {raid.status === 'LOBBY_OPEN' ? <RaidBroadcastLobbyScreen raidId={raidId} title={raid.title} audioReady={audioEnabled} /> : <BroadcastBossMedia state={state} hydraRegrow={hydraRegrowActive(publicHydra(state.hydra), correctedNow)} />}
         {/* RAID_SPECIAL_BOSS_V2_20261210: 실패 엔딩이 끝나면 대기 영상으로 돌아가지 않고 엔딩 마지막 장면에 멈춘다 */}
         {specialBoss && raid.status === 'FAILED' && specialEndingStillUrl ? <SpecialEndingStill videoUrl={specialEndingStillUrl} /> : null}
         <BroadcastTargetingGuide
@@ -599,7 +601,9 @@ export default function RaidBroadcastPage() {
         )}
         <RealtimeImpactLayer items={activeBursts} names={participantNames} />
         <CombatAnnouncementLayer items={activeAnnouncements} avoidFace={Boolean(specialBoss)} />
-        {activePattern && !isRaidSpecialPatternKind(activePattern.pattern_type) && <BroadcastMechanicOverlay pattern={activePattern} />}
+        {activePattern && !isRaidSpecialPatternKind(activePattern.pattern_type) && !isHydraPatternType(activePattern.pattern_type) /* RAID_HYDRA_V1_20261224 */ && <BroadcastMechanicOverlay pattern={activePattern} />}
+        {/* RAID_HYDRA_V1_20261224: 트리니티 히드라 — 브레스 전조·결과, 칸별 인원, 불로 지지는 목, 운명의 표식, 공허의 장막 */}
+        <HydraBroadcastLayer state={state} serverNow={correctedNow} />
         {/* RAID_SPECIAL_PATTERNS_20261211: 스페셜 보스 전용 패턴 연출 + 결과 카드 */}
         {raid.status === 'ACTIVE' && (
           <SpecialPatternBroadcastLayer
@@ -837,7 +841,7 @@ function BroadcastTargetingGuide({
 }
 
 
-function BroadcastBossMedia({ state }: { state: TeacherRaidBroadcastState }) {
+function BroadcastBossMedia({ state, hydraRegrow = false }: { state: TeacherRaidBroadcastState; hydraRegrow?: boolean }) {
   const phase = state.raid.phase;
   // RAID_SPECIAL_BOSS_V2_20261210: 스페셜 보스는 단계마다 대기 영상이 바뀐다 (없으면 기본 대기 영상)
   const specialForIdle = publicRaidSpecialBoss(state.raid.special_v1);
@@ -858,6 +862,7 @@ function BroadcastBossMedia({ state }: { state: TeacherRaidBroadcastState }) {
     activePatternType: state.combat.active_pattern?.pattern_type ?? null,
     activePatternConfig: state.combat.active_pattern?.config ?? null, // RAID_ULTIMATE_VIDEO_V1_20261221
     bossAttackTelegraph,
+    hydraRegrowActive: hydraRegrow, // RAID_HYDRA_V1_20261224
   });
 
   return (
@@ -1090,6 +1095,8 @@ function patternEventLabel(event: string) {
     SEAL: '봉인',
     DAMAGE_CHECK: '화력 검증',
     BREAK: 'BREAK',
+    HYDRA_CAUTERIZE: '불로 지지는 목', // RAID_HYDRA_V1_20261224
+    HYDRA_FATE: '운명의 표식',
   };
   return labels[key] ?? key;
 }

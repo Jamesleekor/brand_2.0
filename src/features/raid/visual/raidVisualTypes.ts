@@ -12,7 +12,9 @@ export type RaidVisualPlaybackState =
   | 'ENRAGE'
   // RAID_ULTIMATE_VIDEO_V1_20261221: 필살기 전용 영상 (한 번만 재생하고 마지막 장면에서 멈춘다)
   | 'ULTIMATE'
-  | 'ENRAGE_ULTIMATE';
+  | 'ENRAGE_ULTIMATE'
+  // RAID_HYDRA_V1_20261224: 히드라 머리가 다시 자라는 영상 (한 번만 재생)
+  | 'REGROW';
 
 export type RaidVisualFxPreset = 'NONE' | 'WIND_FEATHER' | 'FIRE_EMBER' | 'WATER_SPRAY' | 'LIGHT_PRISM' | 'DARK_VOID';
 export type RaidVisualFxIntensity = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -40,6 +42,8 @@ export interface RaidVisualMediaConfig {
   // RAID_ULTIMATE_VIDEO_V1_20261221: 필살기(BOSS_STRIKE/ULTIMATE) 전용 영상. 없으면 기존 특수패턴 영상 규칙을 따른다.
   ultimate_video_url?: string | null;
   enrage_ultimate_video_url?: string | null;
+  // RAID_HYDRA_V1_20261224: 히드라 「불로 지지는 목」 실패 때 한 번 재생하는 영상
+  regrow_video_url?: string | null;
   crossfade_ms: number;
 
   // Legacy 3-slot keys are retained so old Raid metadata remains readable.

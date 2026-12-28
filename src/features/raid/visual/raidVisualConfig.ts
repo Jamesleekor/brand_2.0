@@ -76,6 +76,7 @@ export function resolveRaidVisualMedia(value: unknown): RaidVisualMediaConfig {
     // RAID_ULTIMATE_VIDEO_V1_20261221
     ultimate_video_url: nullableString(rawMedia.ultimate_video_url),
     enrage_ultimate_video_url: nullableString(rawMedia.enrage_ultimate_video_url),
+    regrow_video_url: nullableString(rawMedia.regrow_video_url), // RAID_HYDRA_V1_20261224
     action_video_url: legacyAction,
     state_video_url: legacyState,
     state_video_trigger: legacyStateTrigger,

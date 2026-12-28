@@ -437,5 +437,23 @@ export function describeHudPattern(pattern: HudPatternLike, secondsRemaining?: n
   if (type === 'WEAK_POINT') {
     return { ...base, eyebrow: 'WEAK POINT', title: '약점 노출', description: '빛나는 약점을 노리세요!', tone: 'warning' };
   }
+  // RAID_HYDRA_V1_20261224: 트리니티 히드라 전용 패턴
+  if (type === 'HYDRA_CAUTERIZE') {
+    const burning = String(st.stage ?? 'CUT') === 'BURN';
+    const target = (burning ? st.stump : st.head) as Record<string, unknown> | undefined;
+    const max = Math.max(1, num(target ?? {}, 'max_hp', 1));
+    return {
+      ...base,
+      eyebrow: burning ? 'CAUTERIZE · 지지기' : 'CAUTERIZE · 베기',
+      title: burning ? '잘린 목을 지져라!' : pattern.name,
+      description: burning ? '늦으면 머리 둘이 자라요! 불 속성 편린이 많을수록 강하게 지져요.' : '표시된 머리를 다 함께 베어 내세요!',
+      tone: burning ? 'danger' : 'warning',
+      current: Math.max(0, Math.min(max, num(target ?? {}, 'current_hp', max))),
+      max,
+    };
+  }
+  if (type === 'HYDRA_FATE') {
+    return { ...base, eyebrow: 'FATE MARK', title: '운명의 표식', description: '내 표식의 머리만 공격! 다른 머리를 치면 3초 봉인', tone: 'cyan' };
+  }
   return null;
 }

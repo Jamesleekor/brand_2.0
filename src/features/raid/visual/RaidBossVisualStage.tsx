@@ -111,10 +111,11 @@ export function RaidBossVisualStage({
     // RAID_ULTIMATE_VIDEO_V1_20261221
     ULTIMATE: cleanUrl(media.ultimate_video_url),
     ENRAGE_ULTIMATE: cleanUrl(media.enrage_ultimate_video_url),
+    REGROW: cleanUrl(media.regrow_video_url), // RAID_HYDRA_V1_20261224
   }), [idle, media]);
   // 필살기 영상은 기를 모으는 장면이라 반복하지 않고 마지막 장면(최고조)에서 멈춘다.
   const playOnceUrls = useMemo(
-    () => new Set([slotUrls.ULTIMATE, slotUrls.ENRAGE_ULTIMATE].filter((url): url is string => Boolean(url))),
+    () => new Set([slotUrls.ULTIMATE, slotUrls.ENRAGE_ULTIMATE, slotUrls.REGROW].filter((url): url is string => Boolean(url))),
     [slotUrls],
   );
   const configuredCrossfadeMs = Number(media.crossfade_ms ?? 240);

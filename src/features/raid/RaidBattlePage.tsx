@@ -51,6 +51,9 @@ import { publicRaidSpecialBoss, raidSpecialStage, raidSpecialStageIdleVideo, rai
 import { SpecialBossBattleBadge, SpecialBossWatchOverlay, raidSpecialRemainingMs } from '@/features/raid/special/SpecialBossHud';
 import { SpecialBossCompactHud } from '@/features/raid/special/SpecialBossSlimHud'; // ELYSIA_SLIM_HUD_20261214
 import { SpecialPatternResultToast, SpecialPatternStudentLayer } from '@/features/raid/special/SpecialPatternStudent';
+// RAID_HYDRA_V1_20261224: 트리니티 히드라 (세 갈래 브레스 · 불로 지지는 목 · 운명의 표식 · 공허의 장막)
+import { HydraStudentLayer } from '@/features/raid/hydra/HydraStudentLayer';
+import { hydraLocalTapBlock, hydraRegrowActive, hydraTapDealsNoDamage, publicHydra } from '@/features/raid/hydra/hydraCore';
 
 // RAID_V15_E15_BOSS_ATTACK_RUNTIME
 // RAID_V15_E2_WEAK_BREAK_GROGGY_ENRAGE
@@ -773,6 +776,25 @@ export default function RaidBattlePage() {
         // MULTI_CORE_SAFE_20261203: 이미 파괴된 핵 자리(효과 없음)
         text = '파괴된 핵';
         tone = 'cyan';
+      } else if (item.pattern_effect === 'HYDRA_HEAD_CUT') {
+        // RAID_HYDRA_V1_20261224
+        text = '✂ 목을 베었다! 지금 지져라!';
+        tone = 'warning';
+      } else if (item.pattern_effect === 'HYDRA_FATE_WRONG') {
+        text = '표식 위반! 3초 봉인';
+        tone = 'danger';
+      } else if (item.pattern_effect === 'HYDRA_FATE_MISS') {
+        text = '내 표식의 머리를 노려요';
+        tone = 'cyan';
+      } else if (item.pattern_effect === 'HYDRA_FATE_DONE') {
+        text = '이미 쓰러진 머리';
+        tone = 'cyan';
+      } else if (item.pattern_effect === 'HYDRA_STANDBY') {
+        text = '준비 중 · 무효';
+        tone = 'cyan';
+      } else if (item.pattern_effect === 'HYDRA_BURN_FIRE' && objectiveDamage > 0) {
+        text = `🔥 지지기 ×${Number(item.pattern_multiplier ?? 1).toFixed(2)} -${formatNumber(objectiveDamage)}`;
+        tone = 'warning';
       } else if (objectiveDamage > 0) {
         text = `${label || objectiveLabel(item.pattern_type)} -${formatNumber(objectiveDamage)}`;
         tone = item.target_destroyed ? 'green' : 'warning';
@@ -932,6 +954,11 @@ export default function RaidBattlePage() {
       });
   }, [queryClient, raidId]);
 
+  // RAID_HYDRA_V1_20261224: 브레스가 쏘아진 직후·목이 베인 직후 상태를 바로 다시 받아 온다
+  const handleHydraRefresh = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ['raid-battle-state', raidId] });
+  }, [queryClient, raidId]);
+
   const handleClashUpdate = useCallback(
     (next: RaidClashPublicState) => {
       queryClient.setQueryData<RaidBattleState>(['raid-battle-state', raidId], (current) =>
@@ -972,6 +999,12 @@ export default function RaidBattlePage() {
       showLocalPatternHint(x, y, multiCoreBlock === 'STANDBY' ? '준비 중 · 잠깐 멈춰요' : '파괴된 핵 · 비활성');
       return;
     }
+    // RAID_HYDRA_V1_20261224: 브레스에 맞았거나 표식을 어겨 봉인된 동안, 히드라 패턴 준비 시간에는 보내지 않는다(서버도 무효 처리)
+    const hydraBlock = hydraLocalTapBlock(publicHydra(state?.hydra), tapPattern, Date.now() + serverClockOffsetRef.current);
+    if (hydraBlock) {
+      showLocalPatternHint(x, y, hydraBlock);
+      return;
+    }
 
     // CLASH_WZ_TARGET_20261109: 격돌 버프 중 약점 칸은 C/D 영역 밖이어도 공격 가능 (서버와 같은 규칙)
     const clashTapCtx = clashAttackContext(state?.clash?.session, Date.now() + serverClockOffsetRef.current);
@@ -1002,6 +1035,8 @@ export default function RaidBattlePage() {
     if (isMyCorruptionActive(state?.corruption, Date.now() + serverClockOffsetRef.current)) return;
     // RAID_SPECIAL_PATTERNS_V2_20261211: 가시 장막 중 몸을 치면 흡수(회복)이므로 예상 대미지를 띄우지 않는다
     if (state?.combat.active_pattern?.pattern_type === 'THORN') return;
+    // RAID_HYDRA_V1_20261224: 운명의 표식 중 내 머리가 아닌 곳을 치면 피해가 없다
+    if (hydraTapDealsNoDamage(state?.combat.active_pattern, state?.me.participant_id, x, y)) return;
 
     showPredictedDamage(x, y);
   };
@@ -1102,6 +1137,7 @@ export default function RaidBattlePage() {
           onPointerDown={handleBossPointerDown}
           groggyActive={groggyActive}
           bossAttackTelegraph={bossAttackTelegraph}
+          hydraRegrow={hydraRegrowActive(publicHydra(state.hydra), clockNowMs + serverClockOffsetMs)}
         />
 
         <TargetingGuideOverlay
@@ -1133,6 +1169,18 @@ export default function RaidBattlePage() {
         {/* RAID_SPECIAL_PATTERNS_20261211: 스페셜 보스 전용 패턴(달빛 왈츠·유혹의 거래·환상의 장미·장미의 만찬) 참여 화면과 결과 알림 */}
         {state.raid.status === 'ACTIVE' && !clashFrozen && !inscriptionFrozen && (
           <SpecialPatternStudentLayer raidId={raidId} pattern={activePattern} serverOffsetMs={serverClockOffsetMs} />
+        )}
+        {/* RAID_HYDRA_V1_20261224: 트리니티 히드라 (히드라가 아니면 아무것도 그리지 않는다) */}
+        {state.raid.status === 'ACTIVE' && (
+          <HydraStudentLayer
+            raidId={raidId}
+            state={state}
+            serverOffsetMs={serverClockOffsetMs}
+            nowMs={clockNowMs}
+            frozen={clashFrozen || inscriptionFrozen}
+            cardPlacement={hudV3Enabled ? null : targetAwareHudLayout.pattern}
+            onRefresh={handleHydraRefresh}
+          />
         )}
         {state.raid.status === 'ACTIVE' && (
           <SpecialPatternResultToast last={state.special_last} nowMs={clockNowMs + serverClockOffsetMs} />
@@ -1254,7 +1302,11 @@ export default function RaidBattlePage() {
             battleEnabled={battleEnabled}
             guideActive={targetingGuide != null}
             tapHintText={
-              activePattern?.pattern_type === 'ABSORB'
+              activePattern?.pattern_type === 'HYDRA_CAUTERIZE'
+                ? '표시된 머리를 베고, 잘린 목을 지지세요!'
+                : activePattern?.pattern_type === 'HYDRA_FATE'
+                  ? '내 표식의 머리만 공격!'
+                  : activePattern?.pattern_type === 'ABSORB'
                 ? '마력 흡수 중 — 공격을 멈추세요!'
                 : activePattern?.pattern_type === 'THORN'
                   ? '가시 장막 — 몸 대신 가시 봉오리를 끊으세요!'
@@ -1391,7 +1443,11 @@ export default function RaidBattlePage() {
 
         {!hudV3Enabled && battleEnabled && (
           <div className="pointer-events-none absolute z-30 rounded-card-md border border-white/15 bg-black/55 px-3 py-2 text-[11px] font-black text-white backdrop-blur" style={targetAwareHudLayout.tapHint}>
-            {activePattern?.pattern_type === 'ABSORB'
+            {activePattern?.pattern_type === 'HYDRA_CAUTERIZE'
+              ? '표시된 머리를 베고, 잘린 목을 지지세요!'
+              : activePattern?.pattern_type === 'HYDRA_FATE'
+                ? '내 표식의 머리만 공격!'
+                : activePattern?.pattern_type === 'ABSORB'
               ? '⚠ 마력 흡수 중 — 공격을 멈추세요!'
               : activePattern?.pattern_type === 'MULTI_CORE'
                 ? '표시된 핵의 순서를 확인하고 공격'
@@ -1471,12 +1527,15 @@ function BossViewport({
   onPointerDown,
   groggyActive,
   bossAttackTelegraph,
+  hydraRegrow = false,
 }: {
   state: RaidBattleState;
   enabled: boolean;
   onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
   groggyActive: boolean;
   bossAttackTelegraph: boolean;
+  /** RAID_HYDRA_V1_20261224: 머리가 다시 자라는 영상(있으면 한 번 재생) */
+  hydraRegrow?: boolean;
 }) {
   const phase = state.raid.phase;
   // RAID_SPECIAL_BOSS_V2_20261210: 스페셜 보스는 단계마다 대기 영상이 바뀐다 (없으면 기본 대기 영상)
@@ -1492,6 +1551,7 @@ function BossViewport({
     activePatternType: state.combat?.active_pattern?.pattern_type ?? null,
     activePatternConfig: state.combat?.active_pattern?.config ?? null, // RAID_ULTIMATE_VIDEO_V1_20261221
     bossAttackTelegraph,
+    hydraRegrowActive: hydraRegrow, // RAID_HYDRA_V1_20261224
   });
 
   return (

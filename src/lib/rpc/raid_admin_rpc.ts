@@ -6,6 +6,7 @@ import type { RaidTargetingPublicConfig, RaidTargetingSavePayload } from '@/feat
 import type { RaidClashPublicState } from './raid_student_rpc';
 import type { RaidCorruptionPublicState, RaidInscriptionPublicState } from './raid_student_rpc';
 import type { RaidSpecialPatternLastResult } from './raid_student_rpc';
+import type { RaidHydraPublicState } from './raid_student_rpc'; // RAID_HYDRA_V1_20261224
 
 export type RaidElement = 'FIRE' | 'WATER' | 'WIND' | 'EARTH' | 'LIGHT' | 'DARK';
 export type RaidStatus =
@@ -181,6 +182,8 @@ export interface TeacherRaidBroadcastState {
   corruption?: RaidCorruptionPublicState | null;
   // RAID_SPECIAL_PATTERNS_20261211: 방금(20초 안) 끝난 스페셜 보스 전용 패턴 결과
   special_last?: RaidSpecialPatternLastResult | null;
+  // RAID_HYDRA_V1_20261224: 트리니티 히드라 기믹 (히드라가 아니면 null)
+  hydra?: RaidHydraPublicState | null;
   raid: {
     id: number; title: string; boss_name: string; boss_element: RaidElement; status: RaidStatus;
     max_hp: number; current_hp: number; hp_ratio: number; damage_coefficient: number;

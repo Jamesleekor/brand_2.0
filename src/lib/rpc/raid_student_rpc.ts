@@ -187,7 +187,10 @@ export type RaidPatternType =
   | 'DECOY'
   | 'FEAST'
   | 'THORN'
-  | 'FINALE';
+  | 'FINALE'
+  // RAID_HYDRA_V1_20261224: 트리니티 히드라 전용 패턴 (서버가 config.hydra_kind 로 바꿔 보낸다)
+  | 'HYDRA_CAUTERIZE'
+  | 'HYDRA_FATE';
 
 // Backward-compatible alias for the E2 interfaces already used by the battle screen.
 export type RaidE2PatternType = RaidPatternType;
@@ -494,6 +497,72 @@ export interface RaidCorruptionPublicState {
   me: { active: boolean; starts_at: string; until: string; seconds_remaining: number } | null;
 }
 
+// RAID_HYDRA_V1_20261224 — 트리니티 히드라 기믹 (세 갈래 브레스 · 머리 재생 · 운명의 표식)
+export type RaidHydraHeadKey = 'GREEN' | 'BLUE' | 'PURPLE';
+
+export interface RaidHydraHead {
+  key: RaidHydraHeadKey | string;
+  label: string;
+  color?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface RaidHydraBreathPlanEntry {
+  head: RaidHydraHeadKey | string;
+  telegraph_at: string;
+  fire_at: string;
+  telegraph_seconds?: number;
+}
+
+export interface RaidHydraBreathResult {
+  seq: number;
+  head: RaidHydraHeadKey | string;
+  lanes: number[];
+  hit_ids?: number[];
+  hit_count: number;
+  present: number;
+  threshold?: number;
+  counts?: Record<string, number>;
+  telegraph_at?: string;
+  fired_at: string;
+  afflict_seconds?: number;
+}
+
+export interface RaidHydraPublicState {
+  enabled: boolean;
+  error?: string;
+  heads: RaidHydraHead[];
+  regrow_stacks: number;
+  head_count: number;
+  attack_factor: number;
+  last_regrow?: { at: string; stacks: number; heal: number; head_key?: string | null; stage?: string | null } | null;
+  last_burn?: { at: string; stacks: number; removed: boolean; head_key?: string | null } | null;
+  regrow_video_seconds?: number;
+  breath: {
+    enabled: boolean;
+    plan: RaidHydraBreathPlanEntry[];
+    last: RaidHydraBreathResult | null;
+    seq: number;
+    crowd_ratio?: number;
+    crowd_threshold?: number;
+  };
+  lanes: { '1': number; '2': number; '3': number; present: number };
+  me?: {
+    participant_id: number;
+    lane: number;
+    lane_changed_at: string | null;
+    afflicted_until: string | null;
+    afflict_kind: string | null;
+    fate_locked_until: string | null;
+    breath_hits: number;
+    breath_dodges: number;
+  } | null;
+  server_now?: string;
+}
+
 export interface RaidBattleState {
   // RAID_CLASH_V1_20261028: 격돌 마이그레이션 전 서버에는 없을 수 있으므로 선택 필드로 둔다.
   clash?: RaidClashPublicState | null;
@@ -502,6 +571,8 @@ export interface RaidBattleState {
   corruption?: RaidCorruptionPublicState | null;
   // RAID_SPECIAL_PATTERNS_20261211: 방금(20초 안) 끝난 전용 패턴 결과
   special_last?: RaidSpecialPatternLastResult | null;
+  // RAID_HYDRA_V1_20261224: 트리니티 히드라 기믹(브레스·머리 재생). 히드라가 아니면 null
+  hydra?: RaidHydraPublicState | null;
   raid: {
     id: number;
     title: string;
@@ -766,6 +837,13 @@ export const raidStudentRpc = {
   combatTick: (supabase: SupabaseClient, raidId: number) =>
     callRpc<RaidCombatTickResult>(supabase, 'raid_combat_tick', {
       p_raid_id: raidId,
+    }),
+
+  // RAID_HYDRA_V1_20261224: 세 갈래 브레스 — 내가 서 있는 칸(1·2·3) 바꾸기
+  setHydraLane: (supabase: SupabaseClient, raidId: number, lane: number) =>
+    callRpc<{ lane: number; lane_changed_at: string | null; server_now: string }>(supabase, 'raid_hydra_set_lane', {
+      p_raid_id: raidId,
+      p_lane: lane,
     }),
 
   submitTapBatch: (
