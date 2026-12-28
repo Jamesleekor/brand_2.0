@@ -330,7 +330,7 @@ function frame(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(on){const p=T;T
 const start=()=>{T=0;on=true;const F=fightNow();for(const n of ALLF)if(n!==F){delete BUF[n];got[n]=0}grab(F);if(!mute&&MUS)MUS.gain.value=.5;music('show',0);tell('start',{id:M.id})};
 let busy=0;   // 경기마다 처음 보여 줄 전투
 // 이번 경기에 나오는 편린의 그림만 그때 받는다
-const pics=ks=>Promise.all(ks.filter(k=>!IMG[k]).map(k=>load(k,'img/'+k+'.webp')));
+const pics=ks=>Promise.all(ks.filter(k=>!IMG[k]).map(k=>load(k,'img/'+k+'.webp?v=2')));
 // 바깥 화면(중계 창)과 주고받는 말. 같은 사이트에서 온 것만 듣는다
 const tell=(type,o={})=>{if(parent!==window)parent.postMessage({pvp:type,...o},location.origin)};
 async function begin(b){const my=++busy;on=false;quiet(.3);
@@ -349,7 +349,7 @@ addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&act[e.data
 
 /* ── 시작 ── */
 const EL6=['fire','dark','light','water','earth','wind'];
-const need=[['arena','img/arenaB.webp'],...EL6.flatMap(e=>[['el-'+e,'img/el-'+e+'.webp'],['fx-'+e.toUpperCase(),'img/fx-'+e+'.webp'],['cut-'+e.toUpperCase(),'img/cut-'+e+'.webp'],['m-'+e,'img/m-'+e+'.webp']]),...['buff','vs','final','victory','faces',...Object.keys(VM).filter(k=>!EL6.includes(k)).map(k=>'v-'+k),...['heal','break','dissolve','shock','focus','shield'].map(k=>'p-'+k)].map(k=>[k,'img/'+k+'.webp'])];
+const need=[['arena','img/arenaB.webp'],...EL6.flatMap(e=>[['el-'+e,'img/el-'+e+'.webp'],['fx-'+e.toUpperCase(),'img/fx-'+e+'.webp'],['cut-'+e.toUpperCase(),'img/cut-'+e+'.webp'],['m-'+e,'img/m-'+e+'.webp']]),...['buff','vs','final','victory','faces',...Object.keys(VM).filter(k=>!EL6.includes(k)).map(k=>'v-'+k),...['heal','break','dissolve','shock','focus','shield'].map(k=>'p-'+k)].map(k=>[k,'img/'+k+'.webp'+(k==='faces'?'?v=2':'')])];
 const ALLT='선봉차봉부장대장길드중견전투개시승리발동치명타그로기광폭화최종결과무승부'+Object.values(C).map(c=>c.n+c.e).join('')+PVP.SAYT+'매혹반사약점노출시간종료판정승최후의역전!';
 const fonts=Promise.race([Promise.all([document.fonts.load('900 60px "Noto Serif KR"',ALLT),document.fonts.load('italic 800 60px "Barlow Condensed"','0123456789:K.O.VS%,'),document.fonts.load('700 30px "Pretendard Variable"',ALLT+'학생남은편린공명력팀체력피해이하누적잠시공격불가반사가장많은를준확률회복')]).catch(()=>{}),new Promise(r=>setTimeout(r,4000))]);
 const ready=Promise.all([...need.map(([k,u])=>load(k,u)),fonts]);

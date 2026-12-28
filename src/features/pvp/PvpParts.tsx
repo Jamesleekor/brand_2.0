@@ -12,7 +12,7 @@ const FACE_IDS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 
 export function Face({ id }: { id: number }) {
   const i = FACE_IDS.indexOf(id);
   if (i < 0) return <i className="fc" aria-hidden="true" />;
-  return <i className="fc" aria-hidden="true" style={{ backgroundImage: `url(${pvpBase}img/faces.webp?v=1)`, backgroundSize: '1200% 800%', backgroundPosition: `${((i % 12) / 11) * 100}% ${(Math.floor(i / 12) / 7) * 100}%` }} />;
+  return <i className="fc" aria-hidden="true" style={{ backgroundImage: `url(${pvpBase}img/faces.webp?v=2)`, backgroundSize: '1200% 800%', backgroundPosition: `${((i % 12) / 11) * 100}% ${(Math.floor(i / 12) / 7) * 100}%` }} />;
 }
 
 export function useCharacters() {
