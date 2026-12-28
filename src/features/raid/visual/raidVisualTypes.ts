@@ -14,7 +14,10 @@ export type RaidVisualPlaybackState =
   | 'ULTIMATE'
   | 'ENRAGE_ULTIMATE'
   // RAID_HYDRA_V1_20261224: 히드라 머리가 다시 자라는 영상 (한 번만 재생)
-  | 'REGROW';
+  | 'REGROW'
+  // RAID_VISUAL_EXTRA_20261228: 광폭 그로기 · 노멀→광폭화 전환(한 번만 재생)
+  | 'ENRAGE_GROGGY'
+  | 'ENRAGE_TRANSITION';
 
 export type RaidVisualFxPreset = 'NONE' | 'WIND_FEATHER' | 'FIRE_EMBER' | 'WATER_SPRAY' | 'LIGHT_PRISM' | 'DARK_VOID';
 export type RaidVisualFxIntensity = 'LOW' | 'MEDIUM' | 'HIGH';
@@ -44,6 +47,18 @@ export interface RaidVisualMediaConfig {
   enrage_ultimate_video_url?: string | null;
   // RAID_HYDRA_V1_20261224: 히드라 「불로 지지는 목」 실패 때 한 번 재생하는 영상
   regrow_video_url?: string | null;
+  // RAID_VISUAL_EXTRA_20261228: 아래 값은 모두 선택. 없으면 기존과 똑같이 동작한다.
+  /** 광폭화 중 그로기 영상. 없으면 groggy_video_url */
+  enrage_groggy_video_url?: string | null;
+  /** 광폭화가 시작되는 순간 한 번 재생하는 영상과 그 길이(초) */
+  enrage_transition_video_url?: string | null;
+  enrage_transition_seconds?: number | null;
+  /** 보스 공격이 들어간 뒤에도 일반 공격 영상을 이어서 보여 줄 시간(초) */
+  attack_tail_seconds?: number | null;
+  /** true 이면 그로기 영상을 반복하지 않고 마지막 장면에서 멈춘다 */
+  groggy_play_once?: boolean;
+  /** 영상을 몇 초 지점부터 시작할지 (예: { IDLE: 3.5 }) */
+  start_seconds?: Partial<Record<RaidVisualPlaybackState, number>>;
   crossfade_ms: number;
 
   // Legacy 3-slot keys are retained so old Raid metadata remains readable.

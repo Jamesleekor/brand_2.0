@@ -22,6 +22,22 @@ function nullableString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+// RAID_VISUAL_EXTRA_20261228
+function boundedSeconds(value: unknown, max: number): number | null {
+  const n = typeof value === 'number' || typeof value === 'string' ? Number(value) : Number.NaN;
+  return Number.isFinite(n) && n > 0 ? Math.min(max, n) : null;
+}
+
+function normalizeStartSeconds(value: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isRecord(value)) return out;
+  for (const [key, raw] of Object.entries(value)) {
+    const seconds = boundedSeconds(raw, 60);
+    if (seconds !== null) out[key] = seconds;
+  }
+  return out;
+}
+
 function normalizeStateTrigger(value: unknown): RaidVisualStateVideoTrigger {
   return STATE_TRIGGERS.includes(value as RaidVisualStateVideoTrigger)
     ? (value as RaidVisualStateVideoTrigger)
@@ -77,6 +93,13 @@ export function resolveRaidVisualMedia(value: unknown): RaidVisualMediaConfig {
     ultimate_video_url: nullableString(rawMedia.ultimate_video_url),
     enrage_ultimate_video_url: nullableString(rawMedia.enrage_ultimate_video_url),
     regrow_video_url: nullableString(rawMedia.regrow_video_url), // RAID_HYDRA_V1_20261224
+    // RAID_VISUAL_EXTRA_20261228
+    enrage_groggy_video_url: nullableString(rawMedia.enrage_groggy_video_url),
+    enrage_transition_video_url: nullableString(rawMedia.enrage_transition_video_url),
+    enrage_transition_seconds: boundedSeconds(rawMedia.enrage_transition_seconds, 15),
+    attack_tail_seconds: boundedSeconds(rawMedia.attack_tail_seconds, 15),
+    groggy_play_once: rawMedia.groggy_play_once === true,
+    start_seconds: normalizeStartSeconds(rawMedia.start_seconds),
     action_video_url: legacyAction,
     state_video_url: legacyState,
     state_video_trigger: legacyStateTrigger,

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { RaidVisualConfigV1, RaidVisualPlaybackState } from './raidVisualTypes';
 import { resolveRaidVisualMedia } from './raidVisualConfig';
@@ -34,6 +34,27 @@ export interface RaidVisualStateInput {
   hydraRegrowActive?: boolean;
 }
 
+/**
+ * RAID_VISUAL_EXTRA_20261228
+ * 값이 켜진 순간(rise) 또는 꺼진 순간(fall)부터 seconds 초 동안 true.
+ * 화면을 처음 열었을 때 이미 켜져 있던 상태는 '바뀐 순간'으로 보지 않는다.
+ */
+function useHoldAfter(value: boolean, edge: 'rise' | 'fall', seconds: number): boolean {
+  const [previous, setPrevious] = useState(value);
+  const [holding, setHolding] = useState(false);
+  if (previous !== value) {
+    // 바뀐 그 렌더에서 바로 켜야 중간에 대기 영상이 한 번 비치지 않는다.
+    setPrevious(value);
+    setHolding(seconds > 0 && (edge === 'rise' ? value : !value));
+  }
+  useEffect(() => {
+    if (!holding) return undefined;
+    const timer = setTimeout(() => setHolding(false), Math.max(0, seconds) * 1000);
+    return () => clearTimeout(timer);
+  }, [holding, seconds]);
+  return holding;
+}
+
 const ULTIMATE_PATTERN_TYPES = new Set(['BOSS_STRIKE', 'ULTIMATE']);
 
 export function useRaidVisualState({
@@ -45,14 +66,24 @@ export function useRaidVisualState({
   bossAttackTelegraph,
   hydraRegrowActive = false,
 }: RaidVisualStateInput): RaidVisualPlaybackState {
+  // RAID_VISUAL_EXTRA_20261228: 설정이 있는 보스만 — 광폭화 전환 영상, 공격 영상 이어 보기
+  const extra = useMemo(() => resolveRaidVisualMedia(visual?.media), [visual?.media]);
+  const transitionSeconds = extra.enrage_transition_video_url ? Number(extra.enrage_transition_seconds ?? 6) : 0;
+  const enrageTransition = useHoldAfter(enrageActive, 'rise', transitionSeconds);
+  const attackTail = useHoldAfter(bossAttackTelegraph, 'fall', Number(extra.attack_tail_seconds ?? 0));
+  const attackVisual = bossAttackTelegraph || attackTail;
+
   return useMemo(() => {
     const media = resolveRaidVisualMedia(visual?.media);
+
+    if (enrageActive && enrageTransition && media.enrage_transition_video_url) return 'ENRAGE_TRANSITION';
 
     // RAID_HYDRA_V1_20261224: 머리가 다시 자라는 영상은 그로기·패턴보다 먼저 한 번 보여 준다.
     if (hydraRegrowActive && media.regrow_video_url) return 'REGROW';
 
     // Priority 1: GROGGY. When its own video is missing, preserve an enraged appearance if possible.
     if (groggyActive) {
+      if (enrageActive && media.enrage_groggy_video_url) return 'ENRAGE_GROGGY';
       if (media.groggy_video_url) return 'GROGGY';
       if (enrageActive && media.enrage_video_url) return 'ENRAGE';
       return 'IDLE';
@@ -80,7 +111,7 @@ export function useRaidVisualState({
     }
 
     // Priority 3: configured boss basic attack.
-    if (bossAttackTelegraph) {
+    if (attackVisual) {
       if (enrageActive) {
         if (media.enrage_basic_attack_video_url) return 'ENRAGE_BASIC_ATTACK';
         if (media.enrage_video_url) return 'ENRAGE';
@@ -94,5 +125,5 @@ export function useRaidVisualState({
 
     // Priority 5: IDLE is the universal fallback.
     return 'IDLE';
-  }, [activePatternConfig, activePatternType, bossAttackTelegraph, enrageActive, groggyActive, hydraRegrowActive, visual]);
+  }, [activePatternConfig, activePatternType, attackVisual, enrageActive, enrageTransition, groggyActive, hydraRegrowActive, visual]);
 }

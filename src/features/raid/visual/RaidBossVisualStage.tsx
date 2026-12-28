@@ -100,23 +100,40 @@ export function RaidBossVisualStage({
   const image = cleanUrl(imageUrl);
   const idle = cleanUrl(idleVideoUrl);
   const media = useMemo(() => resolveRaidVisualMedia(visual?.media), [visual?.media]);
-  const slotUrls = useMemo<Record<RaidVisualPlaybackState, string | null>>(() => ({
-    IDLE: idle,
-    BASIC_ATTACK: cleanUrl(media.basic_attack_video_url),
-    ENRAGE_BASIC_ATTACK: cleanUrl(media.enrage_basic_attack_video_url),
-    SPECIAL_PATTERN: cleanUrl(media.special_pattern_video_url),
-    ENRAGE_SPECIAL_PATTERN: cleanUrl(media.enrage_special_pattern_video_url),
-    GROGGY: cleanUrl(media.groggy_video_url),
-    ENRAGE: cleanUrl(media.enrage_video_url),
-    // RAID_ULTIMATE_VIDEO_V1_20261221
-    ULTIMATE: cleanUrl(media.ultimate_video_url),
-    ENRAGE_ULTIMATE: cleanUrl(media.enrage_ultimate_video_url),
-    REGROW: cleanUrl(media.regrow_video_url), // RAID_HYDRA_V1_20261224
-  }), [idle, media]);
+  // RAID_VISUAL_EXTRA_20261228: start_seconds 가 있으면 그 지점부터 재생한다 (주소 뒤 #t=초, 반복할 때는 처음부터)
+  const slotUrls = useMemo<Record<RaidVisualPlaybackState, string | null>>(() => {
+    const from = (state: RaidVisualPlaybackState, value: string | null | undefined) => {
+      const url = cleanUrl(value);
+      const start = Number(media.start_seconds?.[state] ?? 0);
+      return url && start > 0 && !url.includes('#') && !ANIMATED_IMAGE_RE.test(url) ? `${url}#t=${start}` : url;
+    };
+    return {
+      IDLE: from('IDLE', idle),
+      BASIC_ATTACK: from('BASIC_ATTACK', media.basic_attack_video_url),
+      ENRAGE_BASIC_ATTACK: from('ENRAGE_BASIC_ATTACK', media.enrage_basic_attack_video_url),
+      SPECIAL_PATTERN: from('SPECIAL_PATTERN', media.special_pattern_video_url),
+      ENRAGE_SPECIAL_PATTERN: from('ENRAGE_SPECIAL_PATTERN', media.enrage_special_pattern_video_url),
+      GROGGY: from('GROGGY', media.groggy_video_url),
+      ENRAGE: from('ENRAGE', media.enrage_video_url),
+      // RAID_ULTIMATE_VIDEO_V1_20261221
+      ULTIMATE: from('ULTIMATE', media.ultimate_video_url),
+      ENRAGE_ULTIMATE: from('ENRAGE_ULTIMATE', media.enrage_ultimate_video_url),
+      REGROW: from('REGROW', media.regrow_video_url), // RAID_HYDRA_V1_20261224
+      ENRAGE_GROGGY: from('ENRAGE_GROGGY', media.enrage_groggy_video_url),
+      ENRAGE_TRANSITION: from('ENRAGE_TRANSITION', media.enrage_transition_video_url),
+    };
+  }, [idle, media]);
   // 필살기 영상은 기를 모으는 장면이라 반복하지 않고 마지막 장면(최고조)에서 멈춘다.
   const playOnceUrls = useMemo(
-    () => new Set([slotUrls.ULTIMATE, slotUrls.ENRAGE_ULTIMATE, slotUrls.REGROW].filter((url): url is string => Boolean(url))),
-    [slotUrls],
+    () => new Set([
+      slotUrls.ULTIMATE,
+      slotUrls.ENRAGE_ULTIMATE,
+      slotUrls.REGROW,
+      slotUrls.ENRAGE_TRANSITION,
+      ...(media.groggy_play_once ? [slotUrls.GROGGY, slotUrls.ENRAGE_GROGGY] : []),
+      ...(Number(media.attack_tail_seconds ?? 0) > 0 ? [slotUrls.BASIC_ATTACK, slotUrls.ENRAGE_BASIC_ATTACK] : []),
+    ].filter((url): url is string => Boolean(url))),
+    [media.attack_tail_seconds, media.groggy_play_once, slotUrls],
   );
   const configuredCrossfadeMs = Number(media.crossfade_ms ?? 240);
   const crossfadeMs = Number.isFinite(configuredCrossfadeMs)
@@ -142,15 +159,17 @@ export function RaidBossVisualStage({
       playbackState === 'ENRAGE_BASIC_ATTACK' ||
       playbackState === 'ENRAGE_SPECIAL_PATTERN' ||
       playbackState === 'ENRAGE_ULTIMATE' ||
+      playbackState === 'ENRAGE_GROGGY' ||
+      playbackState === 'ENRAGE_TRANSITION' ||
       (playbackState === 'GROGGY' && cameraEvents?.enrageActive === true);
     const enrageFallback = slotUrls.ENRAGE;
     if (preserveEnrageAppearance && enrageFallback && !failedUrls.has(enrageFallback)) {
       return enrageFallback;
     }
 
-    if (idle && !failedUrls.has(idle)) return idle;
+    if (slotUrls.IDLE && !failedUrls.has(slotUrls.IDLE)) return slotUrls.IDLE;
     return null;
-  }, [cameraEvents?.enrageActive, failedUrls, idle, playbackState, slotUrls]);
+  }, [cameraEvents?.enrageActive, failedUrls, playbackState, slotUrls]);
 
   useEffect(() => {
     if (transitionTimerRef.current) {
@@ -261,6 +280,10 @@ export function RaidBossVisualStage({
         />
       )}
 
+      {/* RAID_VISUAL_EXTRA_20261228: 전환 영상은 한순간만 나오므로 미리 받아 둔다 */}
+      {slotUrls.ENRAGE_TRANSITION && cameraActive && cameraEvents?.enrageActive !== true && (
+        <video src={slotUrls.ENRAGE_TRANSITION} preload="auto" muted playsInline className="hidden" />
+      )}
       </RaidCameraRig>
       {!cinematic.enabled && <RaidFxCanvas fx={visual?.fx} qaBoost={qaBoost} />}
       <RaidCinematicFxLayer fx={visual?.fx} cinematic={cinematic} pulse={pulse} enrageActive={cameraEvents?.enrageActive===true} active={cameraActive} />
