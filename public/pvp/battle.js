@@ -1,4 +1,5 @@
 /* PVP_LEAGUE_V1_20261227 — 전투 기록(sim.js 결과)을 받아 중계 화면에 재생한다. 승패는 여기서 정하지 않는다. */
+/* PVP_MOTION_V1_20261229 — 고유 모션(motion.js): 편린마다 한 경기에 한 번, 전투 시간을 멈추고 보여 준다. */
 {
 const $=i=>document.getElementById(i),cv=$('cv'),g=cv.getContext('2d'),W=1920,H=1080,TAU=Math.PI*2;
 const {C,simulate}=PVP;
@@ -34,6 +35,20 @@ const pos=u=>{const s=LS[u.c],d=(DX[u.r]+LX[u.c])*(.8+.2*s);return{x:960+(u.team
 
 let FN=0;const FP=[[392,914],[1540,914]];   // 최후의 편린: 두 조명이 비추는 자리
 const PX=(i,ts)=>{const f=FN?FP[R.units[i].team]:0;if(f)return{x:f[0],y:f[1],s:1.42};const p=R.pos[i],t=R.units[i].team;let v=0;for(const a of R.adv[t]){if(ts<a.t+.5)break;v=lerp(v,a.to,eio((ts-a.t-.5)/.9))}return v?{x:p.x+(t?-v:v),y:p.y,s:p.s}:p};
+/* ── 고유 모션 ── motion.js를 읽지 못했거나, 껐거나, 컴퓨터가 느리면 예전처럼 전투만 재생한다 */
+const MP=window.PVPM||null,MOMAX=5,MOGAP=2.4;let moWant=true,moFast=true,moSkip=false,MO=[];
+const moOn=()=>!!MP&&moWant&&moFast&&!moSkip;
+// 언제 누구의 모션을 보여 줄지 전투 기록에서 고른다. 역전·최후의 편린·스킬 컷인과 겹치지 않게 하고, 같은 편린은 한 경기에 한 번만 나온다
+function motions(){if(!moOn())return[];const has=R.units.map(u=>MP.has(u.id)),dup={},ban=[];
+  R.units.forEach((u,i)=>{if(has[i])(dup[u.id]=dup[u.id]||[]).push(i)});
+  if(RV)ban.push([RV.a-1.2,RV.t+2.4]);if(LA)ban.push([LA.at-1,1e9]);for(const e of R.log)if(e.cut)ban.push([e.t-1.2,e.t+1.6]);ban.push([R.end-1.4,1e9]);
+  const hits={};for(const e of R.log)if(e.ty==='dmg'&&!e.more){const k=R.log.find(a=>a.ty==='atk'&&a.id===e.id);if(k&&!ban.some(b=>e.t>b[0]&&e.t<b[1]))(hits[k.u]=hits[k.u]||[]).push({u:k.u,o:e.o,t:e.t-.02,v:(k.sp?3:0)+(e.crit?1.6:0)})}
+  const L=Object.values(dup).map(a=>{const b=a.filter(i=>hits[i]);return b.length?b[(seed+a[0])%b.length]:-1}).filter(i=>i>=0).sort((a,b)=>hits[a].length-hits[b].length||a-b),out=[],cnt=[0,0];
+  for(const i of L){if(out.length>=MOMAX)break;const t=R.units[i].team;if(cnt[t]>=3&&L.some(j=>R.units[j].team!==t&&!out.some(o=>o.u===j)))continue;
+    let m=null,mv=-1e9;for(const h of hits[i]){const d=out.reduce((a,o)=>Math.min(a,Math.abs(o.t-h.t)),R.end);if(d<MOGAP)continue;const v=h.v+Math.min(d,8)*.35-(h.t<1.2?1.5:0);if(v>mv){mv=v;m=h}}
+    if(m){out.push(m);cnt[t]++}}
+  return out.sort((a,b)=>a.t-b.t).map(h=>{const u=R.units[h.u],o=R.units[h.o];return{...h,id:u.id,team:u.team,d:MP.len(u.id),snd:MP.snd(u.id),nm:[0,1].map(t=>C[(t===u.team?u:o).k].n),fk:o.k,ft:o.team}})}
+
 /* ── 재생 시간표: 화면 시간 T → 전투 시간 ts (컷인 동안 전투 시간은 멈춘다) ── */
 let R,TL,END,seed=0;
 const HOLD=4,INTRO=5+HOLD,CUT=2.1,SLOW=1.7,WINS=5.4,RESULT=14;   // HOLD: 대진 소개 음악을 들려주려고 VS 화면을 더 보여 주는 시간, WINS: 승리 장면, RESULT: 승리 장면 + 전투 기록
@@ -48,10 +63,11 @@ function build(){
   R=simulate(seed,M.squads);[RV,LA]=story();const ev=R.log.filter(e=>e.cut).map(e=>({t:e.t,k:'cut',e}));TL=[{T:0,ts:0,d:INTRO,r:0,k:'intro'}];let T=INTRO,ts=0;
   if(RV){RV.a=RV.t-.5;if(RV.t<R.end-.3)ev.push({t:RV.t,k:'rev'})}
   if(LA){let t=LA.t+.5;if(RV&&t>RV.a&&t<=RV.t)t=RV.a>LA.t+.1?RV.a:RV.t+.05;LA.at=Math.min(t,R.end-.05);ev.push({t:LA.at,k:'last'})}
+  MO=motions();MO.forEach(m=>ev.push({t:m.t,k:'mo',e:m}));
   ev.sort((a,b)=>a.t-b.t);
   // 역전 직전 0.5초는 느리게 흘러 타격 순간에 음악이 터지게 한다
   const run=to=>{while(ts<to-1e-9){let e=to,r=1;if(RV){if(ts<RV.a)e=Math.min(to,RV.a);else if(ts<RV.t){e=Math.min(to,RV.t);r=.32}}TL.push({T,ts,d:(e-ts)/r,r,k:'run'});T+=(e-ts)/r;ts=e}};
-  ev.forEach(v=>{run(v.t);const s={T,ts,d:v.k==='cut'?CUT:v.k==='rev'?REV:LAST,r:v.k==='rev'?.08:0,k:v.k,e:v.e};if(v.k==='rev')RV.T=T;if(v.k==='last')LA.T=T;TL.push(s);T+=s.d;ts+=s.d*s.r});
+  ev.forEach(v=>{run(v.t);const s={T,ts,d:v.k==='cut'?CUT:v.k==='rev'?REV:v.k==='mo'?v.e.d:LAST,r:v.k==='rev'?.08:0,k:v.k,e:v.e};if(v.k==='rev')RV.T=T;if(v.k==='last')LA.T=T;TL.push(s);T+=s.d;ts+=s.d*s.r});
   run(R.end);if(RV&&RV.T==null)RV.T=T;TL.push({T,ts,d:SLOW,r:.3,k:'slow'});T+=SLOW;TL.push({T,ts:ts+SLOW*.3,d:RESULT,r:1,k:'res'});END=T+RESULT-.01;
   const dm=R.units.map(()=>0),by={};R.log.forEach(e=>{if(e.ty==='atk')by[e.id]=e;else if(e.ty==='dmg')dm[by[e.id].u]+=e.d;else if(e.ty==='reflect')dm[e.u]+=e.d});
   const last={};R.log.forEach(e=>{if(e.ty!=='dmg'&&e.ty!=='reflect')return;const p=last[e.o];e.ln=p&&e.t-p.t<.95?(p.ln+1)%4:0;last[e.o]=e});
@@ -273,7 +289,7 @@ function revTitle(q){const a=1-cl((q-1.6)/.4),z=lerp(2.8,1,eo(q/.17));g.save();g
 
 /* ── 한 장면 그리기 ── */
 function draw(T){
-  const {s,q,ts}=at(T);s.q0=s.q1=q;const S=state(ts);g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;
+  const {s,q,ts}=at(T);s.q0=s.q1=q;if(s.k==='mo'&&s.e.sc){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;MP.draw(s.e.sc,q);return}const S=state(ts);g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;
   const lq=LA&&LA.T!=null&&T>=LA.T?T-LA.T:-1,LK=s.k==='last';FN=lq>.45?1:0;   // lq: 최후의 편린이 시작된 뒤 흐른 시간
   let sx=0,sy=0,zm=1.015,cx=960,cy=640,ox=960,oy=640;if(s.k!=='cut'&&!LK)for(const e of R.log){if(e.t>ts)break;const w=ts-e.t;if(e.ty==='dmg'&&e.crit&&w<.3){sx+=Math.sin(w*90)*13*(1-w/.3);sy+=Math.cos(w*77)*9*(1-w/.3);if(FN)zm+=.05*(1-w/.3)}if(e.ty==='ko'&&w<.4){sx+=Math.sin(w*70)*18*(1-w/.4);zm+=.02*(1-w/.4)}}
   if(s.k==='slow')zm+=.09*eo(q/.5);if(s.k==='intro')zm+=.1*(1-eio(T/4));
@@ -320,15 +336,28 @@ function sounds(a,b){const A=at(a),B=at(b);if(a<1&&b>=1)play('vs',.9);if(a<3.5+H
   if(RV&&RV.T!=null&&b>=INTRO-.3&&b<RV.T+1&&B.ts>=RV.c&&jpos()>=.5&&(!cur||cur.key!=='just'))justice(Math.min(4,Math.max(.3,PEAK-jpos()-1)));
   if(LA&&LA.T!=null)for(const[d,n,v,p]of[[.55,'cutin',.6,1.1],[1.8,'cutin',.6,1.1],[3.3,'vs',.95,1]])if(a<LA.T+d&&b>=LA.T+d)play(n,v,p);
   if(a<END-2.2&&b>=END-2.2)quiet(2);
+  if(B.s.k==='mo'){const x=A.s===B.s?A.q:-1;for(const[t,n,v]of B.s.e.snd)if(t>x&&t<=B.q)play(n,v)}
   for(const e of R.log){if(e.t<=A.ts||e.t>B.ts)continue;
     if(e.ty==='dmg'){if(e.more)continue;if(e.crit)play('crit',.6);else if(C[R.units[R.by[e.id].u].k].atk==='M')play('mag'+(hitN++%3+1),.38*(.88+hs(e.id,2)*.24),.95+hs(e.id)*.1);else play('hit',.3,.94+hs(e.id)*.12)}
     if(e.ty==='reflect'&&hs(e.t*20)<.5)play('reflect',.35);if(e.ty==='groggy')play('groggy',.6);if(e.ty==='charm'){play('debuff',.75,1.15);if(e.by>=0)play('reflect',.9,.85)}if(e.ty==='fall'&&e.n>150)play('debuff',.5,.8);if(e.ty==='save')play('buff',.8);if(e.ty==='ko'&&e.t<R.end)play('ko',.8)}}
 
 /* ── 조작 ── */
 let T=0,on=false,rate=1,last=0;
-function frame(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(on){const p=T;T=Math.min(END,T+dt*rate);sounds(p,T);draw(T);if(T>=END-RESULT&&p<END-RESULT)tell('result',{id:M.id,win:R.win});if(T>=END){on=false;tell('end',{id:M.id})}}requestAnimationFrame(frame)}
+function frame(n){const raw=(n-last)/1000,dt=Math.min(.05,raw);last=n;if(on){watch(raw);const p=T;T=Math.min(END,T+dt*rate);sounds(p,T);draw(T);if(T>=END-RESULT&&p<END-RESULT)tell('result',{id:M.id,win:R.win});if(T>=END){on=false;tell('end',{id:M.id})}}requestAnimationFrame(frame)}
 const start=()=>{T=0;on=true;const F=fightNow();for(const n of ALLF)if(n!==F){delete BUF[n];got[n]=0}grab(F);if(!mute&&MUS)MUS.gain.value=.5;music('show',0);tell('start',{id:M.id})};
 let busy=0;   // 경기마다 처음 보여 줄 전투
+/* ── 느린 컴퓨터 대비 ── 화면 크기를 줄여 그려 보고, 그래도 느리면 고유 모션을 끈다. 전투와 승패에는 영향이 없다 */
+const setT=g.setTransform.bind(g);let Q=1;g.setTransform=(a,b,c,d,e,f)=>setT(a*Q,b*Q,c*Q,d*Q,e*Q,f*Q);
+function quality(q){if(q===Q)return;Q=q;cv.width=W*q;cv.height=H*q;g.setTransform(1,0,0,1,0,0);if(MP)MP.q=q}
+let wn=0,wt=0;function watch(raw){const m=at(T).s.k==='mo';if(m&&raw<1){wn++;wt+=raw}else if(!m){if(wn>30){const v=wt/wn;if(v>.055){if(Q>.7)quality(2/3);else{moFast=false;tell('motion',{slow:true})}}}wn=wt=0}}
+const tick=()=>new Promise(r=>{let d=0;const f=()=>{if(!d){d=1;r(performance.now())}};requestAnimationFrame(f);setTimeout(f,500)});
+const med=a=>a.sort((x,y)=>x-y)[a.length>>1]||0,cover=v=>{const c=$('cov');if(c)c.hidden=!v};
+// 시작하기 전에 장면을 몇 장씩 미리 그려 본다: 그림이 그래픽 카드에 올라가 경기 중에 끊기지 않고, 이 컴퓨터가 얼마나 빠른지도 알 수 있다
+let tested=false;async function warm(my){const go=async(m,n)=>{const a=[];let p=await tick();for(let i=0;i<n;i++){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;MP.draw(m.sc,m.d*(i+.5)/n);const t=await tick();if(my!==busy)return a;a.push(t-p);p=t}return a};
+  for(const m of MO){await go(m,14);if(my!==busy)return;if(document.hidden)continue;if(tested)continue;let v=med(await go(m,9));if(my!==busy)return;if(v>40&&Q===1){quality(2/3);await go(m,6);v=med(await go(m,9))}if(v>60){moFast=false;return}}
+  tested=true}
+async function ready_(my){if(!MO.length)return;try{await MP.build(MO.map(m=>m.id));if(my!==busy)return;MO.forEach(m=>{m.sc=MP.scene(m.id,m.team,m.fk,IMG[m.fk],C[m.fk].h,flip(m.fk,m.ft),m.nm)});await warm(my)}catch(e){console.warn('고유 모션을 준비하지 못해 전투만 재생합니다',e);moSkip=true}
+  if(my===busy&&!moOn()){quality(1);build()}if(my===busy){moSkip=false;if(!moFast)tell('motion',{slow:true})}}
 // 이번 경기에 나오는 편린의 그림만 그때 받는다
 const pics=ks=>Promise.all(ks.filter(k=>!IMG[k]).map(k=>load(k,'img/'+k+'.webp?v=2')));
 // 바깥 화면(중계 창)과 주고받는 말. 같은 사이트에서 온 것만 듣는다
@@ -336,12 +365,13 @@ const tell=(type,o={})=>{if(parent!==window)parent.postMessage({pvp:type,...o},l
 async function begin(b){const my=++busy;on=false;quiet(.3);
   M={id:b.id,n:b.name,m:SONG[b.name]||SONG.선봉,score:b.score,squads:b.squads,last:!!b.last};seed=b.seed;round=b.seq||0;for(const t of[0,1]){NAME[t]=b.guilds[t];WHO[t]=b.name+' · '+b.who[t];MAN[t]=b.who[t]}
   document.fonts.load('900 60px "Noto Serif KR"',b.guilds.join('')+b.who.join('')+'최종승리').catch(()=>{});document.fonts.load('700 30px "Pretendard Variable"',b.guilds.join('')+b.who.join('')).catch(()=>{});
-  build();audio();await Promise.all([ready,pics(R.units.map(u=>u.k))]);if(my!==busy)return;R.units.forEach(spr);T=0;draw(0);start()}
+  build();audio();await Promise.all([ready,pics(R.units.map(u=>u.k))]);if(my!==busy)return;R.units.forEach(spr);if(MO.length){cover(true);try{await ready_(my)}finally{if(my===busy)cover(false)}if(my!==busy)return}T=0;draw(0);start()}
 const act={load:d=>begin(d.bout),audio:()=>audio(),
-  pics:d=>ready.then(()=>pics([...new Set(d.ids.map(i=>PVP.KEY[i]).filter(Boolean))])),
+  pics:d=>ready.then(()=>pics([...new Set(d.ids.map(i=>PVP.KEY[i]).filter(Boolean))])).then(()=>{if(moOn())return MP.fetch([...new Set(d.ids)])}).catch(()=>{}),
+  motion:d=>{moWant=!!d.on;if(moWant)moFast=true},   // 다음 경기부터 적용된다
   pause:()=>{if(!M.squads||T>=END)return;on=!on;if(AC)on?AC.resume():AC.suspend();tell(on?'play':'pause')},
   skip:()=>{if(M.squads&&T<END-RESULT){const p=T;T=END-RESULT-.01;quiet(.2);sounds(p>T?T:T-.01,T);if(!on){on=true;if(AC)AC.resume()}}else if(M.squads&&T<END)T=END-.01},
-  stop:()=>{busy++;on=false;quiet(.4)},
+  stop:()=>{busy++;on=false;quiet(.4);cover(false)},
   rate:d=>{rate=d.rate;if(cur&&cur.key==='just')justice(.05)},
   vol:d=>{vol=Math.max(0,Math.min(1,+d.vol||0));if(MST)MST.gain.setTargetAtTime(vol,AC.currentTime,.05)},
   mute:d=>{mute=!!d.mute;if(MUS)MUS.gain.value=mute?0:.5}};
@@ -353,5 +383,5 @@ const need=[['arena','img/arenaB.webp'],...EL6.flatMap(e=>[['el-'+e,'img/el-'+e+
 const ALLT='선봉차봉부장대장길드중견전투개시승리발동치명타그로기광폭화최종결과무승부'+Object.values(C).map(c=>c.n+c.e).join('')+PVP.SAYT+'매혹반사약점노출시간종료판정승최후의역전!';
 const fonts=Promise.race([Promise.all([document.fonts.load('900 60px "Noto Serif KR"',ALLT),document.fonts.load('italic 800 60px "Barlow Condensed"','0123456789:K.O.VS%,'),document.fonts.load('700 30px "Pretendard Variable"',ALLT+'학생남은편린공명력팀체력피해이하누적잠시공격불가반사가장많은를준확률회복')]).catch(()=>{}),new Promise(r=>setTimeout(r,4000))]);
 const ready=Promise.all([...need.map(([k,u])=>load(k,u)),fonts]);
-ready.then(()=>{window.__draw=t=>{T=t;on=false;draw(t)};window.__tl=()=>({TL,END,R,RV,LA});last=performance.now();requestAnimationFrame(frame);tell('ready')});
+ready.then(()=>{if(MP){const E={};for(const e of EL6){E['fx-'+e]=IMG['fx-'+e.toUpperCase()];E['m-'+e]=IMG['m-'+e]}MP.init(cv,g,IMG.arena,E);document.fonts.load('900 60px "Pretendard Variable"',MP.text).catch(()=>{})}window.__draw=t=>{T=t;on=false;draw(t)};window.__tl=()=>({TL,END,R,RV,LA,MO,Q,moFast});last=performance.now();requestAnimationFrame(frame);tell('ready')});
 }

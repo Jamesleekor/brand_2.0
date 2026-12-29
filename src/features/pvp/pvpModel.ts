@@ -18,8 +18,8 @@ export function scoreOf(m: PvpMatchup): [number, number] {
   m.list.forEach((b) => { if (b.status === 'DONE' && b.win !== null) v[b.win] += 1; });
   return v;
 }
-/** 남은 경기를 모두 중계하는 데 걸리는 시간(분). 한 경기 평균 80초, 부전승 10초 */
-export const leftMinutes = (list: PvpBout[]) => Math.max(1, Math.round(list.reduce((a, b) => a + (b.forfeit ? 10 : 80), 0) / 60));
+/** 남은 경기를 모두 중계하는 데 걸리는 시간(분). 한 경기 평균 100초(고유 모션 포함), 부전승 10초 */
+export const leftMinutes = (list: PvpBout[]) => Math.max(1, Math.round(list.reduce((a, b) => a + (b.forfeit ? 10 : 100), 0) / 60));
 export const isDone = (m: PvpMatchup) => m.list.length > 0 && m.list.every((b) => b.status === 'DONE');
 
 export interface Standing { guild: PvpGuild; win: number; draw: number; lose: number; points: number; diff: number; rank: number }

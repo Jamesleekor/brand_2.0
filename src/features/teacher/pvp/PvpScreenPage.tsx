@@ -24,6 +24,8 @@ export default function PvpScreenPage() {
   const [auto, setAuto] = useState(false);                        // 연속 중계
   const [count, setCount] = useState<number | null>(null);        // 다음 경기까지 남은 초
   const [vol, setVol] = useState(() => { try { const v = Number(localStorage.getItem('brand-pvp-vol')); return v >= 20 && v <= 100 ? v : 100; } catch { return 100; } });
+  const [motion, setMotion] = useState(() => { try { return localStorage.getItem('brand-pvp-motion') !== 'off'; } catch { return true; } });   // 고유 모션
+  const [slow, setSlow] = useState(false);                       // 컴퓨터가 느려 고유 모션이 저절로 꺼졌는지
   const played = useRef(false);                                   // 이 창에서 한 경기라도 끝까지 보여 주었는지
   const byeTimer = useRef(0);
   const send = useCallback((o: Record<string, unknown>) => frame.current?.contentWindow?.postMessage(o, window.location.origin), []);
@@ -51,6 +53,7 @@ export default function PvpScreenPage() {
         const b = latest.current.all.find((x) => x.b.id === id)?.b;
         if (b?.status === 'LIVE') void latest.current.control('REVEAL', id).then((ok) => { if (!ok) window.setTimeout(() => void latest.current.control('REVEAL', id), 3000); });
       }
+      if (d.pvp === 'motion') setSlow(true);
       if (d.pvp === 'end') { played.current = true; setPlaying(null); }
     };
     window.addEventListener('message', on);
@@ -127,6 +130,8 @@ export default function PvpScreenPage() {
 
   useEffect(() => { if (ready) send({ pvpDo: 'vol', vol: vol / 100 }); try { localStorage.setItem('brand-pvp-vol', String(vol)); } catch { /* 저장하지 못해도 이번에는 적용된다 */ } }, [ready, vol, send]);
 
+  useEffect(() => { if (ready) send({ pvpDo: 'motion', on: motion }); try { localStorage.setItem('brand-pvp-motion', motion ? 'on' : 'off'); } catch { /* 저장하지 못해도 이번에는 적용된다 */ } }, [ready, motion, send]);
+
   // 중계하는 동안 컴퓨터 화면이 저절로 꺼지지 않게 한다
   useEffect(() => {
     if (!sound || !('wakeLock' in navigator)) return undefined;
@@ -153,7 +158,7 @@ export default function PvpScreenPage() {
 
   return (
     <div className={`pvp pvps${bar || !sound ? '' : ' nocur'}`} ref={root}>
-      <iframe ref={frame} title="PVP 전투" src={`${pvpBase}battle.html?v=5`} allow="autoplay" style={{ visibility: playing === null || bye ? 'hidden' : 'visible' }} />
+      <iframe ref={frame} title="PVP 전투" src={`${pvpBase}battle.html?v=6`} allow="autoplay" style={{ visibility: playing === null || bye ? 'hidden' : 'visible' }} />
       {bye && (
         <div className="bye" role="status">
           <p>{guild(bye.m.a)?.name}<span className="vs">vs</span>{guild(bye.m.b)?.name} · {boutNames(bye.m.list.length)[bye.b.no - 1]}전</p>
@@ -213,6 +218,7 @@ export default function PvpScreenPage() {
             </>
           )}
           <button type="button" aria-pressed={auto} onClick={act.AUTO}>연속 중계 {auto ? '켜짐' : '꺼짐'}</button>
+          <button type="button" aria-pressed={motion && !slow} title="다음 경기부터 적용됩니다" onClick={() => { if (slow) { setSlow(false); setMotion(true); send({ pvpDo: 'motion', on: true }); } else setMotion(!motion); }}>고유 모션 {slow ? '느려서 꺼짐' : motion ? '켜짐' : '꺼짐'}</button>
           <button type="button" disabled={vol <= 20} onClick={act.VOL_DOWN} aria-label="소리 작게">소리 −</button>
           <button type="button" disabled={vol >= 100} onClick={act.VOL_UP} aria-label="소리 크게">소리 + ({vol}%)</button>
           <button type="button" onClick={act.MUTE}>{mute ? '소리 켜기' : '소리 끄기'}</button>
