@@ -397,7 +397,7 @@ export default function RaidBattlePage() {
       observer?.disconnect();
     };
   }, [hudStageEl]);
-  const targetAwareHudLayout = useMemo(
+  const baseTargetAwareHudLayout = useMemo(
     () => buildTargetAwareHudLayout(targeting, hudStage),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
@@ -410,6 +410,19 @@ export default function RaidBattlePage() {
       hudStage,
     ],
   );
+  // RAID_HYDRA_LAYOUT_20261229: 히드라는 가운데 머리가 화면 위쪽에 있어서, 안내 카드가 머리와 체력바를 가리지 않게 아래로 내린다.
+  const hydraCardPatternType = publicHydra(state?.hydra) ? (state?.combat?.active_pattern?.pattern_type ?? 'NONE') : null;
+  const targetAwareHudLayout = useMemo(() => {
+    if (!hydraCardPatternType) return baseTargetAwareHudLayout;
+    return {
+      ...baseTargetAwareHudLayout,
+      // 봉인진은 표적이 아래쪽에 있으므로 원래 자리를 쓴다
+      pattern: hydraCardPatternType === 'SEAL'
+        ? baseTargetAwareHudLayout.pattern
+        : { left: '50%', top: hydraCardPatternType === 'HYDRA_FATE' ? '71%' : '66%', transform: 'translateX(-50%) scale(0.9)', transformOrigin: 'top center' },
+      bossAttack: { left: '88%', top: '56%', transform: 'translate(-50%, -50%) scale(0.8)' },
+    };
+  }, [baseTargetAwareHudLayout, hydraCardPatternType]);
   // RAID_HUD_V3_20261106: v3 배치는 얼굴 영역 + C/D 영역을 함께 피한다. v3가 꺼져 있으면 계산만 하고 쓰지 않는다.
   const hudV3Enabled = useHudV3Enabled(publicRaidSpecialBoss(state?.raid.special_v1 ?? null) !== null);
   const hudV3Layout = useMemo(

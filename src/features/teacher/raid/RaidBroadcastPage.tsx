@@ -3,7 +3,7 @@
 // RAID_V15_E4C_REALTIME_FEEDBACK
 // RAID_V15_E4D_AUDIO_MIXER
 // RAID_V15_BROADCAST_CLEANUP_20260916
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 
@@ -601,7 +601,12 @@ export default function RaidBroadcastPage() {
         )}
         <RealtimeImpactLayer items={activeBursts} names={participantNames} />
         <CombatAnnouncementLayer items={activeAnnouncements} avoidFace={Boolean(specialBoss)} />
-        {activePattern && !isRaidSpecialPatternKind(activePattern.pattern_type) && !isHydraPatternType(activePattern.pattern_type) /* RAID_HYDRA_V1_20261224 */ && <BroadcastMechanicOverlay pattern={activePattern} />}
+        {activePattern && !isRaidSpecialPatternKind(activePattern.pattern_type) && !isHydraPatternType(activePattern.pattern_type) /* RAID_HYDRA_V1_20261224 */ && (
+          // RAID_HYDRA_LAYOUT_20261229: 히드라는 안내 배너가 가운데 머리를 가리지 않게 아래로 내린다 (봉인진은 원래 자리)
+          <div className="contents" style={publicHydra(state.hydra) && activePattern.pattern_type !== 'SEAL' ? ({ '--raid-mechanic-top': '57%' } as CSSProperties) : undefined}>
+            <BroadcastMechanicOverlay pattern={activePattern} />
+          </div>
+        )}
         {/* RAID_HYDRA_V1_20261224: 트리니티 히드라 — 브레스 전조·결과, 칸별 인원, 불로 지지는 목, 운명의 표식, 공허의 장막 */}
         <HydraBroadcastLayer state={state} serverNow={correctedNow} />
         {/* RAID_SPECIAL_PATTERNS_20261211: 스페셜 보스 전용 패턴 연출 + 결과 카드 */}
@@ -1173,7 +1178,7 @@ function MechanicBanner({ eyebrow, title, description, seconds, tone }: { eyebro
     violet: 'border-fuchsia-300/65 bg-[#21072d]/92 shadow-[0_0_48px_rgba(217,70,239,0.27)]',
     green: 'border-emerald-300/65 bg-emerald-950/90 shadow-[0_0_48px_rgba(16,185,129,0.24)]',
   }[tone];
-  return <div className={cn('pointer-events-none absolute left-1/2 top-[28%] z-[39] w-[min(620px,52vw)] -translate-x-1/2 rounded-card-lg border-2 px-6 py-3 text-center backdrop-blur-md', toneClass)}><div className="text-[10px] font-black tracking-[0.22em] text-white/80">{eyebrow}</div><div className="mt-1 font-display text-2xl text-white">{title}</div><div className="mt-1 text-xs font-black text-yellow-100">{description}</div><div className="mt-2 font-mono text-lg font-black text-white">{seconds.toFixed(1)}초</div></div>;
+  return <div className={cn('pointer-events-none absolute left-1/2 z-[39] w-[min(620px,52vw)] -translate-x-1/2 rounded-card-lg border-2 px-6 py-3 text-center backdrop-blur-md', toneClass)} style={{ top: 'var(--raid-mechanic-top, 28%)' }}><div className="text-[10px] font-black tracking-[0.22em] text-white/80">{eyebrow}</div><div className="mt-1 font-display text-2xl text-white">{title}</div><div className="mt-1 text-xs font-black text-yellow-100">{description}</div><div className="mt-2 font-mono text-lg font-black text-white">{seconds.toFixed(1)}초</div></div>;
 }
 
 function BroadcastObjectiveHud({ eyebrow, title, current, max, seconds, tone, remainingMode = false }: { eyebrow: string; title: string; current: number; max: number; seconds: number; tone: 'danger' | 'warning' | 'cyan'; remainingMode?: boolean }) {
