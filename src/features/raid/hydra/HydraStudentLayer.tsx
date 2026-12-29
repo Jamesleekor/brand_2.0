@@ -97,15 +97,19 @@ export function HydraStudentLayer({
   }, [active, hydra?.breath?.enabled, moveTo]);
 
   // ── 브레스가 쏘아지는 순간 결과를 빨리 받아 오기 ──
+  // HYDRA_REFRESH_FIX_20261229: serverOffsetMs 는 상태를 받을 때마다 조금씩 바뀐다. 의존성에 넣으면
+  // 격돌·각인으로 브레스가 멈춘 동안 새로고침이 끝없이 되풀이되므로 ref 로만 읽는다.
   const nextFire = hydraNextFireMs(hydra);
+  const serverOffsetRef = useRef(serverOffsetMs);
+  serverOffsetRef.current = serverOffsetMs;
   useEffect(() => {
-    if (!Number.isFinite(nextFire)) return;
-    const wait = nextFire - (Date.now() + serverOffsetMs);
+    if (!Number.isFinite(nextFire) || frozen) return;
+    const wait = nextFire - (Date.now() + serverOffsetRef.current);
     if (wait < -2000 || wait > 60000) return;
     const t1 = window.setTimeout(onRefresh, Math.max(0, wait + 650));
     const t2 = window.setTimeout(onRefresh, Math.max(0, wait + 1700));
     return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
-  }, [nextFire, onRefresh, serverOffsetMs]);
+  }, [frozen, nextFire, onRefresh]);
 
   // 패턴 단계(목 베임 등)가 바뀌면 바로 다시 받아 온다
   const stage = String(pattern?.state?.stage ?? '');

@@ -413,6 +413,8 @@ export interface RaidInscriptionPlayer {
   completed: boolean;
   completed_ms: number | null;
   corrupted: boolean;
+  /** INSCRIPTION_DROP_20261229: 접속이 끊겨 성공 판정에서 빠진 각인자 */
+  dropped?: boolean;
 }
 
 export interface RaidInscriptionMe {

@@ -25,6 +25,7 @@ const RESULT_VISIBLE_MS = 5500;
 
 const OUTCOME_REASON_LABEL: Record<string, string> = {
   ALL_COMPLETED: '각인자 전원이 주문을 완성했어요',
+  DISCONNECT_EXEMPTED: '연결이 끊긴 각인자를 빼고 모두 완성했어요',
   TIME_UP: '제한 시간 안에 모두 완성하지 못했어요',
   NO_VOLUNTEERS: '지원자가 없어 주문을 막지 못했어요',
   NOT_ENOUGH_VOLUNTEERS: '지원자가 부족해 주문을 막지 못했어요',
@@ -232,6 +233,8 @@ function PlayersBoard({ players, letterCount }: { players: RaidInscriptionPlayer
               <div className="flex-none text-right">
                 {player.completed ? (
                   <div className="text-2xl font-black text-yellow-100">✓ {formatSeconds(Number(player.completed_ms ?? 0))}초</div>
+                ) : player.dropped ? (
+                  <div className="text-xl font-black text-amber-200">🔌 연결 끊김</div>
                 ) : (
                   <div className="font-mono text-2xl font-black text-white">{typed}/{letterCount}</div>
                 )}

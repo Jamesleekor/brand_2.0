@@ -111,6 +111,10 @@ export default function RaidInscriptionOverlay({
 
   const me = state.me ?? null;
   const iPlay = Boolean(me?.selected);
+  // INSCRIPTION_EARLY_20261229: 선발 때 글자를 미리 받아 두었으면, 새 상태를 못 받아도 정해진 시각에 바로 입력을 시작한다.
+  const playStartsAt = parseServerMs(state.play_starts_at);
+  const startLocally = state.phase === 'SELECTED' && iPlay && (me?.sequences?.length ?? 0) > 0 && playStartsAt != null && serverNow >= playStartsAt;
+  const viewPhase = startLocally ? 'PLAYING' : state.phase;
 
   return (
     <div
@@ -122,8 +126,8 @@ export default function RaidInscriptionOverlay({
       {state.phase === 'VOLUNTEERING' && (
         <VolunteerPanel actions={act} state={state} serverNow={serverNow} attackBlocked={attackBlocked} onInscriptionUpdate={onInscriptionUpdate} />
       )}
-      {state.phase === 'SELECTED' && <SelectedPanel state={state} serverNow={serverNow} />}
-      {state.phase === 'PLAYING' && (
+      {viewPhase === 'SELECTED' && <SelectedPanel state={state} serverNow={serverNow} />}
+      {viewPhase === 'PLAYING' && (
         iPlay
           ? <PlayerPanel actions={act} state={state} serverOffsetMs={serverOffsetMs} onInscriptionUpdate={onInscriptionUpdate} onRefresh={onRefresh} />
           : <SpectatorPanel state={state} serverNow={serverNow} />
@@ -369,10 +373,12 @@ function PlayerPanel({
     setSending(true);
     setNotice(null);
     try {
-      for (let tryNo = 0; tryNo < 3; tryNo += 1) {
+      // INSCRIPTION_DROP_20261229: 연결이 잠깐 끊겨도 제한 시간이 끝날 때까지 계속 다시 보낸다(최소 3번).
+      for (let tryNo = 0; tryNo < 3 || Date.now() < deadlineLocal + 1000; tryNo += 1) {
         const result = await actions.submit(attempt, sequence, elapsedMs);
         if (result.success === false) {
-          await new Promise((resolve) => window.setTimeout(resolve, 350));
+          setNotice('연결이 불안정해요. 완성한 주문을 다시 보내는 중…');
+          await new Promise((resolve) => window.setTimeout(resolve, 500));
           continue;
         }
         if (result.data.inscription) onInscriptionUpdate(result.data.inscription);
@@ -512,6 +518,8 @@ function PlayersBoard({
             <span className="w-14 text-right font-black tabular-nums text-[11px]" style={{ fontFamily: FONT_NUM }}>
               {player.completed
                 ? <span className="text-[#ffe08a]">✓ {player.completed_ms ? formatSeconds(player.completed_ms) : ''}</span>
+                : player.dropped
+                ? <span className="text-amber-200">🔌 끊김</span>
                 : <span className="text-white/75">{typedCount}/{letterCount}</span>}
             </span>
           </div>
@@ -547,6 +555,7 @@ function InscriptionResultBanner({ state, myParticipantId }: { state: RaidInscri
         <div className="mt-1 text-5xl font-black" style={{ fontFamily: FONT_SERIF }}>{success ? '각인 성공!' : '각인 실패…'}</div>
         {success ? (
           <div className="mt-2 text-base font-black">
+            {state.outcome_reason === 'DISCONNECT_EXEMPTED' && <>연결이 끊긴 친구를 빼고, 남은 각인자 모두가 완성했어요. </>}
             주문을 끊어 냈어요!
             {Number(state.boss_damage ?? 0) > 0 && <> 보스 <span style={{ fontFamily: FONT_NUM }}>-{Number(state.boss_damage).toLocaleString('ko-KR')}</span></>}
             {Number(state.barrier_heal ?? 0) > 0 && <> · 공명방벽 <span style={{ fontFamily: FONT_NUM }}>+{Number(state.barrier_heal).toLocaleString('ko-KR')}</span></>}

@@ -27,6 +27,7 @@ const PHASE_LABEL: Record<string, string> = {
 
 const OUTCOME_REASON_LABEL: Record<string, string> = {
   ALL_COMPLETED: '전원 완성',
+  DISCONNECT_EXEMPTED: '연결 끊긴 각인자 제외, 나머지 완성',
   TIME_UP: '시간 초과',
   NO_VOLUNTEERS: '지원자 없음',
   NOT_ENOUGH_VOLUNTEERS: '지원자 부족',

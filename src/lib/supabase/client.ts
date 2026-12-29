@@ -42,6 +42,12 @@ function isCriticalRestRequest(url: string): boolean {
     '/rest/v1/rpc/student_volunteer_raid_clash',
     '/rest/v1/rpc/student_ready_raid_clash',
     '/rest/v1/rpc/student_submit_raid_clash_input',
+    // INSCRIPTION_DROP_20261229: 각인 지원·제출·진행 보고와 전투 상태도 시간이 생명이라 대기열 뒤에 서지 않는다.
+    '/rest/v1/rpc/student_volunteer_raid_inscription',
+    '/rest/v1/rpc/student_submit_raid_inscription',
+    '/rest/v1/rpc/student_report_raid_inscription_progress',
+    '/rest/v1/rpc/get_raid_battle_state',
+    '/rest/v1/rpc/raid_hydra_set_lane',
     '/rest/v1/rpc/place_live_auction_bid',
     // ADVENTURER_TOOLBOX_V1: 버저 입력은 순서가 생명이라 일반 대기열 뒤에 서지 않는다.
     '/rest/v1/rpc/student_toolbox_buzz',
@@ -109,7 +115,9 @@ const guardedFetch: typeof fetch = async (input, init) => {
   if (!url.includes('/rest/v1/')) return fetch(input, init)
   // AUCTION_EMERGENCY_PRIORITY_V1: control/login calls bypass background queue.
   if (/\/rest\/v1\/rpc\/[^/?]*auction[^/?]*(?:[?]|$)/.test(url) || isCriticalRestRequest(url)) {
-    return boundedRestFetch(input, init, 15_000)
+    // INSCRIPTION_DROP_20261229: 레이드 중 와이파이가 잠깐 끊겨도 빨리 다시 시도하도록 이 요청들은 6초만 기다린다.
+    const quickRaidRequest = url.includes('/rpc/get_raid_battle_state') || url.includes('/rpc/student_submit_raid_inscription') || url.includes('/rpc/student_report_raid_inscription_progress')
+    return boundedRestFetch(input, init, quickRaidRequest ? 6_000 : 15_000)
   }
   await acquireBackgroundRestSlot()
   try {
