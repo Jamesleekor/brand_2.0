@@ -1522,11 +1522,13 @@ function LegacyMvpPortraitShowcase({
 function resolveIncarnation(row: MonthlyMvpArchiveRow): IncarnationSpec | null {
   if (row.school_year !== 2026) return null;
 
-  const fallback = INCARNATIONS_2026[row.month_no];
-  if (!fallback) return null;
-
   const metadataTitle = readMetadataString(row.metadata, ['incarnation_title']);
   const metadataTheme = readMetadataString(row.metadata, ['incarnation_theme']);
+  // 코드에 없는 달(12월 등)도 교사가 등록한 화신 이름·색상으로 전시한다.
+  const fallback: IncarnationSpec | undefined = INCARNATIONS_2026[row.month_no]
+    ?? (metadataTitle ? { title: metadataTitle, themeKey: 'DAWN_CALLER', motif: '✦' } : undefined);
+  if (!fallback) return null;
+
   const themeKey = metadataTheme && metadataTheme in MVP_ARCHIVE_THEMES
     ? metadataTheme as IncarnationThemeKey
     : fallback.themeKey;
@@ -1674,7 +1676,7 @@ function PremiumPortraitStageV4({
     );
   }
 
-  const localFallback = `${import.meta.env.BASE_URL}records/mvp/2026/${row.month_no === 9 ? 'September_MVP' : ({3:'March_MVP',4:'April_MVP',5:'May_MVP',6:'June_MVP',7:'July_MVP',10:'October_MVP'} as Record<number,string>)[row.month_no] ?? 'March_MVP'}.webp`;
+  const localFallback = `${import.meta.env.BASE_URL}records/mvp/2026/${row.month_no === 9 ? 'September_MVP' : ({3:'March_MVP',4:'April_MVP',5:'May_MVP',6:'June_MVP',7:'July_MVP',10:'October_MVP',11:'November_MVP'} as Record<number,string>)[row.month_no] ?? 'not_registered'}.webp`;
 
   return (
     <div
@@ -1742,6 +1744,12 @@ function PremiumRivalCardV4({
 }
 
 function resolveRivals(row: MonthlyMvpArchiveRow) {
+  // 교사가 등록한 본선 순서가 있으면 코드에 적힌 순서보다 우선한다.
+  const registered = row.metadata?.rival_order;
+  if (Array.isArray(registered) && registered.length > 0) {
+    return registered.filter((name): name is string => typeof name === 'string');
+  }
+
   const override = RIVAL_ORDER_OVERRIDES[`${row.school_year}-${row.month_no}`];
   if (override) return override;
 

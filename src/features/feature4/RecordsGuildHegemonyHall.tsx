@@ -458,12 +458,14 @@ function CommanderRelic({ entry, featured = false }: { entry: HallOfGloryEntry; 
 }
 
 function FinalBattle({ entry }: { entry: HallOfGloryEntry }) {
-  const victor = firstString(entry, ['winner_guild_name', 'victor_guild_name']) || 'Ruby';
-  const runnerUp = firstString(entry, ['runner_up_guild_name', 'loser_guild_name']) || '빛나는 은하수';
-  const victorScore = valueMeta(entry, ['winner_gs', 'victor_gs']) ?? 26826;
-  const runnerUpScore = valueMeta(entry, ['runner_up_gs', 'loser_gs']) ?? 26814;
+  const victor = firstString(entry, ['winner_guild_name', 'victor_guild_name', 'winner']) || entry.subject_display_name;
+  const runnerUp = firstString(entry, ['runner_up_guild_name', 'loser_guild_name', 'runner_up']) || '준우승 길드';
+  const runnerUpScore = valueMeta(entry, ['runner_up_gs', 'loser_gs']) ?? 0;
+  // 자동 산정 기록은 value_primary 에 두 길드의 점수 차이를 담는다.
+  const victorScore = valueMeta(entry, ['winner_gs', 'victor_gs']) ?? runnerUpScore + Number(entry.value_primary ?? 0);
   const marginGs = Math.abs(victorScore - runnerUpScore);
-  const marginPct = valueMeta(entry, ['margin_pct', 'difference_pct']) ?? 0.04;
+  const marginPct = valueMeta(entry, ['margin_pct', 'difference_pct', 'display_margin_percent', 'margin_percent'])
+    ?? (victorScore > 0 ? (marginGs / victorScore) * 100 : 0);
 
   return (
     <div className="space-y-5">
@@ -476,7 +478,7 @@ function FinalBattle({ entry }: { entry: HallOfGloryEntry }) {
         <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,1fr)_170px_minmax(0,1fr)]">
           <BattleSide title="최종 우승" guildName={victor} score={victorScore} roster={FINAL_BATTLE_ROSTERS[victor] ?? []} winner />
           <DifferenceSeal marginGs={marginGs} marginPct={marginPct} live={entry.source_kind === 'PRODUCTION_DERIVED'} />
-          <BattleSide title="최종 준우승" guildName={runnerUp} score={runnerUpScore} roster={FINAL_BATTLE_ROSTERS[runnerUp] ?? []} note="시즌 유일의 4인 길드" />
+          <BattleSide title="최종 준우승" guildName={runnerUp} score={runnerUpScore} roster={FINAL_BATTLE_ROSTERS[runnerUp] ?? []} note={runnerUp === '빛나는 은하수' ? '시즌 유일의 4인 길드' : undefined} />
         </div>
       </article>
     </div>
@@ -518,10 +520,12 @@ function BattleSide({ title, guildName, score, roster, note, winner = false }: {
       <div className={`mx-auto mt-4 max-w-full whitespace-nowrap font-display leading-none ${guildNameSize} ${winner ? 'text-amber-50' : 'text-red-50'}`}>{guildName}</div>
       <div className={`mt-3 whitespace-nowrap font-display text-3xl ${winner ? 'text-amber-100' : 'text-red-50'} sm:text-[2.25rem]`}>{formatNumber(score)} GS</div>
       {note && <div className="mt-2 text-sm font-bold text-slate-100/88">{note}</div>}
-      <div className="mt-4 rounded-[18px] border border-white/10 bg-black/18 px-3 py-3">
-        <div className="text-[11px] font-black tracking-[0.14em] text-slate-100/88">함께 싸운 길드원</div>
-        <BattleRoster names={roster} />
-      </div>
+      {roster.length > 0 && (
+        <div className="mt-4 rounded-[18px] border border-white/10 bg-black/18 px-3 py-3">
+          <div className="text-[11px] font-black tracking-[0.14em] text-slate-100/88">함께 싸운 길드원</div>
+          <BattleRoster names={roster} />
+        </div>
+      )}
     </div>
   );
 
