@@ -1,5 +1,5 @@
 // PVP_LEAGUE_V1_20261227 — PVP 화면들이 함께 쓰는 계산
-import type { PvpBout, PvpBoutResult, PvpGuild, PvpMatchup, PvpSlot, PvpTeacherState, PvpUnitStat } from '@/lib/rpc/pvp_rpc';
+import type { PvpBout, PvpBoutResult, PvpGuild, PvpMatchup, PvpSlot, PvpTeacherState, PvpUnitStat, PvpDay, PvpState } from '@/lib/rpc/pvp_rpc';
 
 const BOUT_NAMES: Record<number, string[]> = { 1: ['대장'], 2: ['선봉', '대장'], 3: ['선봉', '중견', '대장'], 4: ['선봉', '차봉', '중견', '대장'] };
 export const boutNames = (n: number) => BOUT_NAMES[n] ?? ['선봉', '차봉', '중견', '부장', '대장'];
@@ -156,4 +156,49 @@ export function summarize(engine: PvpEngine, slots: PvpSlot[]): SquadSummary {
     buffer: deal && roles[2] > 0, debuffer: deal && roles[3] > 0, overlaps, idle,
     boost: p.u.length && gain[top] > 0.005 ? { id: p.u[top].id, pct: gain[top] * 100 } : null,
   };
+}
+
+/** 하루 대진을 라운드로 나눈다. 한 라운드에서는 길드마다 한 번만 싸우고, 대진 순서는 그대로 둔다 */
+export function splitRounds(pairs: [number, number][]): [number, number][][] {
+  const out: [number, number][][] = [];
+  pairs.forEach((p) => { const last = out[out.length - 1]; if (last && !last.some((q) => q.includes(p[0]) || q.includes(p[1]))) last.push(p); else out.push([p]); });
+  return out;
+}
+export const dayGroup = (d: PvpDay) => d.grp ?? d.day_no;
+/** 같은 하루에 이어지는 다음 라운드. 지금 라운드를 마치면 서버가 바로 연다 */
+export const nextRound = (days: PvpDay[], day: PvpDay) => days.find((d) => d.day_no > day.day_no && d.phase === 'WAIT' && dayGroup(d) === dayGroup(day)) ?? null;
+
+/** 두 번 이상 출전하려면 필요한 편린 수. 서버의 _pvp_default_order, _pvp_order_ok 와 같다 */
+export const MULTI_MIN = 6;
+/** 이 대결에서 이 학생이 나가는 횟수(순서를 아직 내지 않았으면 기본 순서 기준) */
+export const timesIn = (state: PvpState, m: PvpMatchup, studentId: number) =>
+  ((m.a === state.me?.guild_id ? m.order_a : m.order_b) ?? state.defaults?.[String(m.id)] ?? []).filter((o) => o.student_id === studentId).length;
+
+export interface SquadUse {
+  /** 한 상대와 붙을 때 나가는 횟수 */ times: number;
+  /** 편린 하나를 오늘 쓸 수 있는 횟수 */ limit: number;
+  /** 다른 스쿼드에서 이미 쓴 횟수 */ used: Map<number, number>;
+  /** 다 써 버린 편린 */ full: Set<number>;
+  /** 모자라서 다 쓴 편린으로 채워도 되는 자리 수 */ refill: number;
+  /** 낼 수 없는 까닭. 5명을 채웠을 때만 본다 */ problem: string | null;
+}
+/** 편린 사용 규칙. 서버의 _pvp_squad_problem 과 같다. others: 이번에 함께 나갈 내 다른 스쿼드들 */
+export function squadUse(state: PvpState, dayId: number, no: number, ids: number[], others: number[][]): SquadUse {
+  const me = state.me!.id; const day = state.days.find((d) => d.id === dayId)!;
+  const mineIn = (m: PvpMatchup) => m.a === state.me!.guild_id || m.b === state.me!.guild_id;
+  const times = Math.max(0, ...state.matchups.filter((m) => m.day_id === dayId && mineIn(m)).map((m) => timesIn(state, m, me)));
+  const before = state.days.filter((d) => d.id !== dayId && dayGroup(d) === dayGroup(day) && (d.phase === 'LOCKED' || d.phase === 'DONE')).map((d) => d.id);
+  const past = state.matchups.filter((m) => before.includes(m.day_id) && mineIn(m)).map((m) => m.list.flatMap((b) => { const f = [b.a, b.b].find((x) => x?.student_id === me); return f ? [{ ids: f.slots.map((s) => s.character_id), fought: !b.forfeit }] : []; }));
+  const limit = Math.max(1, times, no, ...past.map((l) => l.length));
+  const sets = [...past.flat().filter((x) => x.fought).map((x) => x.ids), ...others].filter((x) => x.length > 0);
+  const used = new Map<number, number>();
+  sets.flat().forEach((id) => used.set(id, (used.get(id) ?? 0) + 1));
+  const full = new Set([...used].filter(([, n]) => n >= limit).map(([id]) => id));
+  const owned = state.owned ?? []; const left = owned.filter((id) => !full.has(id)).length;
+  const refill = Math.max(0, 5 - left); const bad = ids.filter((id) => full.has(id)).length;
+  const same = sets.some((x) => x.length === ids.length && x.every((id) => ids.includes(id)));
+  const problem = ids.length !== 5 ? null
+    : bad > refill ? (refill ? `아직 더 쓸 수 있는 편린 ${left}명을 모두 넣어야 남은 자리를 채울 수 있어요.` : '오늘 이미 다 쓴 편린이 들어 있어요. 바꿔 주세요.')
+      : same && owned.length > 5 && !(left === 5 && bad === 0) ? '오늘 이미 쓴 스쿼드와 똑같은 5명이에요. 한 명 이상 바꿔 주세요.' : null;
+  return { times, limit, used, full, refill, problem };
 }

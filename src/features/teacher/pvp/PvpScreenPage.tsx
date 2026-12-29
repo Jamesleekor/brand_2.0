@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { PvpBout, PvpMatchup } from '@/lib/rpc/pvp_rpc';
-import { boutNames, leftMinutes, pvpBase, scoreOf, teamOf } from '@/features/pvp/pvpModel';
+import { boutNames, leftMinutes, nextRound, pvpBase, scoreOf, teamOf } from '@/features/pvp/pvpModel';
 import { Logo, Score, Standings } from '@/features/pvp/PvpParts';
 import { useRemoteScreen, type RemoteCommand } from './pvpRemote';
 import { usePvpTeacher } from './usePvpTeacher';
@@ -207,7 +207,7 @@ export default function PvpScreenPage() {
             <>
               {live && <button type="button" className="pr" onClick={startNext}>{boutNames(live.m.list.length)[live.b.no - 1]}전 이어서 중계</button>}
               {!live && next && <button type="button" className="pr" disabled={busy || !next.b.ready} onClick={startNext}>{next.b.ready ? `${boutNames(next.m.list.length)[next.b.no - 1]}전 시작` : `전투 계산 중 (${waiting}판)`}</button>}
-              {!live && dayDone && day?.phase === 'LOCKED' && <button type="button" disabled={busy} onClick={() => void control('DAY_DONE', day.id)}>{day.label} 마치기</button>}
+              {!live && dayDone && day?.phase === 'LOCKED' && <button type="button" disabled={busy} onClick={() => void control('DAY_DONE', day.id)}>{day.label} 마치{state && nextRound(state.days, day) ? '고 다음 편성 받기' : '기'}</button>}
             </>
           ) : (
             <>

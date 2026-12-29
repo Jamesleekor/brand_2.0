@@ -41,7 +41,7 @@ function Fighter({ f, right, chars, hidden }: { f: PvpFighter | null; right?: bo
   return (
     <div className={`sd${right ? ' r' : ''}`}>
       <Board slots={f?.slots} chars={chars} />
-      <div><strong>{f ? f.name : '비공개'}</strong><em>{f ? `${f.squad_no === 2 ? '스쿼드 2 · ' : ''}${f.slots.length ? `공명력 합 ${num(power)}` : '편성을 내지 않음 (부전패)'}` : hidden}</em></div>
+      <div><strong>{f ? f.name : '비공개'}</strong><em>{f ? `${f.squad_no > 1 ? `스쿼드 ${f.squad_no} · ` : ''}${f.slots.length ? `공명력 합 ${num(power)}` : '편성을 내지 않음 (부전패)'}` : hidden}</em></div>
     </div>
   );
 }

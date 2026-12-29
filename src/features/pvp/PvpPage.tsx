@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase/client';
 import { pvpRpc, type PvpMatchup, type PvpOrderItem, type PvpState } from '@/lib/rpc/pvp_rpc';
-import { boutNames, isDone, scoreOf } from './pvpModel';
+import { boutNames, isDone, MULTI_MIN, scoreOf } from './pvpModel';
 import { BoutRow, Logo, Score, Standings, useCharacters } from './PvpParts';
 import { RulesTab } from './PvpRules';
 import { isClosed, myGames, SquadTab, Todo } from './PvpSquadTab';
@@ -23,6 +23,7 @@ export default function PvpPage() {
   const day = state?.days.find((d) => d.id === state.day_id) ?? null;
   const [tabPick, setTab] = useState<Tab | null>(null);
   const tab: Tab = tabPick && (state?.me || tabPick === 'result' || tabPick === 'rules') ? tabPick : day && state?.me && day.phase === 'OPEN' ? 'squad' : 'result';
+  const plays = Boolean(state?.me && day && myGames(state, day.id).length > 0);   // 이번 라운드에 우리 길드 경기가 있는지
   const go = (t: Tab) => { setTab(t); setMsg(null); };
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -67,9 +68,9 @@ export default function PvpPage() {
       )}
       {msg && <p className={`msg${msg.bad ? ' er' : ''}`} role={msg.bad ? 'alert' : 'status'}>{msg.text}</p>}
       {state.me && day && (tab === 'squad' || tab === 'order') && <Todo state={state} dayId={day.id} onOrder={() => go('order')} />}
-      {tab === 'squad' && state.me && day && <SquadTab key={`${day.id}-${state.me.id}`} state={state} dayId={day.id} chars={chars} busy={busy} say={setMsg}
+      {tab === 'squad' && state.me && day && plays && <SquadTab key={`${day.id}-${state.me.id}`} state={state} dayId={day.id} chars={chars} busy={busy} say={setMsg}
         onSquad={(no, slots) => run(() => pvpRpc.submitSquad(supabase, day.id, no, slots, as), `스쿼드 ${no} 편성을 제출했어요. 마감 전까지는 다시 고칠 수 있어요.`)} />}
-      {tab === 'order' && state.me && day && <OrderTab state={state} dayId={day.id} busy={busy}
+      {tab === 'order' && state.me && day && plays && <OrderTab state={state} dayId={day.id} busy={busy}
         onOrder={(m, order) => run(() => pvpRpc.submitOrder(supabase, m, order, as), order ? '출전 순서를 제출했어요.' : '순서를 고친 뒤 다시 제출해 주세요.')} />}
       {tab === 'result' && <ResultTab state={state} chars={chars} />}
       {tab === 'rules' && <RulesTab />}
@@ -110,7 +111,7 @@ function OrderCard({ state, m, busy, closed, onOrder, dayId }: { state: PvpState
   const lineup: PvpOrderItem[] = locked ? m.list.map((b) => { const f = mineA ? b.a : b.b; return { student_id: f?.student_id ?? 0, squad_no: f?.squad_no ?? 1 }; }) : draft;
   const chief = members[0]?.student_id === me.id;
   const can = chief && !closed && !locked && (!saved || editing);
-  const extra = lineup.filter((o) => o.squad_no === 2);
+  const extra = lineup.filter((o) => o.squad_no > 1).sort((x, y) => x.squad_no - y.squad_no);
   const nameOf = (id: number) => (state.members ?? []).find((x) => x.student_id === id)?.name ?? '';
   const swap = (i: number, j: number) => setDraft((d) => { const n = [...d]; [n[i], n[j]] = [n[j], n[i]]; return n; });
   const twice = (id: number) => lineup.filter((o) => o.student_id === id).length > 1;
@@ -138,9 +139,13 @@ function OrderCard({ state, m, busy, closed, onOrder, dayId }: { state: PvpState
         </label>
       ))}
       {can && extra.map((o, n) => (
-        <label key={o.student_id} style={{ display: 'block', margin: '10px 0' }}>두 번 출전할 사람{extra.length > 1 ? ` ${n + 1}` : ''}
-          <select value={o.student_id} onChange={(e) => { const id = Number(e.target.value); setDraft((d) => d.map((x) => (x.squad_no === 2 && x.student_id === o.student_id ? { ...x, student_id: id } : x))); }}>
-            {members.map((x) => { const used = x.student_id !== o.student_id && extra.some((y) => y.student_id === x.student_id); return <option key={x.student_id} value={x.student_id} disabled={x.usable < 10 || used}>{x.name}{x.usable < 10 ? ` (편린 ${x.usable}명 · 10명 필요)` : used ? ' (이미 두 번 출전)' : ''}</option>; })}
+        <label key={`${o.student_id}-${o.squad_no}`} style={{ display: 'block', margin: '10px 0' }}>{o.squad_no === 3 ? '세 번' : '두 번'} 출전할 사람{extra.length > 1 ? ` ${n + 1}` : ''}
+          <select value={o.student_id} disabled={o.squad_no === 2 && extra.some((y) => y.squad_no === 3 && y.student_id === o.student_id)} onChange={(e) => { const id = Number(e.target.value); setDraft((d) => d.map((x) => (x.squad_no === o.squad_no && x.student_id === o.student_id ? { ...x, student_id: id } : x))); }}>
+            {members.map((x) => {
+              const used = x.student_id !== o.student_id && extra.some((y) => y.squad_no === o.squad_no && y.student_id === x.student_id);
+              const early = o.squad_no === 3 && !extra.some((y) => y.squad_no === 2 && y.student_id === x.student_id);   // 세 번째는 두 번 나가는 사람만
+              return <option key={x.student_id} value={x.student_id} disabled={x.usable < MULTI_MIN || used || early}>{x.name}{x.usable < MULTI_MIN ? ` (편린 ${x.usable}명 · ${MULTI_MIN}명 필요)` : used ? ` (이미 ${o.squad_no === 3 ? '세' : '두'} 번 출전)` : early ? ' (두 번 출전하는 사람만)' : ''}</option>;
+            })}
           </select>
         </label>
       ))}

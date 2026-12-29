@@ -5,7 +5,9 @@ export interface PvpSlot { slot: number; character_id: number }
 export interface PvpOrderItem { student_id: number; squad_no: number }
 export interface PvpGuild { id: number; name: string; logo_url: string | null }
 export type PvpPhase = 'WAIT' | 'OPEN' | 'LOCKED' | 'DONE';
-export interface PvpDay { id: number; day_no: number; label: string; phase: PvpPhase; due_at: string | null }
+export interface PvpDay { id: number; day_no: number; label: string; phase: PvpPhase; due_at: string | null;
+  /** 같은 값이면 같은 하루의 라운드 */
+  grp?: number }
 export interface PvpMember {
   student_id: number; name: string; owned: number; usable: number; completed: number; value: number; present: boolean; rnk: number;
   /** 교사 화면만 */
@@ -59,7 +61,7 @@ export interface PvpBoutResult {
   units: { id: number; team: 0 | 1; dead: boolean }[]; stats: PvpUnitStat[];
 }
 export interface PvpReport { id: number; win: 0 | 1; result: PvpBoutResult }
-export interface PvpDayInput { label: string; due_at: string | null; pairs: [number, number][] }
+export interface PvpDayInput { label: string; due_at: string | null; pairs: [number, number][]; grp?: number }
 export type PvpAction = 'OPEN' | 'DUE' | 'ABSENT' | 'BOUTS' | 'LOCK' | 'REOPEN' | 'START' | 'REVEAL' | 'DAY_DONE' | 'PUBLISH' | 'FINISH' | 'DELETE';
 
 /** 서버에 PVP 기능(SQL)이 아직 없을 때 */
