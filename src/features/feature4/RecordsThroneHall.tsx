@@ -50,9 +50,14 @@ export function RecordsThroneHall({ entries }: { entries: HallOfGloryEntry[] }) 
           <WingHeading
             eyebrow="THE HIGH THRONE"
             title="가장 높은 숫자에 허락된 자리"
-            description="B.R.A.N.D 가치가 도달한 가장 높은 정점. 더 높은 기록이 탄생하는 순간 왕좌의 이름도 바뀝니다."
+            description="B.R.A.N.D 가치가 도달한 가장 높은 정점. 더 높은 기록이 탄생하는 순간 왕좌의 이름도 바뀝니다. 1위의 왕좌와 그 뒤를 잇는 네 이름을 함께 보존합니다."
           />
           {bvRows[0] && <AbsoluteThrone entry={bvRows[0]} />}
+          {bvRows.length > 1 && (
+            <div className="mx-auto grid max-w-4xl gap-4 md:grid-cols-2">
+              {bvRows.slice(1).map((entry) => <ThroneSuccessorPlaque key={entry.id} entry={entry} />)}
+            </div>
+          )}
 
           <Divider />
 
@@ -179,6 +184,26 @@ function AbsoluteThrone({ entry }: { entry: HallOfGloryEntry }) {
               <RecordStatusBadge live={entry.source_kind === 'PRODUCTION_DERIVED'} />
             </div>
           </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function ThroneSuccessorPlaque({ entry }: { entry: HallOfGloryEntry }) {
+  return (
+    <article className="rounded-[22px] border border-yellow-100/20 bg-[linear-gradient(145deg,rgba(44,38,54,0.72),rgba(15,12,22,0.96))] px-4 py-4 shadow-[inset_0_0_22px_rgba(255,240,198,0.015)] sm:px-5">
+      <div className="flex items-center gap-4">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-yellow-100/25 bg-black/20 font-display text-lg text-yellow-100">
+          {entry.rank_position}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="font-display text-xl text-yellow-50 sm:text-2xl [word-break:keep-all]">{entry.subject_display_name}</div>
+          {entry.period_label && <div className="mt-1 text-xs font-bold text-violet-50/70">{entry.period_label}</div>}
+        </div>
+        <div className="shrink-0 text-right">
+          <div className="font-display text-xl text-yellow-100 sm:text-2xl">{formatNumber(entry.value_primary ?? 0)}</div>
+          <div className="text-[9px] font-black tracking-[0.14em] text-yellow-100/65">BV</div>
         </div>
       </div>
     </article>
