@@ -1,6 +1,8 @@
 // PVP_LEAGUE_V2_20261227 — 학생 PVP 화면 (/pvp): 편성 · 출전 순서(대표) · 대진과 결과 · 규칙
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { pvpPickRpc, type PvpPickState } from '@/lib/rpc/pvp_pick_rpc';
+import { PickTab, todayPicks } from './PvpPickTab';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase/client';
 import { pvpRpc, type PvpMatchup, type PvpOrderItem, type PvpState } from '@/lib/rpc/pvp_rpc';
@@ -9,8 +11,8 @@ import { BoutRow, Logo, Score, Standings, useCharacters } from './PvpParts';
 import { RulesTab } from './PvpRules';
 import { isClosed, myGames, SquadTab, Todo } from './PvpSquadTab';
 
-type Tab = 'squad' | 'order' | 'result' | 'rules';
-const TABS: [Tab, string][] = [['squad', '편성'], ['order', '출전 순서'], ['result', '대진과 결과'], ['rules', '규칙']];
+type Tab = 'squad' | 'order' | 'pick' | 'result' | 'rules';
+const TABS: [Tab, string][] = [['squad', '편성'], ['order', '출전 순서'], ['pick', '승부 예측'], ['result', '대진과 결과'], ['rules', '규칙']];
 
 export default function PvpPage() {
   const navigate = useNavigate();
@@ -19,10 +21,18 @@ export default function PvpPage() {
   const key = useMemo(() => ['pvp-state', as], [as]);
   const query = useQuery<PvpState | null>({ queryKey: key, queryFn: () => pvpRpc.state(supabase, as), refetchInterval: 15_000, refetchOnWindowFocus: true, retry: 1 });
   const chars = useCharacters();
-  const state = query.data ?? null;
+  const raw = query.data ?? null;
+  // 승부 예측(PVP_PICKS_V1_20261230). 불러오지 못하면 예측 탭만 숨긴다
+  const pickKey = useMemo(() => ['pvp-picks', as], [as]);
+  const picks = useQuery<PvpPickState | null>({ queryKey: pickKey, queryFn: () => pvpPickRpc.state(supabase, as), enabled: Boolean(raw), refetchInterval: 10_000, refetchOnWindowFocus: true, retry: 1 }).data ?? null;
+  const canPick = Boolean(raw && picks?.enabled && picks.event_id === raw.event.id);
+  // 예측을 받는 대결은 출전 순서와 편성이 모두에게 공개된다
+  const state = useMemo(() => (raw && canPick && picks?.open ? { ...raw, matchups: raw.matchups.map((m) => (m.id === picks.open && m.list.every((b) => b.status === 'WAIT') ? { ...m, list: picks.lineup } : m)) } : raw), [raw, canPick, picks]);
+  const hits = picks?.matchups.filter((p) => p.hit).length ?? 0;
+  useEffect(() => { if (hits > 0) void queryClient.invalidateQueries({ queryKey: ['inventory-my-bag'] }); }, [hits, queryClient]);
   const day = state?.days.find((d) => d.id === state.day_id) ?? null;
   const [tabPick, setTab] = useState<Tab | null>(null);
-  const tab: Tab = tabPick && (state?.me || tabPick === 'result' || tabPick === 'rules') ? tabPick : day && state?.me && day.phase === 'OPEN' ? 'squad' : 'result';
+  const tab: Tab = tabPick && (state?.me || tabPick === 'result' || tabPick === 'rules') ? tabPick : day && state?.me && day.phase === 'OPEN' ? 'squad' : state?.me && canPick && picks && todayPicks(state, picks).some((x) => x.p?.mine || x.m.id === picks.open) ? 'pick' : 'result';
   const plays = Boolean(state?.me && day && myGames(state, day.id).length > 0);   // 이번 라운드에 우리 길드 경기가 있는지
   const go = (t: Tab) => { setTab(t); setMsg(null); };
   const [busy, setBusy] = useState(false);
@@ -40,6 +50,18 @@ export default function PvpPage() {
     } catch (e) { setMsg({ text: e instanceof Error ? e.message : '처리하지 못했어요.', bad: true }); return false; } finally { setBusy(false); }
   };
 
+  const runPick = async (id: number, pick: 'A' | 'B' | 'D') => {
+    if (busy) return false;
+    setBusy(true); setMsg(null);
+    try {
+      const next = await pvpPickRpc.submit(supabase, id, pick, as);
+      await queryClient.cancelQueries({ queryKey: pickKey });
+      queryClient.setQueryData(pickKey, next);
+      setMsg({ text: '예측권을 썼어요. 첫 경기가 시작되기 전까지는 바꿀 수 있어요.' });
+      return true;
+    } catch (e) { setMsg({ text: e instanceof Error ? e.message : '예측을 내지 못했어요.', bad: true }); void queryClient.invalidateQueries({ queryKey: pickKey }); return false; } finally { setBusy(false); }
+  };
+
   if (!state) {
     return (
       <div className="pvp"><div className="pvp-w">
@@ -54,7 +76,7 @@ export default function PvpPage() {
         <button type="button" onClick={() => navigate('/raid')}>← 레이드 관문</button>
         <div><h1>{state.event.title}</h1>{state.event.audience === 'TEST' && <p className="note wait">테스트 대회 · 학생에게는 보이지 않아요</p>}</div>
         <div className="seg" style={{ flex: 'none' }}>
-          {TABS.filter(([k]) => state.me || k === 'result' || k === 'rules').map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => go(k)}>{l}</button>)}
+          {TABS.filter(([k]) => (k !== 'pick' || canPick) && (state.me || k === 'result' || k === 'rules')).map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => go(k)}>{l}{k === 'pick' && picks?.open && !picks.matchups.find((p) => p.id === picks.open)?.mine ? <em className="pk-n">받는 중</em> : null}</button>)}
         </div>
       </header>
       {state.can_pick && (
@@ -72,8 +94,9 @@ export default function PvpPage() {
         onSquad={(no, slots) => run(() => pvpRpc.submitSquad(supabase, day.id, no, slots, as), `스쿼드 ${no} 편성을 제출했어요. 마감 전까지는 다시 고칠 수 있어요.`)} />}
       {tab === 'order' && state.me && day && plays && <OrderTab state={state} dayId={day.id} busy={busy}
         onOrder={(m, order) => run(() => pvpRpc.submitOrder(supabase, m, order, as), order ? '출전 순서를 제출했어요.' : '순서를 고친 뒤 다시 제출해 주세요.')} />}
+      {tab === 'pick' && canPick && picks && <PickTab state={state} picks={picks} chars={chars} busy={busy} onPick={runPick} />}
       {tab === 'result' && <ResultTab state={state} chars={chars} />}
-      {tab === 'rules' && <RulesTab />}
+      {tab === 'rules' && <RulesTab picks={canPick} />}
     </div></div>
   );
 }

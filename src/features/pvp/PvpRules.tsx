@@ -5,7 +5,7 @@ import { ElementIcon } from './PvpSquadTab';
 
 const El = ({ e }: { e: PvpElement }) => <span className="re"><ElementIcon e={e} />{SQUAD_ELEMENT_LABELS[e]}</span>;
 
-export function RulesTab() {
+export function RulesTab({ picks }: { picks: boolean }) {
   return (
     <div className="ru2">
       <section className="wide big">
@@ -83,11 +83,23 @@ export function RulesTab() {
           <li>편린 하나는 하루에, <b>한 상대와 싸우는 횟수만큼</b> 쓸 수 있어요. 한 번 나가면 1번, 두 번 나가면 2번, 세 번 나가면 3번이에요.</li>
           <li>쓸 수 있는 편린이 5명보다 적으면 <b>모자란 만큼만</b> 이미 쓴 편린을 다시 써요.</li>
           <li><b>똑같은 5명</b>으로는 하루에 한 번만 나갈 수 있어요.</li>
-          <li>상대 편성은 <b>경기가 시작될 때</b> 공개돼요.</li>
+          <li>출전 순서와 편성은 <b>그 대결의 차례가 되면</b> 모두에게 공개돼요. 그때는 더 고칠 수 없어요.</li>
           <li>출전 순서는 길드원이 함께 정하고 <b>대표가 제출</b>해요. 내지 않으면 자동으로 정해져요.</li>
           <li>두 번 이상 나가려면 <b>편린 6명</b>이 필요해요.</li>
         </ul>
       </section>
+
+      {picks && (
+        <section>
+          <h2>승부 예측</h2>
+          <ul>
+            <li>대결마다 <b>무료 예측권 1장</b>을 쓸 수 있어요.</li>
+            <li>공개된 편성을 보고 <b>승리, 무승부, 패배</b>를 맞혀요. 첫 경기가 시작되면 마감돼요.</li>
+            <li>맞히면 <b>무료 간식 교환권 1장</b>을 받아요. 빗나가면 예측권만 사라져요.</li>
+            <li>우리 길드가 <b>지는 쪽</b>에는 걸 수 없어요.</li>
+          </ul>
+        </section>
+      )}
 
       <section>
         <h2>부전패</h2>

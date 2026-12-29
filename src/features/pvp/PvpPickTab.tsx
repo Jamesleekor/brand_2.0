@@ -1,0 +1,93 @@
+// PVP_PICKS_V1_20261230 — 학생 승부 예측 탭: 공개된 편성을 보고 대결마다 무료 예측권 1장을 쓴다
+import { useEffect, useState } from 'react';
+import type { PvpGuild, PvpMatchup, PvpState } from '@/lib/rpc/pvp_rpc';
+import type { PvpPick, PvpPickMatchup, PvpPickState } from '@/lib/rpc/pvp_pick_rpc';
+import { dayGroup } from './pvpModel';
+import { BoutRow, Logo, Score, type useCharacters } from './PvpParts';
+
+export const pickLabel = (p: PvpPick, a: PvpGuild | undefined, b: PvpGuild | undefined) => (p === 'D' ? '무승부' : `${(p === 'A' ? a : b)?.name} 승리`);
+
+/** 오늘 대결 수만큼 예측권이 있다. 예측 없이 끝난 대결(예측이 생기기 전)은 세지 않는다 */
+export function todayPicks(state: PvpState, picks: PvpPickState) {
+  const day = state.days.find((d) => d.id === state.day_id);
+  const info = new Map(picks.matchups.map((p) => [p.id, p]));
+  const today = new Set(state.days.filter((d) => day && dayGroup(d) === dayGroup(day)).map((d) => d.id));
+  return state.matchups.filter((m) => today.has(m.day_id)).map((m) => ({ m, p: info.get(m.id) ?? null })).filter((x) => !(x.p && x.p.result && x.p.count === 0));
+}
+
+export function PickTab({ state, picks, chars, busy, onPick }: {
+  state: PvpState; picks: PvpPickState; chars: ReturnType<typeof useCharacters>; busy: boolean; onPick: (matchupId: number, pick: PvpPick) => Promise<boolean>;
+}) {
+  const list = todayPicks(state, picks);
+  const guild = (id: number) => state.guilds.find((g) => g.id === id);
+  const open = list.find((x) => x.m.id === picks.open);
+  // 내 예측권: 이미 끝났거나 시작한 대결에서 쓰지 못한 것은 사라진다
+  const used = list.filter((x) => x.p?.mine).length;
+  const missed = list.filter((x) => x.p && !x.p.mine && x.m.id !== picks.open && x.p.votes && x.m.list.some((b) => b.status !== 'WAIT')).length;
+  return (
+    <>
+      <div className="pk-h">
+        <p><b>무료 예측권</b><span className="pk-t" role="img" aria-label={`${list.length}장 가운데 ${list.length - used - missed}장 남음`}>{list.map((x, i) => <i key={x.m.id} className={i < used + missed ? 'off' : ''} />)}</span><strong>{list.length - used - missed}장 남음</strong></p>
+        <p className="note">대결마다 1장씩 쓸 수 있어요. 맞히면 <b>무료 간식 교환권 1장</b>이 인벤토리에 들어와요. 교환권은 영화 감상 시간 직전에 간식으로 바꿔요.</p>
+      </div>
+      {open && open.p
+        ? <OpenCard key={open.m.id} state={state} m={open.m} p={open.p} picks={picks} chars={chars} busy={busy} onPick={onPick} />
+        : <p className="pk-w">{list.some((x) => x.m.list.some((b) => b.status === 'LIVE' || b.status === 'DONE') && !x.p?.result) ? '대결이 진행 중이에요. 끝나면 다음 대결의 예측이 열려요.' : list.some((x) => !x.p?.result) ? '편성이 마감되면 첫 대결의 출전 순서와 편성이 공개되고, 그때 예측할 수 있어요.' : list.length ? '오늘 예측이 모두 끝났어요.' : '아직 예측할 대결이 없어요.'}</p>}
+      {list.length > 0 && <><h3 style={{ marginTop: 24 }}>오늘의 대결</h3>
+        <ul className="pk-l">{list.map(({ m, p }) => {
+          const a = guild(m.a); const b = guild(m.b);
+          return (
+            <li key={m.id} className={p?.hit ? 'hit' : ''}>
+              <div className="pk-g"><span><Logo guild={a} />{a?.name}</span>{p?.result ? <Score m={m} /> : <span className="vs">vs</span>}<span>{b?.name} <Logo guild={b} /></span></div>
+              <div className="pk-r">
+                {p?.hit ? <b>맞혔어요! 간식 교환권 1장</b> : p?.hit === false ? <b>아쉽게 빗나갔어요</b> : p?.mine ? <b>{pickLabel(p.mine, a, b)}에 사용</b> : p && m.id !== picks.open && p.votes && m.list.some((x) => x.status !== 'WAIT') ? <span>예측하지 않음</span> : m.id === picks.open ? <span className="wait">예측 받는 중</span> : <span>차례를 기다리는 중</span>}
+                {p?.mine && p.hit !== null && <span>내 예측 {pickLabel(p.mine, a, b)}</span>}
+                {p?.votes && p.count > 0 && <Votes p={p} a={a} b={b} />}
+                {p?.result && p.count > 0 && <span>맞힌 사람 {p.hits.length}명{p.hits.length > 0 && <> · {p.hits.join(', ')}</>}</span>}
+              </div>
+            </li>
+          );
+        })}</ul></>}
+    </>
+  );
+}
+
+export function Votes({ p, a, b }: { p: PvpPickMatchup; a: PvpGuild | undefined; b: PvpGuild | undefined }) {
+  const v = p.votes!;
+  return (
+    <div className="pk-v" role="img" aria-label={`${a?.name} 승리 ${v.A}명, 무승부 ${v.D}명, ${b?.name} 승리 ${v.B}명`}>
+      {v.A > 0 && <i className="a" style={{ flex: v.A }}>{v.A}명</i>}{v.D > 0 && <i className="d" style={{ flex: v.D }}>무 {v.D}명</i>}{v.B > 0 && <i className="b" style={{ flex: v.B }}>{v.B}명</i>}
+    </div>
+  );
+}
+
+function OpenCard({ state, m, p, picks, chars, busy, onPick }: {
+  state: PvpState; m: PvpMatchup; p: PvpPickMatchup; picks: PvpPickState; chars: ReturnType<typeof useCharacters>; busy: boolean; onPick: (matchupId: number, pick: PvpPick) => Promise<boolean>;
+}) {
+  const [sel, setSel] = useState<PvpPick | null>(p.mine);
+  useEffect(() => { if (p.mine) setSel(p.mine); }, [p.mine]);
+  const a = state.guilds.find((g) => g.id === m.a); const b = state.guilds.find((g) => g.id === m.b);
+  const mine = state.me?.guild_id;
+  const shown: PvpMatchup = { ...m, list: picks.lineup };
+  const button = (k: PvpPick, no: string | null) => (
+    <button type="button" className={`k${k}`} aria-pressed={sel === k} disabled={busy || no !== null} onClick={() => setSel(k)}>
+      <b>{k === 'D' ? '무승부' : (k === 'A' ? a : b)?.name}</b><span>{no ?? (k === 'D' ? '두 길드가 비김' : '승리')}</span>
+    </button>
+  );
+  return (
+    <section className="pk-o">
+      <h2><Logo guild={a} />{a?.name}<span className="vs">vs</span>{b?.name} <Logo guild={b} /></h2>
+      <p className="note" style={{ textAlign: 'center' }}>아래 편성을 비교하고 대결 결과를 골라요. {picks.lineup.length}경기 가운데 더 많이 이긴 길드가 승리해요.</p>
+      <div className="pk-b">
+        {button('A', mine === m.b ? '우리 길드가 지는 쪽에는 걸 수 없어요' : null)}
+        {button('D', p.draw_ok ? null : `${picks.lineup.length}경기라 무승부가 없어요`)}
+        {button('B', mine === m.a ? '우리 길드가 지는 쪽에는 걸 수 없어요' : null)}
+      </div>
+      <div className="pk-s">
+        <button type="button" className="pr" disabled={busy || !state.me || !sel || sel === p.mine} onClick={() => { if (sel) void onPick(m.id, sel); }}>{p.mine ? (sel === p.mine ? `${pickLabel(p.mine, a, b)}에 사용했어요` : `${pickLabel(sel ?? p.mine, a, b)}(으)로 바꾸기`) : sel ? `${pickLabel(sel, a, b)}에 예측권 쓰기` : '결과를 골라 주세요'}</button>
+        <p className="note">첫 경기가 시작되면 마감돼요. 그전까지는 바꿀 수 있어요. 지금까지 {p.count}명 참여</p>
+      </div>
+      {picks.lineup.map((x) => <BoutRow key={x.id} m={shown} b={x} guilds={state.guilds} chars={chars} meId={state.me?.id} open={false} onOpen={() => undefined} />)}
+    </section>
+  );
+}

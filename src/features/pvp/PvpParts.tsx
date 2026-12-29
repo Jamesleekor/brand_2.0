@@ -52,13 +52,13 @@ export function BoutRow({ m, b, guilds, chars, meId, open, onOpen }: { m: PvpMat
   return (
     <>
       <div className={`mt${b.status === 'LIVE' ? ' now' : mine ? ' me' : ''}`}>
-        <Fighter f={b.a} chars={chars} hidden="경기가 시작되면 공개" />
+        <Fighter f={b.a} chars={chars} hidden="차례가 되면 공개" />
         <div className="ct">
           <small>{boutNames(m.list.length)[b.no - 1]}{mine ? ' · 내 경기' : ''}</small>
           {b.status === 'DONE' && winner ? <span className={b.win ? 't1' : 't0'}>{winner.name} {b.forfeit ? '부전승' : '승'}</span> : b.status === 'DONE' ? <span>승자 없음</span> : b.status === 'LIVE' ? <span className="wait">대결 중</span> : <span>대기</span>}
           {b.status === 'DONE' && !b.forfeit && <button type="button" aria-expanded={open} onClick={onOpen}>{open ? '기록 닫기' : '전투 기록 보기'}</button>}
         </div>
-        <Fighter f={b.b} right chars={chars} hidden="경기가 시작되면 공개" />
+        <Fighter f={b.b} right chars={chars} hidden="차례가 되면 공개" />
       </div>
       {open && b.status === 'DONE' && !b.forfeit && <Report m={m} b={b} guilds={guilds} chars={chars} />}
     </>

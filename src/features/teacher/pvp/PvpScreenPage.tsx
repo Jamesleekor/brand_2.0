@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { PvpBout, PvpMatchup } from '@/lib/rpc/pvp_rpc';
 import { boutNames, leftMinutes, nextRound, pvpBase, scoreOf, teamOf } from '@/features/pvp/pvpModel';
-import { Logo, Score, Standings } from '@/features/pvp/PvpParts';
+import { Logo, Score, Standings, useCharacters } from '@/features/pvp/PvpParts';
+import { PickBoard, PickHits, usePicks, waitsForPicks } from './PvpPickPanel';
 import { useRemoteScreen, type RemoteCommand } from './pvpRemote';
 import { usePvpTeacher } from './usePvpTeacher';
 
@@ -36,6 +37,20 @@ export default function PvpScreenPage() {
   const live = all.find((x) => x.b.status === 'LIVE') ?? null;
   const next = all.find((x) => x.b.status === 'WAIT') ?? null;
   const guild = (id: number) => state?.guilds.find((g) => g.id === id);
+
+  // 승부 예측(PVP_PICKS_V1_20261230): 대결의 첫 경기 전에는 편성을 공개하고, 대결이 끝나면 적중자를 보여 준다
+  const { picks } = usePicks(state);
+  const chars = useCharacters();
+  const picking = !live && day?.phase === 'LOCKED' && waitsForPicks(picks, next?.m);
+  const [hitsOf, setHitsOf] = useState<number | null>(null);
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    if (playing !== null) { last.current = playing; setHitsOf(null); return; }
+    const x = all.find((y) => y.b.id === last.current); last.current = null;
+    if (x && x.m.list.every((b) => b.status === 'DONE') && picks?.matchups.find((p) => p.id === x.m.id)?.count) setHitsOf(x.m.id);
+  }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (hitsOf === null) return undefined; const t = window.setTimeout(() => setHitsOf(null), 15_000); return () => window.clearTimeout(t); }, [hitsOf]);
+  const hitsM = state?.matchups.find((m) => m.id === hitsOf);
 
   const latest = useRef({ control, all });
   latest.current = { control, all };
@@ -114,7 +129,7 @@ export default function PvpScreenPage() {
     if (bye) { window.clearTimeout(byeTimer.current); played.current = true; setPlaying(null); return; }
     if (now.b.status === 'DONE') { send({ pvpDo: 'stop' }); played.current = true; setPlaying(null); } else send({ pvpDo: 'skip' });
   };
-  const startNext = () => { setCount(null); if (live) play(live.m, live.b); else if (next?.b.ready) void control('START', next.b.id).then((ok) => { if (!ok) setAuto(false); }); };
+  const startNext = () => { setCount(null); setHitsOf(null); if (live) play(live.m, live.b); else if (next?.b.ready) void control('START', next.b.id).then((ok) => { if (!ok) setAuto(false); }); };
   const act: Record<RemoteCommand, () => void> = {
     START: () => { if (playing === null) startNext(); },
     PAUSE: () => { if (playing !== null && !bye) send({ pvpDo: 'pause' }); },
@@ -145,7 +160,7 @@ export default function PvpScreenPage() {
   // 연속 중계: 한 경기가 끝나면 잠시 대진표를 보여 준 뒤 다음 경기를 시작한다. 대진이 바뀔 때는 조금 더 쉰다
   const go = useRef(startNext);
   go.current = startNext;
-  const canGo = auto && ready && sound && playing === null && !live && Boolean(next?.b.ready) && played.current;
+  const canGo = auto && ready && sound && playing === null && !live && !picking && hitsOf === null && Boolean(next?.b.ready) && played.current;
   useEffect(() => {
     if (!canGo) { setCount(null); return undefined; }
     let n = next?.b.no === 1 ? 12 : 6;
@@ -168,7 +183,9 @@ export default function PvpScreenPage() {
           {bye.b.status === 'DONE' && <div className="byes"><Score m={bye.m} />{bye.b.no === bye.m.list.length && <p>{(() => { const v = scoreOf(bye.m); return v[0] === v[1] ? '최종 결과 무승부' : `${guild(v[0] > v[1] ? bye.m.a : bye.m.b)?.name} 최종 승리`; })()}</p>}</div>}
         </div>
       )}
-      {playing === null && state && day && (
+      {playing === null && hitsM && <PickHits m={hitsM} p={picks?.matchups.find((p) => p.id === hitsM.id)} guild={guild} real={state?.event.audience === 'ALL'} />}
+      {playing === null && !hitsM && picking && picks && next && day && <PickBoard m={next.m} picks={picks} guild={guild} chars={chars} label={`${day.label} · ${next.m.seq}번째 대결`} />}
+      {playing === null && !hitsM && !picking && state && day && (
         <div className="idle">
           <h1>{state.event.title}</h1>
           <div className="cols">
@@ -206,7 +223,8 @@ export default function PvpScreenPage() {
           {playing === null ? (
             <>
               {live && <button type="button" className="pr" onClick={startNext}>{boutNames(live.m.list.length)[live.b.no - 1]}전 이어서 중계</button>}
-              {!live && next && <button type="button" className="pr" disabled={busy || !next.b.ready} onClick={startNext}>{next.b.ready ? `${boutNames(next.m.list.length)[next.b.no - 1]}전 시작` : `전투 계산 중 (${waiting}판)`}</button>}
+              {!live && next && <button type="button" className="pr" disabled={busy || !next.b.ready} onClick={startNext}>{next.b.ready ? `${picking ? '예측 마감하고 ' : ''}${boutNames(next.m.list.length)[next.b.no - 1]}전 시작` : `전투 계산 중 (${waiting}판)`}</button>}
+              {hitsM && <button type="button" onClick={() => setHitsOf(null)}>적중자 닫기</button>}
               {!live && dayDone && day?.phase === 'LOCKED' && <button type="button" disabled={busy} onClick={() => void control('DAY_DONE', day.id)}>{day.label} 마치{state && nextRound(state.days, day) ? '고 다음 편성 받기' : '기'}</button>}
             </>
           ) : (

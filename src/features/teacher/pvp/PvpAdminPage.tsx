@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { PvpBout, PvpDayInput, PvpGuild, PvpMatchup, PvpMember, PvpOrderItem, PvpTeacherState } from '@/lib/rpc/pvp_rpc';
 import { boutNames, dueText, isDone, leaguePairs, leftMinutes, MULTI_MIN, nextRound, scoreOf, splitRounds } from '@/features/pvp/pvpModel';
 import { Board, BoutRow, Logo, Score, Standings, useCharacters } from '@/features/pvp/PvpParts';
+import { PickPanel } from './PvpPickPanel';
 import { fillSquads } from './pvpRehearsal';
 import { useRemotePanel } from './pvpRemote';
 import { usePvpTeacher } from './usePvpTeacher';
@@ -144,6 +145,7 @@ function Manage({ state, pvp, onGone }: { state: PvpTeacherState; pvp: ReturnTyp
       </div>
       {state.event.audience === 'ALL' && state.events.some((e) => e.audience === 'TEST' && e.status === 'LIVE') && <p className="msg er">테스트 대회가 아직 남아 있습니다. 테스트 계정에는 그 대회가 먼저 보입니다. 위에서 골라 지워 주세요.</p>}
       {day.phase === 'LOCKED' && state.event.status === 'LIVE' && all.length > 0 && <Remote eventId={state.event.id} all={list.flatMap((m) => m.list.map((b) => ({ m, b })))} busy={busy} control={control} guild={guild} />}
+      <PickPanel state={state} guild={guild} />
       <div className="seg" style={{ margin: '14px 0' }}>{state.days.map((d) => <button key={d.id} type="button" aria-pressed={d.id === day.id} onClick={() => { setDayPick(d.id); setMPick(null); }}>{d.label}{d.phase === 'DONE' ? ' · 끝' : ''}</button>)}</div>
       <ol className="stp">{['준비', '편성 받기', '경기 진행', '결과'].map((t, i) => <li key={t} className={i < step ? 'dn' : i === step ? 'on' : ''}>{i + 1}. {t}</li>)}</ol>
       <div className="t2">
@@ -152,7 +154,7 @@ function Manage({ state, pvp, onGone }: { state: PvpTeacherState; pvp: ReturnTyp
             <div className="fd">
               {day.phase === 'WAIT' && <button type="button" className="pr" style={{ width: '100%' }} disabled={busy} onClick={() => void control('OPEN', day.id)}>편성 받기 시작</button>}
               {day.phase === 'OPEN' && <button type="button" className="pr" style={{ width: '100%' }} disabled={busy} onClick={() => ask(late.length || noOrder ? `${late.length ? `편성을 내지 않은 ${late.length}개(${late.map((x) => x.m.name + (x.no > 1 ? ` 스쿼드 ${x.no}` : '')).join(', ')})는 부전패가 됩니다.\n` : ''}${noOrder ? `내지 않은 출전 순서 ${noOrder}개는 기본 순서로 정합니다.\n` : ''}마감할까요? 첫 경기를 시작하기 전까지는 다시 열 수 있습니다.` : '편성을 마감하고 전투를 계산할까요? 첫 경기를 시작하기 전까지는 다시 열 수 있습니다.', () => void control('LOCK', day.id))}>편성 마감하고 전투 계산</button>}
-              {day.phase === 'LOCKED' && all.every((b) => b.status === 'WAIT') && <button type="button" style={{ width: '100%' }} disabled={busy} onClick={() => ask('마감을 취소하고 편성을 다시 받을까요? 이미 낸 편성은 그대로 남습니다.', () => void control('REOPEN', day.id))}>다시 열어 편성 더 받기</button>}
+              {day.phase === 'LOCKED' && all.every((b) => b.status === 'WAIT') && <button type="button" style={{ width: '100%' }} disabled={busy} onClick={() => ask('마감을 취소하고 편성을 다시 받을까요? 이미 낸 편성은 그대로 남고, 받아 둔 승부 예측은 지워집니다.', () => void control('REOPEN', day.id))}>다시 열어 편성 더 받기</button>}
               {day.phase === 'LOCKED' && <p className="note" style={{ marginTop: 6 }}>{all.every((b) => b.status === 'WAIT') ? `${all.some((b) => b.forfeit) ? `부전패가 있는 경기 ${all.filter((b) => b.forfeit).length}개. ` : ''}첫 경기를 시작하기 전까지 다시 열고 닫을 수 있습니다.` : '경기를 시작한 뒤에는 편성을 다시 받을 수 없습니다.'}</p>}
               {day.phase === 'LOCKED' && waiting > 0 && <p className="note wait" style={{ marginTop: 8 }}>전투 {waiting}판을 계산하는 중…</p>}
               {day.phase === 'LOCKED' && all.length > 0 && all.every((b) => b.status === 'DONE') && <button type="button" className="pr" style={{ width: '100%' }} disabled={busy} onClick={() => void control('DAY_DONE', day.id)}>{day.label} 마치{nextRound(state.days, day) ? '고 다음 라운드 편성 받기' : '기'}</button>}
