@@ -237,11 +237,11 @@ export default function TeacherArcadeLegacyPage({ selectedGameCode, activePanel 
     if (!verificationOverview) return;
     const reason = window.prompt(
       `${arcadeGameLabel(verificationOverview.game_code)} 인증을 강제로 종료하는 사유를 입력하세요.`,
-      '인증 미참여자 대기 없이 현재 동결 기록으로 마감',
+      '모든 학생 인증 종료',
     )?.trim() ?? '';
     if (reason.length < 2) return;
     if (!window.confirm(
-      `「${arcadeGameLabel(verificationOverview.game_code)}」 인증을 지금 강제 종료할까요?\n\n미인증 보상권 학생은 기록 동결 당시 점수를 공식 기록으로 채택합니다.\n이미 확정된 인증 결과는 그대로 유지합니다.\n진행 중인 인증 플레이가 있다면 즉시 기술 취소됩니다.\n이 게임은 마감 뒤 추가 인증·초기화·보정을 할 수 없습니다.`,
+      `「${arcadeGameLabel(verificationOverview.game_code)}」 인증을 지금 강제 종료할까요?\n\n지금까지의 공인도전 기록으로 판정합니다.\n· 일반 기록이 없거나, 일반 최고를 넘었거나, 80% 미만이면 → 공인도전 최고 기록\n· 일반 최고의 80% 이상이면 → 일반 최고 기록\n· 유효한 공인도전 기록이 없으면 → 0점 (공식 기록 없음)\n\n이미 확정된 인증 결과는 그대로 유지합니다.\n진행 중인 인증 플레이가 있다면 즉시 기술 취소됩니다.\n이 게임은 마감 뒤 추가 인증·초기화·보정을 할 수 없습니다.`,
     )) return;
 
     setVerificationActionId('force-close-game');

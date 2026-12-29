@@ -13,10 +13,10 @@ interface PeriodLike {
 
 const PLAN_LABEL: Record<ArcadeForceFinalizePlan, { label: string; tone: string }> = {
   FINALIZE_SUCCESS: { label: '인증 성공 반영 (동결 기록·인증 최고점 중 높은 점수)', tone: 'text-emerald-200' },
-  ADOPT_BEST_VERIFICATION: { label: '일반 기록 없음 → 유효 인증 최고점 채택', tone: 'text-emerald-200' },
+  ADOPT_BEST_VERIFICATION: { label: '일반 기록 없음 또는 80% 미만 → 공인도전 최고점 채택', tone: 'text-emerald-200' },
   ADOPT_FROZEN_RECORD: { label: '보상권 미완료 → 동결 기록 채택', tone: 'text-amber-100' },
   CLOSE_KEEP_FROZEN_RANK: { label: '보상권 밖 미완료 → 세션 종료 (순위는 동결 기록)', tone: 'text-sky-100' },
-  NO_RECORD: { label: '일반·인증 기록 모두 없음 → 공식 기록 없음', tone: 'text-rose-200' },
+  NO_RECORD: { label: '유효한 공인도전 기록 없음 → 0점 (공식 기록 없음)', tone: 'text-rose-200' },
 };
 
 const SOURCE_LABEL = { OFFICIAL: '공인 확정', VERIFIED_NOW: '인증 반영', FROZEN_RECORD: '동결 기록' } as const;
@@ -88,7 +88,7 @@ export function TeacherArcadeForceFinalizePanel({ periods, onDone }: { periods: 
         {!result.already_finalized && <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">
           <li>진행 중 인증 플레이 기술 취소(기회 미차감): <b>{result.cancelled_verification_runs ?? 0}건</b></li>
           <li>인증 성공 반영: <b>{(result.finalized_success_sessions ?? 0) + (result.adopted_best_verification ?? 0)}명</b></li>
-          <li>미완료 보상권 → 동결 기록 채택: <b>{result.adopted_provisional_results ?? 0}명</b></li>
+          <li>공인도전을 열지 않은 게임 → 동결 기록 채택: <b>{result.adopted_provisional_results ?? 0}명</b></li>
           <li>종료된 인증 세션: <b>{result.overridden_sessions ?? 0}개</b></li>
           <li>라카루카 미완주 도전 종료: <b>{result.cancelled_rakaruka_sessions ?? 0}명</b></li>
           <li>월간 스냅샷: <b>{result.snapshot_count ?? 0}개 게임</b> · Guild 2 반영 완료</li>
