@@ -1003,3 +1003,185 @@
 .finaleCompact { gap: 6px; }
 .finaleCompact .finaleEmblem { width: 76px; }
 .finaleCompact .finaleName { font-size: clamp(36px, 9vw, 64px); }
+
+/* =====================================================================
+   GM_NAME_LAST_20261230 — 이름은 맨 마지막에: 봉인 문양 + 쾅·쾅·쾅
+   ===================================================================== */
+.sealRow {
+  display: flex;
+  justify-content: center;
+  gap: .16em;
+  font-size: clamp(56px, 13.5vw, 164px);
+  line-height: 1.04;
+  height: 1.04em;
+  align-items: center;
+}
+.sealWrap { display: inline-grid; place-items: center; width: .86em; height: .86em; }
+.seal {
+  position: relative;
+  display: block;
+  width: .46em;
+  height: .46em;
+  transform: rotate(45deg);
+  border: max(1.5px, .022em) solid rgba(244, 212, 136, .9);
+  background: radial-gradient(circle, rgba(255, 241, 196, .5) 0%, rgba(143, 123, 255, .22) 45%, rgba(10, 8, 24, .85) 78%);
+  box-shadow: 0 0 .16em rgba(244, 212, 136, .55), inset 0 0 .12em rgba(255, 241, 196, .5);
+  animation: sealPulse 2.4s ease-in-out infinite;
+}
+.seal::after {
+  content: '';
+  position: absolute;
+  inset: 24%;
+  border: max(1px, .014em) solid rgba(255, 241, 196, .85);
+}
+@keyframes sealPulse { 0%, 100% { opacity: .72; } 50% { opacity: 1; } }
+.sealNote {
+  margin-top: clamp(8px, 1.6vh, 18px);
+  font-size: clamp(15px, 2vw, 24px);
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: #e9ecf1;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, .9);
+}
+.engravedSeal { color: var(--gold); transform-origin: center; padding: 0 .04em; }
+.finaleSeals {
+  display: flex;
+  justify-content: center;
+  gap: .1em;
+  height: 1.05em;
+  align-items: center;
+  background: none;
+  filter: none;
+}
+.afterName { visibility: hidden; opacity: 0; }
+.afterName[data-on='true'] { visibility: visible; opacity: 1; transition: opacity 1.4s ease .7s; }
+
+.reveal {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 50%, rgba(5, 4, 14, .86) 0%, rgba(3, 3, 10, .97) 70%);
+}
+.revealRays {
+  /* 회전·마스크 없이 한 번만 그리는 빛살 — 마지막 '쾅' 순간에 화면이 끊기지 않게 */
+  position: absolute;
+  inset: 0;
+  opacity: .01;
+  background:
+    radial-gradient(circle at 50% 52%, rgba(255, 226, 150, .3) 0%, rgba(120, 96, 50, .12) 22%, rgba(3, 3, 10, .55) 48%, rgba(3, 3, 10, .96) 78%),
+    repeating-conic-gradient(from 0deg at 50% 52%, rgba(255, 241, 196, .2) 0deg 2.5deg, transparent 2.5deg 15deg);
+  pointer-events: none;
+}
+.revealRays[data-on='true'] { opacity: 1; transition: opacity .12s linear; }
+.revealLead {
+  position: relative;
+  font-size: clamp(18px, 3vw, 44px);
+  font-weight: 900;
+  color: var(--gold);
+  text-shadow: 0 0 22px rgba(244, 212, 136, .55), 0 2px 12px #000;
+  word-break: keep-all;
+}
+.revealName {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin: clamp(10px, 3vh, 36px) 0 clamp(6px, 2vh, 24px);
+  font-size: min(calc(78vw / var(--n, 3)), 46vh);
+  font-weight: 900;
+  line-height: 1.12;
+}
+.revealCell { position: relative; display: inline-grid; place-items: center; width: 1.04em; height: 1.2em; }
+.revealSeal { animation: sealTremble .14s linear infinite, sealPulse 1.2s ease-in-out infinite; }
+@keyframes sealTremble {
+  0%, 100% { transform: rotate(45deg) translate(0, 0); }
+  30% { transform: rotate(45.8deg) translate(1.5px, -1px); }
+  70% { transform: rotate(44.2deg) translate(-1.5px, 1px); }
+}
+/* 아주 큰 글자에 그림자 필터를 걸면 '쾅' 순간에 화면이 끊긴다 → 필터 없이, 뒤에 후광만 깐다 */
+.revealName .nameChar {
+  animation: nameShine 3.6s ease-in-out var(--glow-delay, 1.2s) 2;
+  filter: none;
+}
+.revealName .slamDrop { position: relative; }
+.revealName .slamDrop::before {
+  content: '';
+  position: absolute;
+  inset: -12% -16%;
+  background: radial-gradient(ellipse at center, rgba(255, 226, 150, .5) 0%, rgba(244, 212, 136, .2) 42%, transparent 70%);
+  pointer-events: none;
+}
+/* 글자가 위에서 떨어져 0.15초 만에 박힌다 (박히는 순간 = 음원의 '쾅') */
+.slamDrop { display: inline-block; animation: slamDrop .5s linear both; will-change: transform; }
+@keyframes slamDrop {
+  0% { opacity: 0; transform: scale(3.8); animation-timing-function: cubic-bezier(.7, 0, 1, .7); }
+  8% { opacity: 1; }
+  30% { opacity: 1; transform: scale(.93); animation-timing-function: ease-out; }
+  52% { transform: scale(1.045); animation-timing-function: ease-in-out; }
+  100% { opacity: 1; transform: scale(1); }
+}
+.slamRing {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1em;
+  height: 1em;
+  margin: -.5em 0 0 -.5em;
+  border-radius: 50%;
+  border: .035em solid rgba(255, 244, 210, .95);
+  box-shadow: 0 0 .2em rgba(255, 226, 150, .9);
+  opacity: 0;
+  animation: slamRing .85s cubic-bezier(.1, .7, .3, 1) .15s forwards;
+  pointer-events: none;
+}
+@keyframes slamRing {
+  0% { opacity: 1; transform: scale(.35); }
+  100% { opacity: 0; transform: scale(3.4); }
+}
+.revealBrand {
+  position: relative;
+  min-height: 1.5em;
+  font-family: 'Pretendard Variable', 'Pretendard', sans-serif;
+  font-size: clamp(16px, 2.4vw, 34px);
+  font-weight: 800;
+  letter-spacing: .14em;
+  color: #e6e9ef;
+}
+.slamFlash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 248, 225, .75) 0%, rgba(255, 226, 150, .3) 40%, transparent 75%);
+  animation: slamFlash .42s ease-out both;
+}
+.slamFlashFinal { background: radial-gradient(circle at 50% 50%, #fff 0%, rgba(255, 241, 196, .85) 45%, rgba(244, 212, 136, .35) 100%); animation-duration: .8s; }
+@keyframes slamFlash { from { opacity: 1; } to { opacity: 0; } }
+
+.slamA, .slamB, .slamHard { box-shadow: 0 0 0 60px #03030a; } /* 흔들릴 때 가장자리로 뒤 화면이 비치지 않게 */
+.slamA { animation: slamShakeA .5s cubic-bezier(.2, .6, .3, 1) both; }
+.slamB { animation: slamShakeB .5s cubic-bezier(.2, .6, .3, 1) both; }
+.slamHard { animation: slamShakeHard .8s cubic-bezier(.2, .6, .3, 1) both; }
+@keyframes slamShakeA {
+  0% { transform: translate3d(0, 0, 0); } 12% { transform: translate3d(-8px, 14px, 0); } 28% { transform: translate3d(7px, -9px, 0); }
+  46% { transform: translate3d(-5px, 6px, 0); } 68% { transform: translate3d(3px, -3px, 0); } 100% { transform: translate3d(0, 0, 0); }
+}
+@keyframes slamShakeB {
+  0% { transform: translate3d(0, 0, 0); } 12% { transform: translate3d(9px, 16px, 0); } 28% { transform: translate3d(-8px, -10px, 0); }
+  46% { transform: translate3d(6px, 6px, 0); } 68% { transform: translate3d(-3px, -3px, 0); } 100% { transform: translate3d(0, 0, 0); }
+}
+@keyframes slamShakeHard {
+  0% { transform: translate3d(0, 0, 0); } 8% { transform: translate3d(-14px, 24px, 0); } 18% { transform: translate3d(13px, -17px, 0); }
+  30% { transform: translate3d(-11px, 12px, 0); } 44% { transform: translate3d(8px, -8px, 0); } 60% { transform: translate3d(-5px, 5px, 0); }
+  78% { transform: translate3d(3px, -2px, 0); } 100% { transform: translate3d(0, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seal, .revealSeal, .slamA, .slamB, .slamHard { animation: none; }
+  .slamRing, .slamFlash { display: none; }
+  .slamDrop { animation: none; }
+}

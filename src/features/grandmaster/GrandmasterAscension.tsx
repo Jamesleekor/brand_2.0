@@ -6,7 +6,8 @@
 // 모두 DB 데이터(GmAscensionPayload)로 채워진다.
 //
 //  문(목격하기) → ① 선대 계보의 별자리 → ② 세 개의 시련이 빈자리로 모임
-//  → 섬광 → ③ 전직(휘장 + 이름) → ④ 세계에 새겨지는 업적 → 피날레
+//  → 섬광 → ③ 전직(휘장, 이름은 봉인) → ④ 세계에 새겨지는 업적 → 피날레·찬가
+//  → ⑤ 이름 공개: 한 글자씩 쾅·쾅·쾅 (GM_NAME_LAST_20261230 — 이름은 맨 마지막에만 드러난다)
 //
 // perspective: 'witness' = 다른 학생 화면, 'self' = 주인공 본인 화면
 // =====================================================================
@@ -167,6 +168,29 @@ const hymnVoiceUrl = (lineIndex: number, ordinal: number, voice: GmAscensionVoic
   const root = voice === 'sage' ? HYMN_ROOT : `${HYMN_ROOT}${voice}/`;
   return all[lineIndex]?.includes('{N}') ? `${root}hymn-${no}-${ordinal}.mp3` : `${root}hymn-${no}.mp3`;
 };
+
+// =====================================================================
+// GM_NAME_LAST_20261230 — 이름은 찬가가 끝난 뒤 맨 마지막에 한 글자씩 박힌다
+//   name-reveal.mp3 (약 33초): 고조 → 쾅(5.00) 쾅(6.25) 쾅(7.50, 음악의 가장 큰 박) → 절정 → 여운
+//   그 전까지 화면에 나오는 이름(각인 업적 이름 속 이름 포함)은 모두 봉인(◆)으로 가린다
+// =====================================================================
+const REVEAL_URL = `${SOUND_ROOT}name-reveal.mp3`;
+const REVEAL_HITS = [5.0, 6.25, 7.5]; // 음원 속 '쾅'의 위치 (초)
+const REVEAL_DROP_S = 0.15; // 글자가 떨어지기 시작해 박히기까지
+const REVEAL_BRAND_S = 9.4; // 브랜드 이름
+const REVEAL_SETTLE_S = 13.4; // 큰 이름이 피날레 자리로 내려앉는 때
+const REVEAL_SKIP_FROM_S = 2.6; // 찬가를 건너뛴 경우 음원을 시작하는 위치
+const SEAL = '◆';
+/** 문장 속 학생 이름(성을 뺀 이름 포함)을 봉인 문양으로 바꾼다 */
+function sealName(text: string, fullName: string): string {
+  const chars = Array.from(fullName);
+  const given = chars.length >= 3 ? chars.slice(1).join('') : '';
+  let out = text.split(fullName).join(SEAL.repeat(chars.length));
+  if (given) out = out.split(given).join(SEAL.repeat(chars.length - 1));
+  return out;
+}
+/** 글자 i가 몇 번째 '쾅'에 박히는가 (세 글자면 하나씩, 길면 앞 글자들이 첫 쾅에 함께) */
+const hitIndexOf = (i: number, length: number) => Math.max(0, REVEAL_HITS.length - length + i);
 
 const TRIAL_STEP_MS = 1500;
 
@@ -359,9 +383,20 @@ function AscensionRun({
   const [awakened, setAwakened] = useState(0); // 새 자리를 바라보는 선대 수 (정적의 골짜기)
   const [threads, setThreads] = useState(0); // 이어진 선대의 빛 수 (계승)
   const [caption, setCaption] = useState<{ id: string; lines: string[] } | null>(null);
+  // GM_NAME_LAST_20261230 — 이름 공개
+  const [revealing, setRevealing] = useState(false); // 공개 장면이 화면에 떠 있는가
+  const [dropped, setDropped] = useState(0); // 떨어진 타격 수 (0~3)
+  const [slam, setSlam] = useState(0); // 화면을 흔드는 타격 (0 = 없음)
+  const [brandShown, setBrandShown] = useState(false);
+  const [named, setNamed] = useState(false); // 이름이 밝혀졌는가 → 그 전까지는 모두 봉인
+  const [canSkipHymn, setCanSkipHymn] = useState(false);
+  const revealStarted = useRef(false);
+  const revealAudioRef = useRef<HTMLAudioElement | null>(null);
+  const revealRaf = useRef(0);
   const timers = useRef<number[]>([]);
 
   const isSelf = perspective === 'self';
+  const selfHint = isSelf && named; // 이름이 밝혀지기 전에는 주인공 화면도 다른 학생과 같은 문구를 쓴다
   const name = payload.student_name;
   const ordinal = payload.ordinal;
   const lineage = useMemo(
@@ -386,9 +421,10 @@ function AscensionRun({
   const voice: GmAscensionVoice = isVoice(payload.voice) ? payload.voice : 'sage';
   const hymnSet = HYMN_SETS[voice];
   const emblemUrl = grandmasterIconForYear(year);
-  const achievementName = payload.inscription?.name?.replace(/[「」]/g, '').trim() || null;
-  const quote = payload.inscription?.origin_quote?.trim() || null;
-  const condition = payload.inscription?.condition?.trim() || null;
+  const veil = (text: string | null) => (text && !named ? sealName(text, name) : text);
+  const achievementName = veil(payload.inscription?.name?.replace(/[「」]/g, '').trim() || null);
+  const quote = veil(payload.inscription?.origin_quote?.trim() || null);
+  const condition = veil(payload.inscription?.condition?.trim() || null);
 
   // 휘장 이미지를 문 화면에서 미리 받아 둔다 (선대가 강림할 때 빈칸으로 보이지 않게)
   useEffect(() => {
@@ -445,6 +481,13 @@ function AscensionRun({
     [SFX_PEARL_URL, SFX_IMPACT_URL].forEach((url) => {
       try { const a = new Audio(); a.preload = 'auto'; a.src = url; } catch { /* noop */ }
     });
+    // 이름 공개 음원 미리 받아 두기 (GM_NAME_LAST_20261230)
+    try {
+      const a = new Audio();
+      a.preload = 'auto';
+      a.src = REVEAL_URL;
+      revealAudioRef.current = a;
+    } catch { /* noop */ }
     // 찬가 내레이션 미리 받아 두기
     [...hymnSet.left, ...hymnSet.right].forEach((_, i) => {
       const url = hymnVoiceUrl(i, ordinal, voice);
@@ -477,7 +520,7 @@ function AscensionRun({
       speechDone();
       if (voiceRef.current === audio) {
         voiceRef.current = null;
-        rampBgm(BGM_VOLUME, 1400);
+        if (!revealStarted.current) rampBgm(BGM_VOLUME, 1400); // 이름 공개가 시작됐으면 음악을 다시 올리지 않는다
       }
     };
     try {
@@ -510,6 +553,7 @@ function AscensionRun({
     try { window.localStorage.setItem(SOUND_PREF_KEY, next ? 'on' : 'off'); } catch { /* noop */ }
     if (bgmRef.current) bgmRef.current.muted = !next;
     if (voiceRef.current) voiceRef.current.muted = !next;
+    if (revealAudioRef.current) revealAudioRef.current.muted = !next;
     voiceCache.current.forEach((a) => { a.muted = !next; }); // 앞 줄의 잔향 꼬리까지 함께
   };
 
@@ -518,6 +562,8 @@ function AscensionRun({
     if (rampRef.current) window.clearInterval(rampRef.current);
     try { bgmRef.current?.pause(); } catch { /* noop */ }
     try { voiceRef.current?.pause(); } catch { /* noop */ }
+    window.cancelAnimationFrame(revealRaf.current);
+    try { revealAudioRef.current?.pause(); } catch { /* noop */ }
     voiceCache.current.forEach((a) => { try { a.pause(); a.src = ''; } catch { /* noop */ } });
   }, []);
 
@@ -642,7 +688,7 @@ function AscensionRun({
     add(CUE.flash + 0.64, () => setShake(false));
     add(CUE.crown, () => setPhase('crown'));
     add(CUE.inscription, () => setPhase('inscription'));
-    add(CUE.finale, () => { setPhase('finale'); setCanSkip(false); });
+    add(CUE.finale, () => { setPhase('finale'); setCanSkip(false); at(3000, () => setCanSkipHymn(true)); });
     return cues.sort((a, b) => a.t - b.t).map((c) => ({ ...c, done: false }));
   };
 
@@ -696,6 +742,61 @@ function AscensionRun({
     if (clock.mode === 'wall') { clock.wallOffset = CUE.finale; clock.wallStart = performance.now(); }
   };
 
+  // ---------------- 이름 공개 (GM_NAME_LAST_20261230) ----------------
+  // 찬가의 마지막 줄이 끝나면 시작. 공개 음원의 재생 위치를 시계로 쓰고, 재생이 안 되면 일반 시계로 이어 간다.
+  const beginReveal = (skipped = false) => {
+    if (revealStarted.current) return;
+    revealStarted.current = true;
+    setCanSkipHymn(false);
+    if (skipped) {
+      voiceRef.current = null;
+      voiceCache.current.forEach((a) => { try { a.pause(); } catch { /* noop */ } });
+    }
+    rampBgm(0, skipped ? 500 : 1800);
+    setRevealing(true);
+
+    const from = skipped ? REVEAL_SKIP_FROM_S : 0;
+    const audio = revealAudioRef.current;
+    const clock = { mode: 'wait' as 'wait' | 'audio' | 'wall', last: from, mark: performance.now() };
+    const toWall = () => { clock.mode = 'wall'; clock.mark = performance.now() - (clock.last - from) * 1000; };
+    if (audio) {
+      try {
+        audio.currentTime = from;
+        audio.volume = 1;
+        audio.muted = !soundOnRef.current;
+        void audio.play()
+          .then(() => { if (clock.mode === 'wait') { clock.mode = 'audio'; clock.mark = performance.now(); } else audio.pause(); })
+          .catch(() => { if (clock.mode === 'wait') toWall(); });
+      } catch { toWall(); }
+    } else toWall();
+    const now = () => {
+      if (clock.mode === 'wall') return from + (performance.now() - clock.mark) / 1000;
+      if (clock.mode === 'wait') {
+        if (performance.now() - clock.mark > 1500) toWall();
+        return clock.last;
+      }
+      const t = audio?.currentTime ?? clock.last;
+      if (t > clock.last + 0.001) { clock.last = t; clock.mark = performance.now(); }
+      else if (performance.now() - clock.mark > 2500) toWall();
+      return clock.last;
+    };
+
+    const cues: Array<{ t: number; fn: () => void }> = [];
+    REVEAL_HITS.forEach((hit, i) => {
+      cues.push({ t: hit - REVEAL_DROP_S, fn: () => setDropped(i + 1) });
+      cues.push({ t: hit, fn: () => { setSlam(i + 1); setBurstKey((k) => k + 1); at(800, () => setSlam((v) => (v === i + 1 ? 0 : v))); } });
+    });
+    cues.push({ t: REVEAL_BRAND_S, fn: () => setBrandShown(true) });
+    cues.push({ t: REVEAL_SETTLE_S, fn: () => { setNamed(true); setRevealing(false); } });
+    let next = 0;
+    const tick = () => {
+      const t = now();
+      while (next < cues.length && cues[next].t <= t) { cues[next].fn(); next += 1; }
+      if (next < cues.length) revealRaf.current = window.requestAnimationFrame(tick);
+    };
+    revealRaf.current = window.requestAnimationFrame(tick);
+  };
+
   // 미리보기: ESC로 닫기
   useEffect(() => {
     if (!preview) return;
@@ -704,6 +805,8 @@ function AscensionRun({
     return () => window.removeEventListener('keydown', onKey);
   }, [preview, onClose]);
 
+  // 첫 '쾅'부터 이름이 내려앉을 때까지는 뒤 장면을 그리지 않는다 (구형 기기에서 끊기지 않게)
+  const behind: CSSProperties | undefined = revealing && dropped > 0 ? { visibility: 'hidden' } : undefined;
   const showArc = phase === 'lineage' || phase === 'trials' || phase === 'inherit' || phase === 'finale';
   const slotTarget = { x: (newSlot.x / 100) * viewport.w, y: (newSlot.y / 100) * viewport.h };
   const trialSources: LightSource[] = TRIALS.map((tr, i) => ({
@@ -721,14 +824,14 @@ function AscensionRun({
 
   return (
     <div
-      className={`${styles.root} ${shake ? styles.shake : ''} ${tremble ? styles.tremble : ''}`}
+      className={`${styles.root} ${shake ? styles.shake : ''} ${slam === 0 ? '' : slam === REVEAL_HITS.length ? styles.slamHard : slam % 2 ? styles.slamA : styles.slamB} ${tremble ? styles.tremble : ''}`}
       style={rootStyle}
       role="dialog"
       aria-modal="true"
       aria-label={`${ordinalWord(ordinal)} 번째 그랜드마스터 전직 연출`}
     >
-      <div className={`${styles.bg} ${phase !== 'gate' ? styles.bgOn : ''} ${phase === 'crown' || phase === 'finale' || (phase === 'trials' && charge >= 2) || (phase === 'inherit' && threads >= 3) ? styles.bgBright : ''}`} />
-      <EmberField burstKey={burstKey} reduced={reduced} intense={phase !== 'gate'} />
+      <div className={`${styles.bg} ${phase !== 'gate' ? styles.bgOn : ''} ${phase === 'crown' || phase === 'finale' || (phase === 'trials' && charge >= 2) || (phase === 'inherit' && threads >= 3) ? styles.bgBright : ''}`} style={behind} />
+      <EmberField burstKey={burstKey} reduced={reduced} intense={phase !== 'gate'} front={revealing} />
       <div className={styles.vignette} />
 
       {preview && (
@@ -759,13 +862,13 @@ function AscensionRun({
             <div className={styles.gateRing} />
             <div className={styles.kicker}>B.R.A.N.D · 세계 공지</div>
             <div className={styles.gateTitle}>
-              {isSelf ? <>당신을 기다리던<br />정점의 문이 열렸습니다</> : <>정점의 문이<br />열렸습니다</>}
+              {selfHint ? <>당신을 기다리던<br />정점의 문이 열렸습니다</> : <>정점의 문이<br />열렸습니다</>}
             </div>
             <div className={styles.gateSub}>
-              {isSelf ? '이 순간은 당신의 것입니다.' : '이 세계의 역사가 바뀌는 순간입니다. 지금, 함께 목격하십시오.'}
+              {selfHint ? '이 순간은 당신의 것입니다.' : '이 세계의 역사가 바뀌는 순간입니다. 지금, 함께 목격하십시오.'}
             </div>
             <button type="button" className={styles.gateButton} onClick={begin} autoFocus>
-              {isSelf ? '문을 넘는다' : '목격하기'}
+              {selfHint ? '문을 넘는다' : '목격하기'}
             </button>
           </motion.div>
         )}
@@ -777,6 +880,7 @@ function AscensionRun({
           <motion.div
             key="arc"
             className={styles.arc}
+            style={behind}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, y: -40, transition: { duration: 0.5 } }}
@@ -944,7 +1048,7 @@ function AscensionRun({
                   <div className={styles.legendArrival} style={{ animationDelay: '1.4s' }} />
                   <img className={styles.legendEmblem} src={emblemUrl} alt="" draggable={false} />
                   <div className={styles.legendLabel}>
-                    <div className={styles.legendName}>{name}</div>
+                    <div className={styles.legendName}>{named ? name : '？'}</div>
                     <div className={styles.legendMeta}>{romanNumeral(ordinal)} · {year}</div>
                   </div>
                 </motion.div>
@@ -1046,7 +1150,7 @@ function AscensionRun({
               animate={{ opacity: 1, y: 0, letterSpacing: '0.32em' }}
               transition={{ duration: 1.4, delay: 0.2, ease: 'easeOut' }}
             >
-              {isSelf ? `당신이, ${ordinalWord(ordinal)} 번째 그랜드마스터입니다` : `${ordinalWord(ordinal)} 번째 그랜드마스터`}
+              {selfHint ? `당신이, ${ordinalWord(ordinal)} 번째 그랜드마스터입니다` : `${ordinalWord(ordinal)} 번째 그랜드마스터`}
             </motion.div>
             <motion.div
               className={styles.emblemWrap}
@@ -1057,31 +1161,28 @@ function AscensionRun({
               <div className={styles.emblemRays} />
               <img className={styles.emblem} src={emblemUrl} alt="그랜드마스터 휘장" draggable={false} />
             </motion.div>
-            <div className={styles.name} aria-label={name}>
-              {/* 바깥(motion)은 떠오르는 움직임, 안쪽은 빛나는 효과 — 같은 요소에 두면 움직임의 filter가 빛을 덮어 버린다 */}
-              {Array.from(name).map((ch, i) => (
+            {/* GM_NAME_LAST_20261230 — 이름 자리에는 봉인만 하나씩 켜진다 (이름은 맨 마지막에) */}
+            <div className={styles.sealRow} aria-label="봉인된 이름">
+              {Array.from(name).map((_, i) => (
                 <motion.span
-                  key={`${ch}-${i}`}
-                  className={styles.nameCharWrap}
-                  initial={{ opacity: 0, y: 26, filter: 'blur(14px)' }}
-                  animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                  key={i}
+                  className={styles.sealWrap}
+                  initial={{ opacity: 0, scale: 0.4 }}
+                  animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: CROWN_NAME_START_S + i * CROWN_NAME_GAP_S, duration: 1.0, ease: 'easeOut' }}
-                  style={{ ['--glow-delay' as string]: `${CROWN_NAME_START_S + i * CROWN_NAME_GAP_S + 0.6}s` } as CSSProperties}
                 >
-                  <span className={styles.nameChar} data-ch={ch}>{ch}</span>
+                  <span className={styles.seal} />
                 </motion.span>
               ))}
             </div>
-            {payload.brand_name && (
-              <motion.div
-                className={styles.brand}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: CROWN_NAME_START_S + Array.from(name).length * CROWN_NAME_GAP_S + 0.4, duration: 1.2 }}
-              >
-                {payload.brand_name}
-              </motion.div>
-            )}
+            <motion.div
+              className={styles.sealNote}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: CROWN_NAME_START_S + Array.from(name).length * CROWN_NAME_GAP_S + 0.4, duration: 1.2 }}
+            >
+              그 이름은, 아직 봉인되어 있습니다.
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1110,7 +1211,7 @@ function AscensionRun({
                         {word.chars.map(({ ch, index }) => (
                           <motion.span
                             key={`${ch}-${index}`}
-                            className={styles.engravedChar}
+                            className={ch === SEAL ? `${styles.engravedChar} ${styles.engravedSeal}` : styles.engravedChar}
                             initial={{ opacity: 0, scale: 1.6, filter: 'blur(6px)' }}
                             animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
                             transition={{ delay: 0.6 + index * 0.11, duration: 0.45, ease: 'easeOut' }}
@@ -1152,7 +1253,7 @@ function AscensionRun({
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 4.0 + (achievementName?.length ?? 6) * 0.11, duration: 1 }}
             >
-              이 업적을 달성하는 자, {name}의 이름을 잇는다.
+              이 업적을 달성하는 자, {named ? name : SEAL.repeat(Array.from(name).length)}의 이름을 잇는다.
             </motion.div>
           </motion.div>
         )}
@@ -1164,29 +1265,82 @@ function AscensionRun({
           <motion.div
             key="finale"
             className={`${styles.finale} ${narrow ? styles.finaleCompact : ''}`}
+            style={behind}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 1 }}
           >
             <FinaleHymn wide={viewport.w >= 1260 && viewport.w / viewport.h >= 1.25} ordinalText={ordinalWord(ordinal)} audio={hymnAudio}
-              set={hymnSet} startDelayS={completes ? HYMN_START_S + PEER_COMPLETE_HYMN_DELAY_S : HYMN_START_S} low={narrow} />
+              set={hymnSet} startDelayS={completes ? HYMN_START_S + PEER_COMPLETE_HYMN_DELAY_S : HYMN_START_S} low={narrow}
+              complete={named} onDone={() => beginReveal()} />
             <img className={styles.finaleEmblem} src={emblemUrl} alt="" draggable={false} />
             <div className={styles.finaleOrdinal}>{year} · {ordinalWord(ordinal)} 번째 그랜드마스터</div>
-            <div className={styles.finaleName}>{name}</div>
+            {named ? (
+              <motion.div className={styles.finaleName} initial={{ opacity: 0, scale: 1.5 }} animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}>{name}</motion.div>
+            ) : (
+              <div className={`${styles.finaleName} ${styles.finaleSeals}`} aria-label="봉인된 이름">
+                {Array.from(name).map((_, i) => <span key={i} className={styles.sealWrap}><span className={styles.seal} /></span>)}
+              </div>
+            )}
             <div className={styles.finaleAch}>「{achievementName ?? '각인 업적 이름'}」</div>
-            <div className={styles.finaleMessage}>
+            <div className={`${styles.finaleMessage} ${styles.afterName}`} data-on={named}>
               {isSelf
                 ? <>당신의 이름은 이제 다음 세대가 이어 갈 이름입니다.<br />세계는 당신을 기억합니다.</>
                 : completes
                   ? <>오늘 이 순간을 목격한 모두가 이 이름의 증인입니다.<br />네 개의 별이 모여, {year}년의 별자리가 완성되었습니다.</>
                   : <>오늘 이 순간을 목격한 모두가 이 이름의 증인입니다.<br />다음 별자리의 자리는, 아직 비어 있습니다.</>}
             </div>
-            <div className={styles.actions}>
+            <div className={`${styles.actions} ${styles.afterName}`} data-on={named}>
               {onOpenRecords && (
                 <button type="button" className={styles.actionPrimary} onClick={onOpenRecords}>영광의 전당에서 보기</button>
               )}
               <button type="button" className={styles.actionGhost} onClick={onClose}>닫기</button>
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ---------------- 이름 공개 — 쾅 · 쾅 · 쾅 (GM_NAME_LAST_20261230) ---------------- */}
+      <AnimatePresence>
+        {revealing && (
+          <motion.div
+            key="reveal"
+            className={styles.reveal}
+            style={{ ['--n' as string]: Math.max(3, Array.from(name).length) } as CSSProperties}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.8 } }}
+            transition={{ duration: 1.4 }}
+          >
+            <div className={styles.revealRays} data-on={dropped >= REVEAL_HITS.length} />
+            <motion.div className={styles.revealLead} initial={{ opacity: 0, letterSpacing: '0.6em' }} animate={{ opacity: 1, letterSpacing: '0.16em' }}
+              transition={{ delay: 0.5, duration: 1.8, ease: 'easeOut' }}>
+              {ordinalWord(ordinal)} 번째 별, 그 이름은
+            </motion.div>
+            <div className={styles.revealName} aria-live="assertive">
+              {Array.from(name).map((ch, i) => {
+                const hit = hitIndexOf(i, Array.from(name).length);
+                const down = dropped > hit;
+                return (
+                  <span key={i} className={styles.revealCell}>
+                    {!down && <span className={`${styles.seal} ${styles.revealSeal}`} />}
+                    {down && (
+                      <>
+                        <span className={styles.slamRing} aria-hidden />
+                        <span className={styles.slamDrop}>
+                          <span className={styles.nameChar} data-ch={ch} style={{ ['--glow-delay' as string]: '1.2s' } as CSSProperties}>{ch}</span>
+                        </span>
+                      </>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+            <motion.div className={styles.revealBrand} initial={{ opacity: 0, y: 12 }} animate={{ opacity: brandShown ? 1 : 0, y: brandShown ? 0 : 12 }} transition={{ duration: 1.1 }}>
+              {brandShown ? payload.brand_name ?? '\u00a0' : '\u00a0'}
+            </motion.div>
+            {slam > 0 && <div key={slam} className={`${styles.slamFlash} ${slam === REVEAL_HITS.length ? styles.slamFlashFinal : ''}`} />}
           </motion.div>
         )}
       </AnimatePresence>
@@ -1199,6 +1353,9 @@ function AscensionRun({
 
       {canSkip && phase !== 'finale' && (
         <button type="button" className={styles.skip} onClick={skipToEnd}>건너뛰기</button>
+      )}
+      {phase === 'finale' && canSkipHymn && (
+        <button type="button" className={styles.skip} onClick={() => beginReveal(true)}>찬가 건너뛰기</button>
       )}
     </div>
   );
@@ -1251,13 +1408,15 @@ function HymnLine({ text, shown, final = false, align }: { text: string; shown: 
  * 찬가 진행: 한 줄이 떠오르기 시작하면 그 줄의 내레이션을 틀고,
  * 내레이션이 끝난 뒤(없으면 일정 간격 뒤) 다음 줄을 올린다 → 성우 속도와 항상 맞는다.
  */
-function useHymnSequence(lines: string[], leftCount: number, audio: HymnAudio, startDelayS = HYMN_START_S, pacing?: HymnSet['pacing']): number {
+function useHymnSequence(lines: string[], leftCount: number, audio: HymnAudio, startDelayS = HYMN_START_S, pacing?: HymnSet['pacing'], onDone?: () => void): number {
   const afterVoiceMs = pacing?.afterVoiceMs ?? HYMN_AFTER_VOICE_MS;
   const columnGapMs = pacing?.columnGapMs ?? HYMN_COLUMN_GAP_MS;
   const finalGapMs = pacing?.finalGapMs ?? HYMN_FINAL_GAP_MS;
   const [revealed, setRevealed] = useState(0);
   const audioRef = useRef(audio);
   audioRef.current = audio;
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
   useEffect(() => {
     let cancelled = false;
     const timers: number[] = [];
@@ -1278,6 +1437,7 @@ function useHymnSequence(lines: string[], leftCount: number, audio: HymnAudio, s
         const elapsed = Date.now() - started;
         await wait(Math.max(HYMN_MIN_LINE_MS - elapsed, afterVoiceMs));
       }
+      if (!cancelled) onDoneRef.current?.(); // 마지막 줄까지 끝남 → 이름 공개
     })();
     return () => { cancelled = true; timers.forEach((id) => window.clearTimeout(id)); };
     // 문장이 같으면 다시 시작하지 않는다
@@ -1286,15 +1446,20 @@ function useHymnSequence(lines: string[], leftCount: number, audio: HymnAudio, s
   return revealed;
 }
 
-function FinaleHymn({ wide, ordinalText, audio, set = HYMN_SETS.sage, startDelayS = HYMN_START_S, low = false }: {
+function FinaleHymn({ wide, ordinalText, audio, set = HYMN_SETS.sage, startDelayS = HYMN_START_S, low = false, complete = false, onDone }: {
   wide: boolean; ordinalText: string; audio: HymnAudio; set?: HymnSet; startDelayS?: number;
   /** 휴대폰에서 올해 별자리가 있을 때: 찬가 띠를 별자리 아래로 */
   low?: boolean;
+  /** GM_NAME_LAST_20261230 — 이름이 밝혀진 뒤에는 (찬가를 건너뛰었어도) 모든 줄을 보여 준다 */
+  complete?: boolean;
+  /** 마지막 줄까지 끝났을 때 */
+  onDone?: () => void;
 }) {
   const left = set.left;
   const right = set.right.map((l) => l.replace('{N}', ordinalText));
   const all = useMemo(() => [...left, ...right], [left.join('\n'), right.join('\n')]); // eslint-disable-line react-hooks/exhaustive-deps
-  const revealed = useHymnSequence(all, left.length, audio, startDelayS, set.pacing);
+  const sequence = useHymnSequence(all, left.length, audio, startDelayS, set.pacing, onDone);
+  const revealed = complete ? all.length : sequence;
 
   if (wide) {
     const rightOpen = revealed > left.length;
@@ -1847,7 +2012,11 @@ interface Ember {
   life: number; max: number; size: number; hue: number; burst: boolean;
 }
 
-function EmberField({ burstKey, reduced, intense }: { burstKey: number; reduced: boolean; intense: boolean }) {
+function EmberField({ burstKey, reduced, intense, front = false }: {
+  burstKey: number; reduced: boolean; intense: boolean;
+  /** GM_NAME_LAST_20261230 — 이름 공개 장면에서는 불티를 앞으로 */
+  front?: boolean;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pendingBurst = useRef(false);
   const intenseRef = useRef(intense);
@@ -1948,5 +2117,5 @@ function EmberField({ burstKey, reduced, intense }: { burstKey: number; reduced:
   }, [reduced]);
 
   if (reduced) return null;
-  return <canvas ref={canvasRef} className={styles.particles} aria-hidden />;
+  return <canvas ref={canvasRef} className={styles.particles} style={front ? { zIndex: 4 } : undefined} aria-hidden />;
 }
