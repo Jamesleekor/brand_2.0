@@ -107,7 +107,7 @@ const MVP_ARCHIVE_THEMES: Record<IncarnationThemeKey, MvpArchiveTheme> = {
 const DISPLAY_YEARS = [2023, 2026] as const;
 
 const RIVAL_ORDER_OVERRIDES: Record<string, string[]> = {
-  '2026-3': ['류은우', '한서현'],
+  '2026-3': ['류은우', '한서현', '민사랑'],
   '2026-4': ['부희주', '김윤우', '김서영'],
   '2026-5': ['정민준', '김서영', '이태우'],
   '2026-6': ['한서현', '지담', '김서영'],
