@@ -1043,7 +1043,6 @@
   color: #e9ecf1;
   text-shadow: 0 2px 14px rgba(0, 0, 0, .9);
 }
-.engravedSeal { color: var(--gold); transform-origin: center; padding: 0 .04em; }
 .finaleSeals {
   display: flex;
   justify-content: center;

@@ -6,8 +6,9 @@
 // 모두 DB 데이터(GmAscensionPayload)로 채워진다.
 //
 //  문(목격하기) → ① 선대 계보의 별자리 → ② 세 개의 시련이 빈자리로 모임
-//  → 섬광 → ③ 전직(휘장, 이름은 봉인) → ④ 세계에 새겨지는 업적 → 피날레·찬가
-//  → ⑤ 이름 공개: 한 글자씩 쾅·쾅·쾅 (GM_NAME_LAST_20261230 — 이름은 맨 마지막에만 드러난다)
+//  → 섬광 → ③ 전직(휘장, 이름은 봉인) → 피날레·찬가
+//  → ④ 이름 공개: 한 글자씩 쾅·쾅·쾅 (GM_NAME_LAST_20261230) → ⑤ 세계에 새겨지는 업적 → 마지막 화면
+//  ※ 각인 업적 이름만 봐도 누구인지 알 수 있으므로, 업적은 반드시 이름이 밝혀진 뒤에만 나온다
 //
 // perspective: 'witness' = 다른 학생 화면, 'self' = 주인공 본인 화면
 // =====================================================================
@@ -18,7 +19,7 @@ import { grandmasterIconForYear } from '@/features/feature4/records_hall_assets'
 import styles from './grandmasterAscension.module.css';
 
 export type GmAscensionPerspective = 'witness' | 'self';
-type Phase = 'gate' | 'lineage' | 'trials' | 'inherit' | 'flash' | 'crown' | 'inscription' | 'finale';
+type Phase = 'gate' | 'lineage' | 'trials' | 'inherit' | 'flash' | 'crown' | 'finale';
 
 const BG_URL = `${import.meta.env.BASE_URL}records/Hall01_Pioneer_Grand-Master-History-bg.webp`;
 
@@ -172,23 +173,15 @@ const hymnVoiceUrl = (lineIndex: number, ordinal: number, voice: GmAscensionVoic
 // =====================================================================
 // GM_NAME_LAST_20261230 — 이름은 찬가가 끝난 뒤 맨 마지막에 한 글자씩 박힌다
 //   name-reveal.mp3 (약 33초): 고조 → 쾅(5.00) 쾅(6.25) 쾅(7.50, 음악의 가장 큰 박) → 절정 → 여운
-//   그 전까지 화면에 나오는 이름(각인 업적 이름 속 이름 포함)은 모두 봉인(◆)으로 가린다
+//   그 전까지 이름 자리는 봉인 문양, 각인 업적은 아예 나오지 않는다. 업적은 이름이 박힌 뒤 같은 음원의 여운 위에서 새겨진다
 // =====================================================================
 const REVEAL_URL = `${SOUND_ROOT}name-reveal.mp3`;
 const REVEAL_HITS = [5.0, 6.25, 7.5]; // 음원 속 '쾅'의 위치 (초)
 const REVEAL_DROP_S = 0.15; // 글자가 떨어지기 시작해 박히기까지
 const REVEAL_BRAND_S = 9.4; // 브랜드 이름
-const REVEAL_SETTLE_S = 13.4; // 큰 이름이 피날레 자리로 내려앉는 때
+const REVEAL_SETTLE_S = 13.0; // 큰 이름이 사라지고 '세계에 새겨지는 업적'이 나오는 때
+const REVEAL_FINISH_S = 24.6; // 업적 장면이 끝나고 마지막 화면이 나오는 때 (음원은 33초까지 여운)
 const REVEAL_SKIP_FROM_S = 2.6; // 찬가를 건너뛴 경우 음원을 시작하는 위치
-const SEAL = '◆';
-/** 문장 속 학생 이름(성을 뺀 이름 포함)을 봉인 문양으로 바꾼다 */
-function sealName(text: string, fullName: string): string {
-  const chars = Array.from(fullName);
-  const given = chars.length >= 3 ? chars.slice(1).join('') : '';
-  let out = text.split(fullName).join(SEAL.repeat(chars.length));
-  if (given) out = out.split(given).join(SEAL.repeat(chars.length - 1));
-  return out;
-}
 /** 글자 i가 몇 번째 '쾅'에 박히는가 (세 글자면 하나씩, 길면 앞 글자들이 첫 쾅에 함께) */
 const hitIndexOf = (i: number, length: number) => Math.max(0, REVEAL_HITS.length - length + i);
 
@@ -246,8 +239,7 @@ const CUE = {
   tremble: 136.16,
   flash: 141.86, // 최대 클라이맥스 시작
   crown: 142.56,
-  inscription: 154.16,
-  finale: 166.16,
+  finale: 156.16, // 업적 장면이 이름 공개 뒤로 가면서 10초 당겨졌다 (GM_NAME_LAST_20261230)
 } as const;
 const CROWN_NAME_START_S = 2.8; // 전직 화면에서 이름 첫 글자가 떠오르기 시작하는 때 (마지막 글자가 2:39.5 최강박 부근)
 const CROWN_NAME_GAP_S = 1.0;
@@ -389,6 +381,8 @@ function AscensionRun({
   const [slam, setSlam] = useState(0); // 화면을 흔드는 타격 (0 = 없음)
   const [brandShown, setBrandShown] = useState(false);
   const [named, setNamed] = useState(false); // 이름이 밝혀졌는가 → 그 전까지는 모두 봉인
+  const [engraving, setEngraving] = useState(false); // 이름 공개 뒤 '세계에 새겨지는 업적' 장면
+  const settled = named && !engraving; // 마지막 화면 (이름·업적·버튼이 모두 보인다)
   const [canSkipHymn, setCanSkipHymn] = useState(false);
   const revealStarted = useRef(false);
   const revealAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -421,10 +415,9 @@ function AscensionRun({
   const voice: GmAscensionVoice = isVoice(payload.voice) ? payload.voice : 'sage';
   const hymnSet = HYMN_SETS[voice];
   const emblemUrl = grandmasterIconForYear(year);
-  const veil = (text: string | null) => (text && !named ? sealName(text, name) : text);
-  const achievementName = veil(payload.inscription?.name?.replace(/[「」]/g, '').trim() || null);
-  const quote = veil(payload.inscription?.origin_quote?.trim() || null);
-  const condition = veil(payload.inscription?.condition?.trim() || null);
+  const achievementName = payload.inscription?.name?.replace(/[「」]/g, '').trim() || null;
+  const quote = payload.inscription?.origin_quote?.trim() || null;
+  const condition = payload.inscription?.condition?.trim() || null;
 
   // 휘장 이미지를 문 화면에서 미리 받아 둔다 (선대가 강림할 때 빈칸으로 보이지 않게)
   useEffect(() => {
@@ -687,7 +680,6 @@ function AscensionRun({
     });
     add(CUE.flash + 0.64, () => setShake(false));
     add(CUE.crown, () => setPhase('crown'));
-    add(CUE.inscription, () => setPhase('inscription'));
     add(CUE.finale, () => { setPhase('finale'); setCanSkip(false); at(3000, () => setCanSkipHymn(true)); });
     return cues.sort((a, b) => a.t - b.t).map((c) => ({ ...c, done: false }));
   };
@@ -787,7 +779,8 @@ function AscensionRun({
       cues.push({ t: hit, fn: () => { setSlam(i + 1); setBurstKey((k) => k + 1); at(800, () => setSlam((v) => (v === i + 1 ? 0 : v))); } });
     });
     cues.push({ t: REVEAL_BRAND_S, fn: () => setBrandShown(true) });
-    cues.push({ t: REVEAL_SETTLE_S, fn: () => { setNamed(true); setRevealing(false); } });
+    cues.push({ t: REVEAL_SETTLE_S, fn: () => { setNamed(true); setRevealing(false); setEngraving(true); } });
+    cues.push({ t: REVEAL_FINISH_S, fn: () => setEngraving(false) });
     let next = 0;
     const tick = () => {
       const t = now();
@@ -806,7 +799,7 @@ function AscensionRun({
   }, [preview, onClose]);
 
   // 첫 '쾅'부터 이름이 내려앉을 때까지는 뒤 장면을 그리지 않는다 (구형 기기에서 끊기지 않게)
-  const behind: CSSProperties | undefined = revealing && dropped > 0 ? { visibility: 'hidden' } : undefined;
+  const behind: CSSProperties | undefined = (revealing && dropped > 0) || engraving ? { visibility: 'hidden' } : undefined;
   const showArc = phase === 'lineage' || phase === 'trials' || phase === 'inherit' || phase === 'finale';
   const slotTarget = { x: (newSlot.x / 100) * viewport.w, y: (newSlot.y / 100) * viewport.h };
   const trialSources: LightSource[] = TRIALS.map((tr, i) => ({
@@ -830,7 +823,7 @@ function AscensionRun({
       aria-modal="true"
       aria-label={`${ordinalWord(ordinal)} 번째 그랜드마스터 전직 연출`}
     >
-      <div className={`${styles.bg} ${phase !== 'gate' ? styles.bgOn : ''} ${phase === 'crown' || phase === 'finale' || (phase === 'trials' && charge >= 2) || (phase === 'inherit' && threads >= 3) ? styles.bgBright : ''}`} style={behind} />
+      <div className={`${styles.bg} ${phase !== 'gate' ? styles.bgOn : ''} ${phase === 'crown' || phase === 'finale' || (phase === 'trials' && charge >= 2) || (phase === 'inherit' && threads >= 3) ? styles.bgBright : ''}`} style={engraving ? undefined : behind} />
       <EmberField burstKey={burstKey} reduced={reduced} intense={phase !== 'gate'} front={revealing} />
       <div className={styles.vignette} />
 
@@ -1189,7 +1182,7 @@ function AscensionRun({
 
       {/* ---------------- 세계에 새겨지는 업적 ---------------- */}
       <AnimatePresence>
-        {phase === 'inscription' && (
+        {engraving && (
           <motion.div
             key="inscription"
             className={styles.inscription}
@@ -1211,7 +1204,7 @@ function AscensionRun({
                         {word.chars.map(({ ch, index }) => (
                           <motion.span
                             key={`${ch}-${index}`}
-                            className={ch === SEAL ? `${styles.engravedChar} ${styles.engravedSeal}` : styles.engravedChar}
+                            className={styles.engravedChar}
                             initial={{ opacity: 0, scale: 1.6, filter: 'blur(6px)' }}
                             animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
                             transition={{ delay: 0.6 + index * 0.11, duration: 0.45, ease: 'easeOut' }}
@@ -1253,7 +1246,7 @@ function AscensionRun({
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 4.0 + (achievementName?.length ?? 6) * 0.11, duration: 1 }}
             >
-              이 업적을 달성하는 자, {named ? name : SEAL.repeat(Array.from(name).length)}의 이름을 잇는다.
+              이 업적을 달성하는 자, {name}의 이름을 잇는다.
             </motion.div>
           </motion.div>
         )}
@@ -1272,10 +1265,10 @@ function AscensionRun({
           >
             <FinaleHymn wide={viewport.w >= 1260 && viewport.w / viewport.h >= 1.25} ordinalText={ordinalWord(ordinal)} audio={hymnAudio}
               set={hymnSet} startDelayS={completes ? HYMN_START_S + PEER_COMPLETE_HYMN_DELAY_S : HYMN_START_S} low={narrow}
-              complete={named} onDone={() => beginReveal()} />
+              complete={settled} onDone={() => beginReveal()} />
             <img className={styles.finaleEmblem} src={emblemUrl} alt="" draggable={false} />
             <div className={styles.finaleOrdinal}>{year} · {ordinalWord(ordinal)} 번째 그랜드마스터</div>
-            {named ? (
+            {settled ? (
               <motion.div className={styles.finaleName} initial={{ opacity: 0, scale: 1.5 }} animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}>{name}</motion.div>
             ) : (
@@ -1283,15 +1276,15 @@ function AscensionRun({
                 {Array.from(name).map((_, i) => <span key={i} className={styles.sealWrap}><span className={styles.seal} /></span>)}
               </div>
             )}
-            <div className={styles.finaleAch}>「{achievementName ?? '각인 업적 이름'}」</div>
-            <div className={`${styles.finaleMessage} ${styles.afterName}`} data-on={named}>
+            <div className={`${styles.finaleAch} ${styles.afterName}`} data-on={settled}>「{achievementName ?? '각인 업적 이름'}」</div>
+            <div className={`${styles.finaleMessage} ${styles.afterName}`} data-on={settled}>
               {isSelf
                 ? <>당신의 이름은 이제 다음 세대가 이어 갈 이름입니다.<br />세계는 당신을 기억합니다.</>
                 : completes
                   ? <>오늘 이 순간을 목격한 모두가 이 이름의 증인입니다.<br />네 개의 별이 모여, {year}년의 별자리가 완성되었습니다.</>
                   : <>오늘 이 순간을 목격한 모두가 이 이름의 증인입니다.<br />다음 별자리의 자리는, 아직 비어 있습니다.</>}
             </div>
-            <div className={`${styles.actions} ${styles.afterName}`} data-on={named}>
+            <div className={`${styles.actions} ${styles.afterName}`} data-on={settled}>
               {onOpenRecords && (
                 <button type="button" className={styles.actionPrimary} onClick={onOpenRecords}>영광의 전당에서 보기</button>
               )}
