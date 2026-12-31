@@ -71,17 +71,17 @@ function OpenCard({ state, m, p, picks, chars, busy, onPick }: {
   const shown: PvpMatchup = { ...m, list: picks.lineup };
   const button = (k: PvpPick, no: string | null) => (
     <button type="button" className={`k${k}`} aria-pressed={sel === k} disabled={busy || no !== null} onClick={() => setSel(k)}>
-      <b>{k === 'D' ? '무승부' : (k === 'A' ? a : b)?.name}</b><span>{no ?? (k === 'D' ? '두 길드가 비김' : '승리')}</span>
+      <b>{k === 'D' ? '무승부' : (k === 'A' ? a : b)?.name}</b><span>{no ?? (k === 'D' ? '두 팀이 비김' : '승리')}</span>
     </button>
   );
   return (
     <section className="pk-o">
       <h2><Logo guild={a} />{a?.name}<span className="vs">vs</span>{b?.name} <Logo guild={b} /></h2>
-      <p className="note" style={{ textAlign: 'center' }}>아래 편성을 비교하고 대결 결과를 골라요. {picks.lineup.length}경기 가운데 더 많이 이긴 길드가 승리해요.</p>
+      <p className="note" style={{ textAlign: 'center' }}>아래 편성을 비교하고 대결 결과를 골라요. {picks.lineup.length}경기 가운데 더 많이 이긴 팀이 승리해요.</p>
       <div className="pk-b">
-        {button('A', mine === m.b ? '우리 길드가 지는 쪽에는 걸 수 없어요' : null)}
+        {button('A', mine === m.b ? '우리 팀이 지는 쪽에는 걸 수 없어요' : null)}
         {button('D', p.draw_ok ? null : `${picks.lineup.length}경기라 무승부가 없어요`)}
-        {button('B', mine === m.a ? '우리 길드가 지는 쪽에는 걸 수 없어요' : null)}
+        {button('B', mine === m.a ? '우리 팀이 지는 쪽에는 걸 수 없어요' : null)}
       </div>
       <div className="pk-s">
         <button type="button" className="pr" disabled={busy || !state.me || !sel || sel === p.mine} onClick={() => { if (sel) void onPick(m.id, sel); }}>{p.mine ? (sel === p.mine ? `${pickLabel(p.mine, a, b)}에 사용했어요` : `${pickLabel(sel ?? p.mine, a, b)}(으)로 바꾸기`) : sel ? `${pickLabel(sel, a, b)}에 예측권 쓰기` : '결과를 골라 주세요'}</button>

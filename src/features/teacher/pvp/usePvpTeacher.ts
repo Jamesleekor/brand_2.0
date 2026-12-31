@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { pvpRpc, type PvpAction, type PvpDayInput, type PvpGuild, type PvpTeacherEmpty, type PvpTeacherState } from '@/lib/rpc/pvp_rpc';
+import { pvpTeamRpc, type PvpTeamInput } from '@/lib/rpc/pvp_team_rpc';
 import { computeResults } from '@/features/pvp/pvpModel';
 
 type Any = PvpTeacherState | PvpTeacherEmpty;
@@ -44,6 +45,8 @@ export function usePvpTeacher(eventId: number | null = null) {
   const control = useCallback((action: PvpAction, id: number | null = null, value: unknown = null) =>
     (state ? run(() => pvpRpc.teacherControl(supabase, state.event.id, action, id, value)) : Promise.resolve(false)), [run, state]);
   const create = useCallback((title: string, audience: 'TEST' | 'ALL', days: PvpDayInput[]) => run(() => pvpRpc.teacherCreate(supabase, title, audience, days)), [run]);
+  const createTeams = useCallback((title: string, audience: 'TEST' | 'ALL', teams: PvpTeamInput[], days: PvpDayInput[]) => run(() => pvpTeamRpc.create(supabase, title, audience, teams, days)), [run]);
+  const finish = useCallback((id: number) => run(() => pvpRpc.teacherControl(supabase, id, 'FINISH')), [run]);
 
   // 편성을 마감하면 서버가 뽑은 난수로 전투를 계산해 저장한다. 두 창이 함께 해도 먼저 저장된 결과만 남는다
   const waiting = state ? state.matchups.flatMap((m) => m.list).filter((b) => !b.ready).length : 0;
@@ -83,5 +86,5 @@ export function usePvpTeacher(eventId: number | null = null) {
     return () => window.clearTimeout(timer);
   }, [state?.event.id, dueDay?.id, dueDay?.due_at, query.dataUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { query, state, guilds, events, busy, error, setError, control, create, waiting };
+  return { query, state, guilds, events, busy, error, setError, control, create, createTeams, finish, waiting };
 }

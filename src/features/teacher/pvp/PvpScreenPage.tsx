@@ -195,7 +195,7 @@ export default function PvpScreenPage() {
                 <div key={m.id} className={`row${(live ?? next)?.m.id === m.id && !dayDone && m.list.length > 0 ? ' now' : ''}`}><span><Logo guild={guild(m.a)} />{guild(m.a)?.name}</span>{m.list.some((b) => b.status === 'DONE') ? <Score m={m} /> : <span className="yet">vs</span>}<span>{guild(m.b)?.name} <Logo guild={guild(m.b)} /></span></div>
               ))}
             </section>
-            <section><h2>길드 순위</h2><Standings guilds={state.guilds} matchups={state.matchups} /></section>
+            <section><h2>팀 순위</h2><Standings guilds={state.guilds} matchups={state.matchups} /></section>
           </div>
           {next && next.b.a && next.b.b && (
             <div className="next">

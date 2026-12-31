@@ -33,7 +33,7 @@ export default function PvpPage() {
   const day = state?.days.find((d) => d.id === state.day_id) ?? null;
   const [tabPick, setTab] = useState<Tab | null>(null);
   const tab: Tab = tabPick && (state?.me || tabPick === 'result' || tabPick === 'rules') ? tabPick : day && state?.me && day.phase === 'OPEN' ? 'squad' : state?.me && canPick && picks && todayPicks(state, picks).some((x) => x.p?.mine || x.m.id === picks.open) ? 'pick' : 'result';
-  const plays = Boolean(state?.me && day && myGames(state, day.id).length > 0);   // 이번 라운드에 우리 길드 경기가 있는지
+  const plays = Boolean(state?.me && day && myGames(state, day.id).length > 0);   // 이번 라운드에 우리 팀 경기가 있는지
   const go = (t: Tab) => { setTab(t); setMsg(null); };
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -118,7 +118,7 @@ function Chief({ state }: { state: PvpState }) {
   const why = !b || !b.present || a.owned !== b.owned ? `보유한 편린이 ${a.owned}명으로 가장 많아요.`
     : a.completed !== b.completed ? `보유한 편린 수는 ${b.name}와(과) ${a.owned}명으로 같고, 완성한 콜렉션이 더 많아요 (${a.completed}개 · ${b.completed}개).`
       : `보유한 편린 수와 완성한 콜렉션 수가 ${b.name}와(과) 같고, 보유한 편린의 가치가 더 높아요.`;
-  return <div className="rep"><b>대표 {a.name}{a.student_id === state.me?.id ? ' (나)' : ''}</b><span>{why} 길드원끼리 정한 순서를 대표가 제출해요.</span></div>;
+  return <div className="rep"><b>대표 {a.name}{a.student_id === state.me?.id ? ' (나)' : ''}</b><span>{why} 팀원끼리 정한 순서를 대표가 제출해요.</span></div>;
 }
 
 function OrderCard({ state, m, busy, closed, onOrder, dayId }: { state: PvpState; m: PvpMatchup; busy: boolean; closed: boolean; dayId: number; onOrder: (id: number, order: PvpOrderItem[] | null) => Promise<boolean> }) {
@@ -189,7 +189,7 @@ function ResultTab({ state, chars }: { state: PvpState; chars: ReturnType<typeof
   const guild = (id: number) => state.guilds.find((g) => g.id === id);
   return (
     <>
-      <h3>길드 순위</h3>
+      <h3>팀 순위</h3>
       <Standings guilds={state.guilds} matchups={state.matchups} meGuild={mine} />
       <p className="note" style={{ marginTop: 6 }}>이기면 승점 3점, 비기면 1점. 승점이 같으면 이긴 판과 진 판의 차이로 순위를 정해요.</p>
       {state.days.map((d) => (

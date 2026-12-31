@@ -1,10 +1,14 @@
 // PVP_LEAGUE_V1_20261227 — 교사 PVP 운영 화면 (/teacher/pvp). 이 화면은 학생에게 보이지 않는 선생님 모니터에서 쓴다
 import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { supabase } from '@/lib/supabase/client';
+import { pvpTeamRpc } from '@/lib/rpc/pvp_team_rpc';
 import type { PvpBout, PvpDayInput, PvpGuild, PvpMatchup, PvpMember, PvpOrderItem, PvpTeacherState } from '@/lib/rpc/pvp_rpc';
-import { boutNames, dueText, isDone, leaguePairs, leftMinutes, MULTI_MIN, nextRound, scoreOf, splitRounds } from '@/features/pvp/pvpModel';
+import { boutNames, dayGroup, dueText, isDone, leaguePairs, leftMinutes, MULTI_MIN, nextRound, scoreOf, splitRounds } from '@/features/pvp/pvpModel';
 import { Board, BoutRow, Logo, Score, Standings, useCharacters } from '@/features/pvp/PvpParts';
 import { PickPanel } from './PvpPickPanel';
+import { TeamMaker } from './PvpTeamMaker';
 import { fillSquads } from './pvpRehearsal';
 import { useRemotePanel } from './pvpRemote';
 import { usePvpTeacher } from './usePvpTeacher';
@@ -37,8 +41,28 @@ export default function PvpAdminPage() {
       {query.isError && <p className="msg er" role="alert">{missing ? 'PVP 기능이 아직 서버에 설치되지 않았어요.' : '대회를 불러오지 못했어요. 잠시 뒤 다시 시도합니다.'}</p>}
       {query.data && (state && !making
         ? <Manage key={state.event.id} state={state} pvp={pvp} onGone={() => setEventId(null)} />
-        : <Create guilds={pvp.guilds} busy={pvp.busy} onCreate={async (t, a, d) => { if (await pvp.create(t, a, d)) { setEventId(null); setMaking(false); } }} />)}
+        : <NewEvent pvp={pvp} onMade={() => { setEventId(null); setMaking(false); }} />)}
     </div></div>
+  );
+}
+
+/** 팀 대회(PVP_TEAMS_V1_20261231)와 길드 대회 가운데 고른다. 서버에 팀 기능이 없으면 전처럼 길드 대회만 만든다 */
+function NewEvent({ pvp, onMade }: { pvp: ReturnType<typeof usePvpTeacher>; onMade: () => void }) {
+  const setup = useQuery({ queryKey: ['pvp-team-setup'], queryFn: () => pvpTeamRpc.setup(supabase), staleTime: 0, retry: 1 });
+  const [mode, setMode] = useState<'TEAM' | 'GUILD'>('TEAM');
+  if (setup.isLoading) return <p>학생 명단을 불러오는 중…</p>;
+  const guild = <Create guilds={setup.data?.guilds ?? pvp.guilds} busy={pvp.busy} onCreate={async (t, a, d) => { if (await pvp.create(t, a, d)) onMade(); }} />;
+  if (!setup.data) return <>{setup.isError && <p className="msg er" role="alert">학생 명단을 불러오지 못해 길드 대회만 만들 수 있습니다.</p>}{guild}</>;
+  const { students, live } = setup.data;
+  const blocked = (audience: 'TEST' | 'ALL') => {
+    const e = live.find((x) => x.audience === audience);
+    return e ? <div className="msg er" role="alert">‘{e.title}’ 대회가 아직 열려 있어 새 대회를 만들 수 없습니다. <button type="button" disabled={pvp.busy} onClick={() => { if (window.confirm(`‘${e.title}’ 대회를 끝낼까요? 지금까지의 결과는 남지만, 남은 경기는 진행할 수 없습니다.`)) void pvp.finish(e.id).then(() => setup.refetch()); }}>그 대회 끝내기</button></div> : null;
+  };
+  return (
+    <>
+      <div className="seg" style={{ marginBottom: 18 }}><button type="button" aria-pressed={mode === 'TEAM'} onClick={() => setMode('TEAM')}>참가 학생끼리 팀 짜기</button><button type="button" aria-pressed={mode === 'GUILD'} onClick={() => setMode('GUILD')}>길드 대항</button></div>
+      {mode === 'TEAM' ? <TeamMaker students={students} busy={pvp.busy} blocked={blocked} onCreate={async (t, a, teams, days) => { if (await pvp.createTeams(t, a, teams, days)) onMade(); }} /> : guild}
+    </>
   );
 }
 
@@ -120,7 +144,7 @@ function Manage({ state, pvp, onGone }: { state: PvpTeacherState; pvp: ReturnTyp
       const games = list.filter((m) => m.a === r.guild_id || m.b === r.guild_id);
       if (!games.length || games.some((m) => plays(m, r))) need.set(`${r.student_id}-1`, { m: r, no: 1 });
     });
-    // 순서를 아직 내지 않은 길드는 서버의 기본 순서와 같은 방법으로 두 번 나갈 사람을 정해 둔다
+    // 순서를 아직 내지 않은 팀은 서버의 기본 순서와 같은 방법으로 두 번 나갈 사람을 정해 둔다
     list.forEach((m) => ([[m.a, m.order_a], [m.b, m.order_b]] as const).forEach(([g, order]) => {
       const here = roster.filter((r) => r.guild_id === g && r.present).sort((a, b) => a.rnk - b.rnk);
       const able = here.filter((r) => r.usable >= MULTI_MIN); const more = Math.max(0, m.bouts - here.length);
@@ -168,6 +192,12 @@ function Manage({ state, pvp, onGone }: { state: PvpTeacherState; pvp: ReturnTyp
             {state.guilds.filter((g) => roster.some((r) => r.guild_id === g.id)).map((g) => (
               <div className="abs" key={g.id}><span><Logo guild={g} />{g.name}</span>{roster.filter((r) => r.guild_id === g.id).map((r) => <button key={r.student_id} type="button" disabled={!editable || busy} aria-pressed={!r.present} onClick={() => void control('ABSENT', day.id, r.present ? [...absent, r.student_id] : absent.filter((x) => x !== r.student_id))}>{r.name}</button>)}</div>
             ))}
+            {/* 이번 라운드에 쉬는 팀은 다음에 나오는 라운드에 미리 표시해 둔다. 라운드를 마쳐도 지워지지 않는다 */}
+            {state.guilds.filter((g) => !roster.some((r) => r.guild_id === g.id)).map((g) => {
+              const later = state.days.find((d) => d.day_no > day.day_no && d.phase === 'WAIT' && dayGroup(d) === dayGroup(day) && (state.rosters[String(d.id)] ?? []).some((r) => r.guild_id === g.id));
+              const all2 = later ? state.rosters[String(later.id)] : []; const off = all2.filter((r) => !r.present).map((r) => r.student_id);
+              return later && <div className="abs" key={g.id}><span><Logo guild={g} />{g.name} <small className="note">이번엔 쉼 · {later.label}부터</small></span>{all2.filter((r) => r.guild_id === g.id).map((r) => <button key={r.student_id} type="button" disabled={busy} aria-pressed={!r.present} onClick={() => void control('ABSENT', later.id, r.present ? [...off, r.student_id] : off.filter((x) => x !== r.student_id))}>{r.name}</button>)}</div>;
+            })}
           </div>}
           <div className="fd"><b>대진</b>{list.map((m) => { const v = scoreOf(m); return <button key={m.id} type="button" className="mk" aria-current={m.id === cur?.id} onClick={() => { setMPick(m.id); setOpenB(null); }}>{m.seq}. {guild(m.a)?.name}<span className="vs">vs</span>{guild(m.b)?.name}<small>{m.list.some((b) => b.status === 'DONE') ? `${v[0]} : ${v[1]}${isDone(m) ? ' · 끝' : ' · 진행 중'}` : `${m.bouts}경기`}</small></button>; })}</div>
         </section>
@@ -176,7 +206,7 @@ function Manage({ state, pvp, onGone }: { state: PvpTeacherState; pvp: ReturnTyp
         {cur && <MatchupPanel key={cur.id} state={state} m={cur} roster={roster} editable={editable} open={day.phase === 'OPEN'} see={see} setSee={setSee} chars={chars} busy={busy} control={control} nextId={day.phase === 'LOCKED' && state.event.status === 'LIVE' ? next?.b.id ?? null : null} openB={openB} setOpenB={setOpenB} />}
         </div>
       </div>
-      <h3 style={{ marginTop: 28 }}>길드 순위</h3>
+      <h3 style={{ marginTop: 28 }}>팀 순위</h3>
       <Standings guilds={state.guilds} matchups={state.matchups} />
       <h3 style={{ marginTop: 28 }}>대회 정리</h3>
       <div className="bt" style={{ marginTop: 0 }}>
@@ -206,7 +236,7 @@ function Rehearsal({ dayId, late, refresh }: { dayId: number; late: number[]; re
   );
 }
 
-/** 편성을 받는 동안 누가 아직 내지 않았는지 길드별로 한눈에 */
+/** 편성을 받는 동안 누가 아직 내지 않았는지 팀별로 한눈에 */
 function Progress({ guilds, roster, list, need, sent }: { guilds: PvpGuild[]; roster: PvpMember[]; list: PvpMatchup[]; need: { m: PvpMember; no: number }[]; sent: (id: number, no: number) => unknown }) {
   return (
     <section className="prg" aria-label="제출 현황">
@@ -279,8 +309,8 @@ function MatchupPanel({ state, m, roster, editable, open, see, setSee, chars, bu
         <>
           <div className="rps">{([0, 1] as const).map((t) => { const r = side[t][0]; const done = t ? m.ordered_b : m.ordered_a; const twice = [2, 3].map((no) => (orders[t] ?? []).filter((o) => o.squad_no === no && !(orders[t] ?? []).some((q) => q.student_id === o.student_id && q.squad_no > no)).map((o) => roster.find((x) => x.student_id === o.student_id)?.name).join(', ')); return <div key={t}><b>대표 {r?.name}</b> {open && <span className={done ? 'ok' : 'wait'}>{done ? '순서 제출' : '순서 기다리는 중'}</span>}<small>편린 {r?.owned}명 · 완성 콜렉션 {r?.completed}개 · 출석 {here[t]}명{twice.map((names2, i) => (names2 ? ` · ${i ? '세' : '두'} 번 출전 ${names2}` : '')).join('')}</small></div>; })}</div>
           {Math.max(...here) < 5 && editable
-            ? <div className="box"><p>{m.bouts > Math.min(...here) ? `모자란 만큼 두세 번 출전합니다 (${here[0]}명 대 ${here[1]}명).` : `${here[0]}명 대 ${here[1]}명 경기입니다.`}{m.bouts < Math.max(...here) ? ` ${m.bouts}명만 나가고, 누가 나갈지는 길드 대표가 고릅니다.` : ''} 경기 수를 고를 수 있습니다.</p><div className="seg">{[5, 4, 3, 2, 1].map((n) => <button key={n} type="button" aria-pressed={m.bouts === n} disabled={busy || (n !== m.bouts && n > Math.min(...here) * 3)} title={n > Math.min(...here) * 3 ? '한 사람은 세 번까지만 나갈 수 있어서 인원이 모자랍니다' : undefined} onClick={() => { if (n !== m.bouts) void control('BOUTS', m.id, n); }}>{n}경기</button>)}</div></div>
-            : Math.min(...here) < 5 && <p className="note" style={{ marginBottom: 8 }}>5명이 모두 나온 길드가 있어 5경기로 진행합니다. 모자란 만큼 두세 번 출전합니다.</p>}
+            ? <div className="box"><p>{m.bouts > Math.min(...here) ? `모자란 만큼 두세 번 출전합니다 (${here[0]}명 대 ${here[1]}명).` : `${here[0]}명 대 ${here[1]}명 경기입니다.`}{m.bouts < Math.max(...here) ? ` ${m.bouts}명만 나가고, 누가 나갈지는 팀 대표가 고릅니다.` : ''} 경기 수를 고를 수 있습니다.</p><div className="seg">{[5, 4, 3, 2, 1].map((n) => <button key={n} type="button" aria-pressed={m.bouts === n} disabled={busy || (n !== m.bouts && n > Math.min(...here) * 3)} title={n > Math.min(...here) * 3 ? '한 사람은 세 번까지만 나갈 수 있어서 인원이 모자랍니다' : undefined} onClick={() => { if (n !== m.bouts) void control('BOUTS', m.id, n); }}>{n}경기</button>)}</div></div>
+            : Math.min(...here) < 5 && <p className="note" style={{ marginBottom: 8 }}>5명이 모두 나온 팀이 있어 5경기로 진행합니다. 모자란 만큼 두세 번 출전합니다.</p>}
           {names.map((n, i) => <div className="tr" key={n}>{cell(0, i)}<div className="ct"><small>{n}</small></div>{cell(1, i)}</div>)}
           {open && <div className="bt"><button type="button" aria-pressed={see} onClick={() => setSee(!see)}>{see ? '편성 숨기기' : '제출한 편성 보기'}</button></div>}
         </>

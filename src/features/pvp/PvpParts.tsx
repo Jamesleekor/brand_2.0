@@ -121,7 +121,7 @@ export function Standings({ guilds, matchups, meGuild }: { guilds: PvpGuild[]; m
   const any = matchups.some(isDone);
   return (
     <table>
-      <thead><tr><th>순위</th><th>길드</th><th>승점</th><th>승</th><th>무</th><th>패</th><th>판 차이</th></tr></thead>
+      <thead><tr><th>순위</th><th>팀</th><th>승점</th><th>승</th><th>무</th><th>패</th><th>판 차이</th></tr></thead>
       <tbody>{list.map((s) => (
         <tr key={s.guild.id}><td><b>{any ? s.rank : '-'}</b></td><td><Logo guild={s.guild} /><b>{s.guild.name}</b>{s.guild.id === meGuild ? ' (우리)' : ''}</td><td><b>{s.points}</b></td><td>{s.win}</td><td>{s.draw}</td><td>{s.lose}</td><td>{s.diff > 0 ? `+${s.diff}` : s.diff}</td></tr>
       ))}</tbody>

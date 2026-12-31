@@ -11,7 +11,7 @@ create table if not exists public.pvp_picks (
   id bigint generated always as identity primary key,
   matchup_id bigint not null references public.pvp_matchups(id) on delete cascade,
   student_id integer not null references public.students(id) on delete cascade,
-  pick text not null check (pick in ('A', 'B', 'D')),           -- A·B = 그 길드 승리, D = 무승부
+  pick text not null check (pick in ('A', 'B', 'D')),           -- A·B = 그 팀 승리, D = 무승부
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   hit boolean,                                                  -- 대결이 끝나면 정해진다
@@ -155,8 +155,8 @@ begin
   if p_pick = 'D' and (select count(*) filter (where b.result->>'forfeit' is distinct from 'BOTH') % 2 = 1 from public.pvp_bouts b where b.matchup_id = v_m.id) then
     raise exception '이 대결은 경기 수가 홀수라 무승부가 나오지 않아요.' using errcode = 'P0001';
   end if;
-  select gm.guild_id into v_guild from public.guild_members gm where gm.student_id = a.o_student and gm.left_at is null and gm.guild_id in (v_m.guild_a, v_m.guild_b) limit 1;
-  if (v_guild = v_m.guild_a and p_pick = 'B') or (v_guild = v_m.guild_b and p_pick = 'A') then raise exception '우리 길드가 지는 쪽에는 걸 수 없어요.' using errcode = 'P0001'; end if;
+  select gm.guild_id into v_guild from public.pvp_side_members gm where gm.student_id = a.o_student and gm.left_at is null and gm.guild_id in (v_m.guild_a, v_m.guild_b) limit 1;
+  if (v_guild = v_m.guild_a and p_pick = 'B') or (v_guild = v_m.guild_b and p_pick = 'A') then raise exception '우리 팀이 지는 쪽에는 걸 수 없어요.' using errcode = 'P0001'; end if;
   insert into public.pvp_picks (matchup_id, student_id, pick) values (v_m.id, a.o_student, p_pick)
   on conflict (matchup_id, student_id) do update set pick = excluded.pick, updated_at = now() where public.pvp_picks.settled_at is null;
   return public._pvp_pick_common(v_e, a.o_student);

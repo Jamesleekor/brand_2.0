@@ -27,7 +27,7 @@ function writeDraft(key: string, no: number, cells: Cells | null) {
 
 export const isClosed = (day: PvpState['days'][number]) => day.phase !== 'OPEN' || (day.due_at !== null && Date.parse(day.due_at) < Date.now());
 export const myGames = (state: PvpState, dayId: number) => state.matchups.filter((m) => m.day_id === dayId && (m.a === state.me?.guild_id || m.b === state.me?.guild_id));
-/** 우리 길드 순서에서 내가 한 상대와 몇 번 싸우는지 */
+/** 우리 팀 순서에서 내가 한 상대와 몇 번 싸우는지 */
 export const myTimes = (state: PvpState, dayId: number) => Math.max(0, ...myGames(state, dayId).map((m) => timesIn(state, m, state.me?.id ?? 0)));
 const NTH = ['', '한 번', '두 번', '세 번'];
 
@@ -205,12 +205,12 @@ export function Todo({ state, dayId, onOrder }: { state: PvpState; dayId: number
   if (absent) list.push({ text: '오늘은 결석으로 표시되어 있어요.', bad: true });
   else if (!closed) {
     if (times > 1 && miss.some((n) => n > 1)) list.push({ text: `${NTH[times]} 출전해요. ${miss.filter((n) => n > 1).map((n) => `스쿼드 ${n}`).join(', ')}도 내 주세요.`, bad: true });
-    if (chief && left.length) list.push({ text: reset ? '결석이나 경기 수가 바뀌어 출전 순서가 지워졌어요.' : `길드 대표예요. 출전 순서 ${left.length}개가 남았어요.`, bad: true, go: true });
+    if (chief && left.length) list.push({ text: reset ? '결석이나 경기 수가 바뀌어 출전 순서가 지워졌어요.' : `팀 대표예요. 출전 순서 ${left.length}개가 남았어요.`, bad: true, go: true });
   } else if (day.phase === 'OPEN' || day.phase === 'LOCKED') {
     if (miss.length) list.push({ text: `마감까지 내지 않은 ${miss[0] === 1 ? '편성' : `스쿼드 ${miss[0]}`}의 경기는 부전패예요.`, bad: true });
   }
   const done = miss.length === 0;
-  if (games.length === 0) return <div className="td"><div className="stt"><b>이번 라운드는 쉬어요</b><span>{more.length ? '우리 길드 차례가 오면 편성을 받아요' : '오늘 우리 길드 경기는 끝났어요'}</span></div>{more.length > 0 && <p><b>다음 상대</b> {more.map((m) => state.guilds.find((g) => g.id === (mine(m) === 'a' ? m.b : m.a))?.name).join(', ')}</p>}</div>;
+  if (games.length === 0) return <div className="td"><div className="stt"><b>이번 라운드는 쉬어요</b><span>{more.length ? '우리 팀 차례가 오면 편성을 받아요' : '오늘 우리 팀 경기는 끝났어요'}</span></div>{more.length > 0 && <p><b>다음 상대</b> {more.map((m) => state.guilds.find((g) => g.id === (mine(m) === 'a' ? m.b : m.a))?.name).join(', ')}</p>}</div>;
   return (
     <div className="td">
       <div className={`stt ${closed ? 'lk' : done ? 'sent' : ''}`}><b>{day.phase === 'WAIT' ? '아직 편성을 받지 않아요' : closed ? '편성 마감' : done ? '제출 완료' : absent ? '결석' : has(1) ? `스쿼드 ${miss[0]} 미제출` : '미제출 · 내지 않으면 부전패'}</b><span>{closed ? '' : day.due_at ? `${dueText(day.due_at)} 자동 마감` : '선생님이 마감할 때까지'}</span></div>
