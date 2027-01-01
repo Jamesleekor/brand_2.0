@@ -47,6 +47,17 @@ const FIRST_TO_FIFTH_GAPS = [
   { month: '12월', gap: RANKINGS[0].gs - RANKINGS[4].gs },
 ] as const;
 
+const DECEMBER_MVP = { name: '부희주', title: '새벽 앞에 선 자' } as const;
+const DOUBLE_WINNERS = [
+  { name: '류은우', months: '4월 · 6월' },
+  { name: '김서영', months: '3월 · 7월' },
+  { name: DECEMBER_MVP.name, months: '9월 · 12월' },
+] as const;
+const RIVALS = ['한서현', '이준혁', '정민준', '이태우'] as const;
+
+const PAGE_COUNT = 3;
+const NEXT_LABELS = ['12월 기록 보기 →', '월간 MVP 보기 →', '← 우승 축전 보기'] as const;
+
 const score = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function getHiddenUntilKey(studentId: number | null) {
@@ -75,7 +86,7 @@ export function MonthlyCelebrationModal({ isOpen, studentId, onClose }: MonthlyC
 }
 
 function CelebrationDialog({ studentId, onClose }: Omit<MonthlyCelebrationModalProps, 'isOpen'>) {
-  const [showResults, setShowResults] = useState(false);
+  const [page, setPage] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -98,8 +109,8 @@ function CelebrationDialog({ studentId, onClose }: Omit<MonthlyCelebrationModalP
     };
   }, []);
 
-  function switchPage() {
-    setShowResults(!showResults);
+  function goToPage(nextPage: number) {
+    setPage(nextPage);
     contentRef.current?.scrollTo({ top: 0 });
   }
 
@@ -125,19 +136,26 @@ function CelebrationDialog({ studentId, onClose }: Omit<MonthlyCelebrationModalP
       <header className={styles.modalTop}>
         <h2 id="monthly-celebration-title">{CELEBRATION_TITLE}</h2>
         <div className={styles.modalActions}>
-          <span className={styles.pageIndex} aria-live="polite">{showResults ? '2 / 2' : '1 / 2'}</span>
+          <span className={styles.pageIndex} aria-live="polite">{page + 1} / {PAGE_COUNT}</span>
           <button type="button" className={cn(styles.button, styles.icon)} aria-label="축전 닫기" onClick={onClose}>×</button>
         </div>
       </header>
 
-      <div className={cn(styles.modalContent, !showResults && styles.coverContent)} ref={contentRef} tabIndex={-1}>
-        {showResults ? <CelebrationResults /> : <CelebrationCover />}
+      <div className={cn(styles.modalContent, page !== 1 && styles.coverContent)} ref={contentRef} tabIndex={-1}>
+        {page === 0 && <CelebrationCover />}
+        {page === 1 && <CelebrationResults />}
+        {page === 2 && <CelebrationMvp />}
       </div>
 
       <footer className={styles.modalBottom}>
-        <button type="button" className={cn(styles.button, styles.primary, styles.switchPage)} onClick={switchPage}>
-          {showResults ? '← 우승 축전 보기' : '12월 기록 보기 →'}
-        </button>
+        <div className={styles.modalActions}>
+          {page === 1 && (
+            <button type="button" className={cn(styles.button, styles.previousPage)} aria-label="이전 쪽: 우승 축전" onClick={() => goToPage(0)}>←</button>
+          )}
+          <button type="button" className={cn(styles.button, styles.primary, styles.switchPage)} onClick={() => goToPage((page + 1) % PAGE_COUNT)}>
+            {NEXT_LABELS[page]}
+          </button>
+        </div>
         <div className={styles.modalActions}>
           <button type="button" className={cn(styles.button, styles.snooze)} onClick={hideForAWeek} aria-label="일주일간 자동으로 열지 않기">
             7일간 숨기기
@@ -258,6 +276,42 @@ function CelebrationResults() {
           </dl>
           <p className={styles.gapNote}>다섯 길드가 시즌 2에서 가장 가까이 붙은 달이었습니다.</p>
         </section>
+      </div>
+    </section>
+  );
+}
+
+function CelebrationMvp() {
+  const [stillOnly] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const poster = CELEBRATION_ASSETS + '2026DEC-MVP-Poster.webp';
+  const alt = '저무는 시대의 마지막 새벽을 지켜보는 화신 「' + DECEMBER_MVP.title + '」';
+
+  return (
+    <section className={styles.mvp} aria-labelledby="monthly-celebration-mvp">
+      <div className={styles.incarnation}>
+        {stillOnly
+          ? <img src={poster} alt={alt} />
+          : <video src={CELEBRATION_ASSETS + '2026DEC-MVP.mp4'} poster={poster} aria-label={alt} autoPlay muted loop playsInline />}
+      </div>
+      <div className={styles.mvpCopy}>
+        <p className={styles.label}>2026년의 마지막 월간 MVP</p>
+        <h3 id="monthly-celebration-mvp">{DECEMBER_MVP.name}</h3>
+        <p className={styles.epithet}>{DECEMBER_MVP.title}</p>
+        <p className={styles.mvpStory}>
+          9월 「딛고 일어서는 자」에 이은 두 번째 우승입니다.
+          류은우, 김서영에 이어 2026년 세 번째 2회 우승자가 되었습니다.
+        </p>
+        <ul className={styles.doubleWinners} aria-label="2026년 월간 MVP 2회 우승자">
+          {DOUBLE_WINNERS.map(({ name, months }) => <li key={name}><strong>{name}</strong><span>{months}</span></li>)}
+        </ul>
+        <div className={styles.runnerUp}>
+          <h4>준우승</h4>
+          <p><strong>김서영</strong><span>본선 진출 7회, 역대 최다 타이기록</span></p>
+        </div>
+        <div className={styles.rivals}>
+          <h4>대적자</h4>
+          <ul>{RIVALS.map((rival) => <li key={rival}>{rival}</li>)}</ul>
+        </div>
       </div>
     </section>
   );

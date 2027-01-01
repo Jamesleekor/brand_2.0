@@ -375,7 +375,58 @@
 
 .gaps div:last-child :where(dt, span) { color: var(--gold); }
 
+/* ── 3쪽: 12월 월간 MVP ── */
+.previousPage { display: none; width: 44px; padding-inline: 0; }
+
+.mvp { position: relative; display: grid; align-content: start; min-height: 100%; background: #0b0d1c; }
+
+.incarnation { aspect-ratio: 16 / 10; overflow: hidden; mask-image: linear-gradient(180deg, #000 74%, transparent); }
+
+.incarnation :where(img, video) { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+
+.mvpCopy { position: relative; margin-top: -26px; padding: 0 18px 24px; word-break: keep-all; }
+
+.mvpCopy h3 {
+  margin-top: 2px;
+  font: 700 56px / 1.15 "December Celebration Display", "December Celebration Sans", serif;
+  letter-spacing: -.04em;
+}
+
+.epithet { font-size: 23px; font-weight: 800; line-height: 1.3; letter-spacing: -.03em; color: #ffd48a; }
+
+.mvpStory { margin-top: 10px; font-size: 16px; line-height: 1.58; text-wrap: pretty; }
+
+.doubleWinners { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 13px 0 0; padding: 0; }
+
+.doubleWinners li { padding-top: 7px; border-top: 2px solid #6c6a86; }
+
+.doubleWinners strong { display: block; font-size: 18px; font-weight: 800; line-height: 1.25; }
+
+.doubleWinners span { font-size: 15px; line-height: 1.3; color: #e4deee; }
+
+.doubleWinners li:last-child { border-top-color: #ffd48a; }
+
+.doubleWinners li:last-child :where(strong, span) { color: #ffd48a; }
+
+.runnerUp, .rivals { display: grid; grid-template-columns: 66px minmax(0, 1fr); align-items: baseline; gap: 10px; margin-top: 15px; }
+
+.rivals { margin-top: 9px; }
+
+.runnerUp h4, .rivals h4 { font-size: 15px; font-weight: 700; line-height: 1.3; color: #ffd48a; }
+
+.runnerUp p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; }
+
+.runnerUp strong { font-size: 20px; font-weight: 800; line-height: 1.3; }
+
+.runnerUp span { font-size: 15px; line-height: 1.4; }
+
+.rivals ul { display: flex; flex-wrap: wrap; gap: 2px 15px; list-style: none; margin: 0; padding: 0; }
+
+.rivals li { font-size: 17px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+
 @media (min-width: 640px) {
+  .previousPage { display: inline-block; }
+  .mvpCopy { padding-inline: 28px; }
   .popup { width: min(1152px, calc(100% - 40px)); height: min(93dvh, calc(100dvh - 40px)); max-height: none; border-radius: 26px; }
   .modalTop, .modalBottom { padding-inline: 23px; }
   .modalTop { height: 72px; padding-block: 13px; }
@@ -429,6 +480,12 @@
   .rankList .rank { font-size: 19px; }
   .recordColumn { gap: 30px; }
   .recordValue strong { font-size: 64px; }
+  .mvp { grid-template-columns: minmax(0, 1fr) 444px; align-content: stretch; align-items: center; }
+  .incarnation { position: absolute; inset: 0 340px 0 0; aspect-ratio: auto; mask-image: linear-gradient(90deg, #000 66%, transparent); }
+  .mvpCopy { grid-column: 2; margin: 0; padding: 14px 34px 14px 0; text-shadow: 0 1px 10px #0b0d1c; }
+  .mvpCopy h3 { font-size: clamp(64px, 11dvh, 88px); line-height: 1.1; }
+  .epithet { font-size: 27px; }
+  .mvpStory { font-size: 17px; }
 }
 
 @media (min-width: 1024px) and (min-height: 820px) {
@@ -436,6 +493,10 @@
   .crew { padding-bottom: 28px; }
   .rankList li { padding-block: 17px; }
   .recordColumn { gap: 44px; }
+  .mvpStory { margin-top: 18px; font-size: 18px; }
+  .doubleWinners { margin-top: 24px; }
+  .runnerUp { margin-top: 28px; }
+  .rivals { margin-top: 16px; }
 }
 
 @media (max-width: 355px) {
