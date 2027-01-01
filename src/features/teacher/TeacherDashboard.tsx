@@ -7,7 +7,7 @@ import { DashboardActionWorklist, useTeacherActions } from '@/components/teacher
 import { supabase } from '@/lib/supabase/client';
 import { useClassroomId, useCurrentStudent } from '@/stores/auth_store';
 import { formatNumber } from '@/lib/utils/format';
-import { MonthlyCelebrationModal, shouldOpenMonthlyCelebration } from '@/features/dashboard/MonthlyCelebrationModal';
+import { MONTHLY_CELEBRATION_BUTTON_LABEL, MonthlyCelebrationModal, shouldOpenMonthlyCelebration } from '@/features/dashboard/MonthlyCelebrationModal';
 
 function OperatingSummary() {
   const actions = useTeacherActions();
@@ -123,8 +123,8 @@ export default function TeacherDashboard() {
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => setCelebrationOpen(true)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-gold/40 bg-gold/10 px-3 py-2 text-xs font-black text-gold transition hover:border-gold/70 hover:bg-gold/20"
-          aria-label="2026년 10월 최고의 길드 축전 미리보기">
-          <Sparkles size={15} /> 10월 축전 보기
+          aria-label={MONTHLY_CELEBRATION_BUTTON_LABEL}>
+          <Sparkles size={15} /> {MONTHLY_CELEBRATION_BUTTON_LABEL}
         </button>
         <span className="rounded-lg border border-line bg-bg-card px-3 py-2 text-xs text-text-muted">30초 자동 갱신</span>
       </div>

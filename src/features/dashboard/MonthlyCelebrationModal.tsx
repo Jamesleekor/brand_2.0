@@ -1,34 +1,51 @@
 import { useEffect, useRef, useState } from 'react';
-import { NOVEMBER_2026_MVP } from '@/lib/mvp/november_2026';
 import { cn } from '@/lib/utils/cn';
 import styles from './monthlyCelebration.module.css';
 
-const CELEBRATION_PERIOD = '2026-11';
-const CELEBRATION_TITLE = '2026년 11월 축전';
-export const MONTHLY_CELEBRATION_BUTTON_LABEL = '11월 최고의 길드 축전 보기';
+const CELEBRATION_PERIOD = '2026-12';
+const CELEBRATION_TITLE = '2026년 12월 축전';
+export const MONTHLY_CELEBRATION_BUTTON_LABEL = '12월 최고의 길드 축전 보기';
 
 const HIDDEN_KEY = 'brand:celebration:hidden-until:' + CELEBRATION_PERIOD;
 const HIDE_FOR_A_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-const COVER_URL = import.meta.env.BASE_URL + 'assets/guild/celebration/2026NOV-Top1Guild-Supernova.webp';
+const CELEBRATION_ASSETS = import.meta.env.BASE_URL + 'assets/guild/celebration/';
+const GUILD_LOGOS = 'https://cdn.jsdelivr.net/gh/Jamesleekor/brand-assets@main/guild/2026_guild_logo/';
 
+// 2026-12 길드 마감 v4(2026-12-30 확인) 기준 확정 점수
 const RANKINGS = [
-  { guild: '슈퍼노바', gs: 8398.99, guardian: '이태우', contribution: 782.36 },
-  { guild: '루나 네이비', gs: 7983.33, guardian: '이준혁', contribution: 765.09 },
-  { guild: '와사비', gs: 7902.38, guardian: '한서현', contribution: 755.62 },
-  { guild: '아블루션', gs: 7867.11, guardian: '정민준', contribution: 761.15 },
-  { guild: 'Phoenix', gs: 6925.71, guardian: '박시우', contribution: 742.24 },
+  { guild: '아블루션', logo: '2-Ablution.webp', gs: 8205.66, guardian: '정민준', contribution: 810.63, note: '다섯 길드 중 미션 점수 1위' },
+  { guild: '루나 네이비', logo: '2-LunaNavy.webp', gs: 8111.26, guardian: '김서영', contribution: 786.67, note: '퀴즈 로얄 단독 우승' },
+  { guild: '와사비', logo: '2-Wasabi.webp', gs: 7984.01, guardian: '이아정 · 한서현', contribution: 770.19, note: '기여도 750점 이상 4명, 최다' },
+  { guild: '슈퍼노바', logo: '2-Supernova.webp', gs: 7664.53, guardian: '부희주', contribution: 775.00, note: '9 · 10 · 11월 3개월 연속 우승 길드' },
+  { guild: 'Phoenix', logo: '2-Phoenix.webp', gs: 7457.52, guardian: '박시우', contribution: 751.50, note: '넉 달 내내 점수가 오른 유일한 길드' },
 ] as const;
 
 const CHAMPION = RANKINGS[0];
-const METRICS = [
-  { label: '최종 GS', value: CHAMPION.gs, unit: '' },
-  { label: '미션 GS', value: 4704.54, unit: '' },
-  { label: '평균 기여도', value: 747.59, unit: '점' },
+
+// 아블루션의 넉 달. 위치(x, y)는 상승 곡선 그림 안의 백분율이며, y는 순위가 낮을수록 깊다.
+const ASCENT = [
+  { month: '9월', rank: 5, gs: 2705.54, x: 9, y: 82 },
+  { month: '10월', rank: 2, gs: 8403.89, x: 31, y: 40 },
+  { month: '11월', rank: 4, gs: 7867.11, x: 52, y: 68 },
 ] as const;
-const RIVALS = ['부희주', '이아정', '박시우'] as const;
-const GS_GAP_SECOND_TO_FOURTH = RANKINGS[1].gs - RANKINGS[3].gs;
-const PHOENIX_GS_INCREASE = RANKINGS[4].gs - 6268.46;
-const OCTOBER_CONTRIBUTION_RECORD = 779.50;
+
+const FIRST_WINNERS = [
+  { name: '정민준', element: 'fire', role: '불', record: '12월 기여도 전체 1위' },
+  { name: '김윤우', element: 'light', role: '빛', record: '12월 기여도 전체 2위' },
+  { name: '박시현', element: 'water', role: '물', record: '고대인의 하루 S등급' },
+] as const;
+const RETURNING_WINNERS = [
+  { name: '민사랑', element: 'earth', role: '땅', record: '12월 미션 모두 S등급' },
+  { name: '이현석', element: 'wind', role: '바람', record: '퀴즈 로얄 S등급' },
+] as const;
+
+const FORMER_CONTRIBUTION_RECORD = 782.36;
+const FIRST_TO_FIFTH_GAPS = [
+  { month: '9월', gap: 5488.36 },
+  { month: '10월', gap: 2468.50 },
+  { month: '11월', gap: 1473.28 },
+  { month: '12월', gap: RANKINGS[0].gs - RANKINGS[4].gs },
+] as const;
 
 const score = new Intl.NumberFormat('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -113,13 +130,13 @@ function CelebrationDialog({ studentId, onClose }: Omit<MonthlyCelebrationModalP
         </div>
       </header>
 
-      <div className={styles.modalContent} ref={contentRef} tabIndex={-1}>
+      <div className={cn(styles.modalContent, !showResults && styles.coverContent)} ref={contentRef} tabIndex={-1}>
         {showResults ? <CelebrationResults /> : <CelebrationCover />}
       </div>
 
       <footer className={styles.modalBottom}>
         <button type="button" className={cn(styles.button, styles.primary, styles.switchPage)} onClick={switchPage}>
-          {showResults ? '← 우승 축전 보기' : '11월 기록 보기 →'}
+          {showResults ? '← 우승 축전 보기' : '12월 기록 보기 →'}
         </button>
         <div className={styles.modalActions}>
           <button type="button" className={cn(styles.button, styles.snooze)} onClick={hideForAWeek} aria-label="일주일간 자동으로 열지 않기">
@@ -135,97 +152,113 @@ function CelebrationDialog({ studentId, onClose }: Omit<MonthlyCelebrationModalP
 function CelebrationCover() {
   return (
     <section className={styles.scene} aria-labelledby="monthly-celebration-cover">
-      <figure className={styles.art}>
-        <img
-          src={COVER_URL}
-          width={1080}
-          height={810}
-          alt="앞선 두 왕관이 놓인 단상 앞, 슈퍼노바 수정 위로 11월의 왕관이 내려오고 피닉스가 날개를 펼친다."
-        />
-      </figure>
+      <img className={styles.sea} src={CELEBRATION_ASSETS + '2026DEC-Sunken-Temple.webp'} alt="" />
+      <div className={styles.bubbles} aria-hidden="true">
+        {Array.from({ length: 7 }, (_, index) => <i key={index} />)}
+      </div>
+
       <div className={styles.heroCopy}>
-        <p className={styles.label}>11월 최고의 길드</p>
-        <h3 id="monthly-celebration-cover">세 번째 왕관</h3>
-        <p className={styles.champion}><strong>{CHAMPION.guild}</strong><span>9–11월 3개월 연속 우승</span></p>
-        <p className={styles.heroDescription}>
-          <span>네 길드원이 함께 <strong className={styles.keep}>세 번째 왕관</strong>을 들어 올렸습니다.</span>
-          <span><strong className={styles.keep}>공식 미션 GS</strong>와 <strong className={styles.keep}>평균 개인기여도</strong>도 1위였습니다.</span>
-        </p>
-        <dl className={cn(styles.metrics, styles.numeric)}>
-          {METRICS.map(({ label, value, unit }) => (
-            <div className={styles.metric} key={label}>
-              <dt>{label}</dt>
-              <dd>{score.format(value)}{unit}</dd>
-            </div>
+        <p className={styles.label}>12월 최고의 길드</p>
+        <h3 id="monthly-celebration-cover"><span>마침내,</span> <span>수면 위로</span></h3>
+        <p className={styles.champion}><strong>{CHAMPION.guild}</strong><span>창단 이후 첫 월간 우승</span></p>
+        <div className={cn(styles.letter, styles.numeric)}>
+          <p>
+            9월에 맨 아래에서 출발한 길드가 12월의 1위가 되었습니다.
+            석 달을 내리 우승한 슈퍼노바의 연승도 여기서 멈췄습니다.
+          </p>
+          <p>
+            퀴즈 로얄에서는 다섯 명 중 네 명이 S등급을 받았습니다. 어느 길드보다 많은 수입니다.
+            2위 루나 네이비와는 단 <strong>{score.format(RANKINGS[0].gs - RANKINGS[1].gs)}점</strong> 차이였습니다.
+          </p>
+        </div>
+      </div>
+
+      <div className={cn(styles.ascent, styles.numeric)}>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M9 82 C17 82 22 40 31 40 S43 68 52 68 S66 44 74 34" />
+        </svg>
+        <ol aria-label="아블루션의 월별 길드 순위">
+          {ASCENT.map(({ month, rank, gs, x, y }) => (
+            <li key={month} style={{ left: x + '%', top: y + '%' }}>
+              <span>{month}</span><strong>{rank}위</strong><small>{score.format(gs)}</small>
+            </li>
           ))}
-        </dl>
+          <li className={styles.summit}>
+            <span>12월</span><strong>1위</strong><small>{score.format(CHAMPION.gs)}</small>
+          </li>
+        </ol>
+        <img
+          className={styles.whale}
+          src={CELEBRATION_ASSETS + '2026DEC-Top1Guild-Ablution.webp'}
+          width={760}
+          height={593}
+          alt="햇빛이 쏟아지는 수면을 향해 솟아오르는 아블루션의 흰고래"
+        />
+      </div>
+
+      <div className={styles.crew}>
+        <section className={styles.firstWinners} aria-labelledby="monthly-celebration-first">
+          <h4 id="monthly-celebration-first"><strong>생애 첫 월 우승</strong><span>시즌 1부터 통틀어 처음입니다</span></h4>
+          <ul>{FIRST_WINNERS.map((member) => <CrewMember key={member.name} {...member} />)}</ul>
+        </section>
+        <section className={styles.returningWinners} aria-labelledby="monthly-celebration-again">
+          <h4 id="monthly-celebration-again"><strong>다시 오른 정상</strong><span>시즌 1 우승 경험자</span></h4>
+          <ul>{RETURNING_WINNERS.map((member) => <CrewMember key={member.name} {...member} />)}</ul>
+        </section>
       </div>
     </section>
   );
 }
 
+function CrewMember({ name, element, role, record }: { name: string; element: string; role: string; record: string }) {
+  return (
+    <li>
+      <img src={CELEBRATION_ASSETS + '2026DEC-element-' + element + '.webp'} alt={role + ' 속성'} width={56} height={56} />
+      <p><strong>{name}</strong><span>{record}</span></p>
+    </li>
+  );
+}
+
 function CelebrationResults() {
   return (
-    <section className={styles.results} aria-label="11월 공식 결산과 월간 MVP">
-      <section className={styles.records} aria-labelledby="monthly-celebration-rankings">
-        <h3 className={styles.sectionHeading} id="monthly-celebration-rankings">11월 길드 최종 순위</h3>
-        <table className={cn(styles.rankTable, styles.numeric)}>
-          <colgroup>
-            <col className={styles.rankCol} />
-            <col className={styles.guildCol} />
-            <col className={styles.gsCol} />
-            <col />
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col" className={styles.rank}>순위</th>
-              <th scope="col">길드</th>
-              <th scope="col" className={styles.gs}>최종 GS</th>
-              <th scope="col" className={styles.guardian}>길드의 수호신</th>
-            </tr>
-          </thead>
-          <tbody>
-            {RANKINGS.map(({ guild, gs, guardian, contribution }, index) => (
-              <tr key={guild} className={index === 0 ? styles.champions : undefined}>
-                <td className={styles.rank}>{index + 1}위</td>
-                <td className={styles.guild}>{guild}</td>
-                <td className={styles.gs}>{score.format(gs)}</td>
-                <td className={styles.guardian}><span>{guardian}</span><small>{score.format(contribution)}점</small></td>
-              </tr>
+    <section className={cn(styles.results, styles.numeric)} aria-label="12월 길드 공식 결산">
+      <section aria-labelledby="monthly-celebration-rankings">
+        <h3 className={styles.sectionHeading} id="monthly-celebration-rankings">12월 길드 최종 순위</h3>
+        <ol className={styles.rankList}>
+          {RANKINGS.map(({ guild, logo, gs, guardian, contribution, note }, index) => (
+            <li key={guild} className={index === 0 ? styles.champions : undefined}>
+              <span className={styles.rank}>{index + 1}위</span>
+              <img src={GUILD_LOGOS + logo} alt="" />
+              <p className={styles.guild}><strong>{guild}</strong><span>{note}</span></p>
+              <p className={styles.gs}><strong>{score.format(gs)}</strong><span>최종 GS</span></p>
+              <p className={styles.guardian}><strong>{guardian}</strong><span>길드의 수호신 {score.format(contribution)}점</span></p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <div className={styles.recordColumn}>
+        <section className={styles.record} aria-labelledby="monthly-celebration-record">
+          <h3 className={styles.sectionHeading} id="monthly-celebration-record">시즌 2 최고 기여도</h3>
+          <p className={styles.recordValue}><strong>{score.format(CHAMPION.contribution)}</strong><span>{CHAMPION.guardian}</span></p>
+          <p>
+            한 달 개인기여도가 800점을 넘은 것은 시즌 2에서 처음입니다.
+            종전 기록은 11월 이태우의 {score.format(FORMER_CONTRIBUTION_RECORD)}점이었습니다.
+          </p>
+        </section>
+        <section aria-labelledby="monthly-celebration-gap">
+          <h3 className={styles.sectionHeading} id="monthly-celebration-gap">1위와 5위의 점수 차</h3>
+          <dl className={styles.gaps}>
+            {FIRST_TO_FIFTH_GAPS.map(({ month, gap }) => (
+              <div key={month}>
+                <dt>{month}</dt>
+                <dd><i style={{ width: (gap / FIRST_TO_FIFTH_GAPS[0].gap) * 100 + '%' }} /><span>{score.format(gap)}</span></dd>
+              </div>
             ))}
-          </tbody>
-        </table>
-        <div className={cn(styles.resultNotes, styles.numeric)}>
-          <p>2~4위의 격차는 <strong>{score.format(GS_GAP_SECOND_TO_FOURTH)} GS</strong>였습니다.</p>
-          <p>Phoenix는 10월보다 <strong>{score.format(PHOENIX_GS_INCREASE)} GS</strong>를 더 얻었습니다.</p>
-        </div>
-      </section>
-      <section className={styles.mvp} aria-labelledby="monthly-celebration-mvp">
-        <div className={styles.mvpFeature}>
-          <figure className={styles.portrait}>
-            <img
-              src={NOVEMBER_2026_MVP.imageUrl}
-              width={1024}
-              height={1536}
-              alt="황금룡을 소환한 11월 월간 MVP 이태우의 화신"
-            />
-          </figure>
-          <div className={styles.mvpCopy}>
-            <p className={styles.label}>11월 월간 MVP</p>
-            <h3 id="monthly-celebration-mvp">{NOVEMBER_2026_MVP.name}</h3>
-            <p className={styles.epithet}>{NOVEMBER_2026_MVP.title}</p>
-            <div className={cn(styles.record, styles.numeric)}>
-              <p>월간 개인기여도 최고점</p>
-              <strong>{score.format(CHAMPION.contribution)}점</strong>
-              <p>10월 기록 {score.format(OCTOBER_CONTRIBUTION_RECORD)}점 경신</p>
-            </div>
-          </div>
-        </div>
-        <div className={styles.rivals}>
-          <h4>그 달의 대적자</h4>
-          <ul>{RIVALS.map((rival) => <li key={rival}>{rival}</li>)}</ul>
-        </div>
-      </section>
+          </dl>
+          <p className={styles.gapNote}>다섯 길드가 시즌 2에서 가장 가까이 붙은 달이었습니다.</p>
+        </section>
+      </div>
     </section>
   );
 }

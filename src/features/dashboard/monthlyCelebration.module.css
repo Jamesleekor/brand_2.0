@@ -1,34 +1,34 @@
 @font-face {
-  font-family: "November Celebration Sans";
-  src: url("./assets/november-celebration-sans-regular.woff2") format("woff2");
+  font-family: "December Celebration Sans";
+  src: url("./assets/december-celebration-sans-regular.woff2") format("woff2");
   font-style: normal;
   font-weight: 400 600;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "November Celebration Sans";
-  src: url("./assets/november-celebration-sans-bold.woff2") format("woff2");
+  font-family: "December Celebration Sans";
+  src: url("./assets/december-celebration-sans-bold.woff2") format("woff2");
   font-style: normal;
   font-weight: 650 900;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "November Celebration Display";
-  src: url("./assets/november-celebration-title.woff2") format("woff2");
+  font-family: "December Celebration Display";
+  src: url("./assets/december-celebration-title.woff2") format("woff2");
   font-weight: 700;
   font-display: swap;
 }
 
 .popup {
-  --text: #faf3e9;
-  --soft: #e2d6c8;
-  --gold: #f8d28b;
-  --line: #514057;
-  --line-gold: #7e6250;
+  --text: #f1fbfd;
+  --soft: #cfe9ee;
+  --gold: #ffe3a0;
+  --line: #2b5a69;
+  --line-gold: #5b8d99;
   color-scheme: dark;
-  font-family: "November Celebration Sans", "Malgun Gothic", system-ui, sans-serif;
+  font-family: "December Celebration Sans", "Malgun Gothic", system-ui, sans-serif;
 }
 
 .popup :where(h2, h3, h4, p, figure, dl, dd) { margin: 0; }
@@ -48,14 +48,13 @@
   color: var(--text);
   border: 1px solid var(--line-gold);
   border-radius: 22px;
-  background: radial-gradient(ellipse at 22% 0, #2a1e38 0%, transparent 56%),
-    linear-gradient(150deg, #1a1325 0%, #100c19 96%);
+  background: linear-gradient(170deg, #0c4557 0%, #062531 52%, #04191f 100%);
   box-shadow: 0 26px 90px rgb(0 0 0 / .6);
 }
 
 .popup[open] { display: flex; flex-direction: column; }
 
-.popup::backdrop { background: rgb(5 3 10 / .62); backdrop-filter: blur(10px); }
+.popup::backdrop { background: rgb(1 10 14 / .66); backdrop-filter: blur(10px); }
 
 .modalTop, .modalBottom {
   display: flex;
@@ -68,7 +67,7 @@
 
 .modalTop { height: 65px; padding-block: 10px; border-bottom: 1px solid var(--line); }
 
-.modalBottom { height: 61px; padding-block: 8px; border-top: 1px solid var(--line); background: #130d1c; }
+.modalBottom { height: 61px; padding-block: 8px; border-top: 1px solid var(--line); background: #04191f; }
 
 .modalTop h2 { flex: 1 1 auto; white-space: nowrap; font-size: 22px; line-height: 1.2; font-weight: 800; letter-spacing: -.055em; }
 
@@ -87,7 +86,7 @@
   padding: 6px 11px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #23192f;
+  background: #0d3542;
   color: var(--text);
   font: inherit;
   font-size: 15px;
@@ -97,9 +96,9 @@
   cursor: pointer;
 }
 
-.button:hover { border-color: #a58369; background: #35243f; }
+.button:hover { border-color: #8fc3cd; background: #154b5b; }
 
-.button.primary { background: #f3cf8d; border-color: #f3cf8d; color: #271827; }
+.button.primary { background: #f3cf8d; border-color: #f3cf8d; color: #0b2a34; }
 
 .button.primary:hover { background: #ffe2a7; }
 
@@ -122,170 +121,259 @@
 
 .modalContent:focus { outline: none; }
 
+.coverContent { padding: 0; }
+
+.label { color: var(--gold); font-weight: 700; font-size: 16px; line-height: 1.35; }
+
+/* ── 1쪽: 해저 신전에서 수면으로 ── */
 .scene {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 15px;
-  align-content: start;
+  min-height: 100%;
+  background: #05222c;
 }
 
-.art, .portrait {
-  overflow: hidden;
-  border-radius: 13px;
-  border: 1px solid var(--line-gold);
-  background: #120c1b;
+.sea {
+  position: absolute;
+  z-index: -2;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 640px;
+  max-width: none;
+  object-fit: cover;
+  object-position: 78% 0;
 }
 
-.art img, .portrait img { display: block; width: 100%; height: auto; }
+.scene::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(3 28 38 / .62) 0, rgb(3 28 38 / .3) 230px, rgb(4 30 40 / .72) 480px, #05222c 636px);
+}
 
-.heroCopy, .mvpCopy { min-width: 0; }
+.heroCopy { min-width: 0; padding: 20px 18px 0; text-shadow: 0 1px 12px rgb(2 22 30 / .75); }
 
-.heroCopy > *, .mvpCopy > * { word-break: keep-all; overflow-wrap: break-word; }
-
-.label { color: var(--gold); font-weight: 700; font-size: 15px; line-height: 1.35; }
+.heroCopy p { word-break: keep-all; overflow-wrap: break-word; }
 
 .heroCopy h3 {
   margin-top: 4px;
-  font: 700 clamp(32px, 8vw, 39px) / 1.15 "November Celebration Display", "November Celebration Sans", serif;
-  letter-spacing: -.065em;
+  font: 700 clamp(40px, 11.4vw, 54px) / 1.14 "December Celebration Display", "December Celebration Sans", serif;
+  letter-spacing: -.05em;
 }
 
-.champion {
-  display: flex;
-  gap: 8px 11px;
-  flex-wrap: wrap;
-  align-items: baseline;
-  margin-top: 7px;
+.heroCopy h3 span { white-space: nowrap; }
+
+.champion { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 11px; margin-top: 9px; }
+
+.champion strong { font-size: 25px; line-height: 1.15; letter-spacing: -.03em; }
+
+.champion span { color: var(--gold); font-weight: 700; font-size: 16px; }
+
+.letter { display: grid; gap: 9px; text-wrap: pretty; margin-top: 13px; font-size: 16px; line-height: 1.6; }
+
+.letter strong { color: var(--gold); white-space: nowrap; }
+
+.ascent { position: relative; height: 320px; margin: 10px 12px 0; }
+
+.ascent svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+.ascent path {
+  fill: none;
+  stroke: #dff8fc;
+  stroke-width: 3;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  opacity: .8;
 }
 
-.champion strong { white-space: nowrap; flex: none; font-size: 22px; line-height: 1.12; letter-spacing: -.04em; }
+.ascent ol { list-style: none; margin: 0; padding: 0; }
 
-.champion span { color: var(--gold); font-weight: 700; font-size: 15px; white-space: nowrap; }
-
-.heroDescription { margin-top: 9px; font-size: 16px; line-height: 1.53; color: var(--soft); }
-
-.heroDescription strong { color: var(--text); }
-
-.heroDescription span { display: block; }
-
-.heroDescription span + span { margin-top: 2px; }
-
-.heroDescription .keep { white-space: nowrap; }
-
-.metrics {
+.ascent li {
+  position: absolute;
+  z-index: 1;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin-top: 13px;
-  border: 1px solid var(--line-gold);
-  border-radius: 12px;
-  background: #24192f;
-}
-
-.metric { min-width: 0; padding: 10px 3px 9px; text-align: center; }
-
-.metric + .metric { border-left: 1px solid var(--line); }
-
-.metric dt { color: var(--soft); font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
-
-.metric dd { margin-top: 4px; color: var(--gold); font-size: clamp(17px, 4.5vw, 22px); line-height: 1.1; font-weight: 800; white-space: nowrap; }
-
-.results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
-
-.records, .mvp {
-  min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 12px;
-  background: linear-gradient(135deg, #251a31, #1b1327);
-}
-
-.sectionHeading { font-size: 23px; line-height: 1.2; letter-spacing: -.05em; }
-
-.rankTable {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: separate;
-  border-spacing: 0;
-  margin-top: 7px;
-  text-align: left;
-}
-
-.rankCol { width: 11%; }
-
-.guildCol { width: 27%; }
-
-.gsCol { width: 24%; }
-
-.rankTable th, .rankTable td { padding: 4px 2px; vertical-align: middle; }
-
-.rankTable thead th { color: var(--gold); font-size: 14px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
-
-.rankTable td { height: 42px; font-size: 15px; border-top: 1px solid #55445a; }
-
-.rankTable .rank { color: var(--gold); font-weight: 700; text-align: center; white-space: nowrap; }
-
-.rankTable .guild { font-weight: 700; letter-spacing: -.035em; white-space: nowrap; }
-
-.rankTable .gs { text-align: right; white-space: nowrap; padding-right: 7px; font-weight: 800; }
-
-.rankTable .guardian { padding-left: 6px; }
-
-.guardian span { display: block; white-space: nowrap; font-weight: 700; line-height: 1.12; }
-
-.guardian small { display: block; white-space: nowrap; margin-top: 2px; color: var(--soft); font-size: 14px; line-height: 1.04; }
-
-.rankTable tr.champions td { color: #ffe2ac; background: #3b2a36; border-top-color: #8b6a4d; }
-
-.rankTable tr.champions .guardian small { color: #ffe2ac; }
-
-.resultNotes { display: grid; gap: 4px; margin-top: 8px; }
-
-.resultNotes p { font-size: 14px; line-height: 1.34; color: var(--soft); word-break: keep-all; overflow-wrap: break-word; }
-
-.resultNotes strong { color: var(--gold); white-space: nowrap; }
-
-.mvp { border-color: var(--line-gold); }
-
-.mvpFeature {
-  display: grid;
-  grid-template-columns: minmax(80px, .64fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 11px;
-}
-
-.portrait { aspect-ratio: 2 / 3; }
-
-.mvpCopy h3 {
-  margin-top: 3px;
-  font: 700 33px / 1.03 "November Celebration Display", "November Celebration Sans", serif;
-  letter-spacing: -.07em;
-  white-space: nowrap;
-}
-
-.epithet { margin-top: 4px; color: var(--gold); font-size: 18px; font-weight: 800; white-space: nowrap; letter-spacing: -.04em; }
-
-.record { display: grid; gap: 2px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
-
-.record p { font-size: 14px; line-height: 1.32; color: var(--soft); }
-
-.record strong { color: var(--gold); white-space: nowrap; font-size: 21px; line-height: 1.04; }
-
-.rivals { margin-top: 10px; }
-
-.rivals h4 { color: var(--soft); font-size: 15px; font-weight: 700; line-height: 1.15; }
-
-.rivals ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; padding: 0; margin: 5px 0 0; list-style: none; }
-
-.rivals li {
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 5px 2px;
-  background: #180f24;
+  justify-items: center;
+  width: 84px;
+  margin: -9px 0 0 -42px;
   text-align: center;
-  font-weight: 700;
-  font-size: 15px;
-  white-space: nowrap;
+  text-shadow: 0 1px 8px #03222c, 0 0 3px #03222c;
 }
+
+.ascent li::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  margin-bottom: 3px;
+  border-radius: 50%;
+  border: 1.5px solid #f2fdff;
+  background: radial-gradient(circle at 34% 30%, #fff 0 14%, rgb(190 240 250 / .75) 30%, rgb(60 160 185 / .85) 100%);
+}
+
+.ascent li span { font-size: 14px; font-weight: 700; line-height: 1.2; }
+
+.ascent li strong { font-size: 23px; font-weight: 800; line-height: 1.14; letter-spacing: -.03em; }
+
+.ascent li small { font-size: 14px; font-weight: 700; line-height: 1.2; }
+
+.ascent .summit { left: 80%; top: 66%; width: 130px; margin: 0 0 0 -65px; color: #fff3cd; }
+
+.ascent .summit::before { display: none; }
+
+.ascent .summit strong { font-size: 44px; line-height: 1; }
+
+.ascent .summit small { font-size: 17px; }
+
+.whale {
+  position: absolute;
+  right: -2%;
+  top: 0;
+  width: 56%;
+  max-width: none;
+  height: auto;
+  rotate: -17deg;
+  filter: drop-shadow(0 0 22px rgb(222 250 255 / .6)) drop-shadow(0 12px 18px rgb(2 40 54 / .5));
+}
+
+.crew { display: grid; gap: 18px; padding: 18px 18px 22px; }
+
+.crew h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-bottom: 8px; border-bottom: 1px solid #6da5b1; }
+
+.crew h4 strong { font-size: 19px; font-weight: 800; letter-spacing: -.03em; }
+
+.crew h4 span { font-size: 15px; font-weight: 600; color: var(--soft); }
+
+.crew .firstWinners h4 { border-bottom-color: var(--gold); }
+
+.crew .firstWinners h4 strong { color: var(--gold); }
+
+.crew ul { display: grid; gap: 10px; list-style: none; margin: 11px 0 0; padding: 0; }
+
+.crew li { display: flex; align-items: center; gap: 9px; min-width: 0; }
+
+.crew li img { flex: none; width: 46px; height: 46px; object-fit: contain; }
+
+.crew li p { min-width: 0; word-break: keep-all; }
+
+.crew li strong { display: block; font-size: 21px; font-weight: 800; line-height: 1.2; letter-spacing: -.02em; }
+
+.crew li span { display: block; margin-top: 2px; font-size: 15px; line-height: 1.35; color: var(--soft); }
+
+.bubbles { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; }
+
+.bubbles i {
+  position: absolute;
+  bottom: -30px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgb(235 252 255 / .75);
+  background: radial-gradient(circle at 32% 30%, rgb(255 255 255 / .85) 0 12%, rgb(200 242 250 / .16) 40%);
+  opacity: 0;
+}
+
+.bubbles i:nth-child(1) { left: 47%; animation-delay: 0s; }
+.bubbles i:nth-child(2) { left: 55%; width: 8px; height: 8px; animation-delay: 2.4s; }
+.bubbles i:nth-child(3) { left: 63%; width: 18px; height: 18px; animation-delay: 5.1s; }
+.bubbles i:nth-child(4) { left: 71%; width: 7px; height: 7px; animation-delay: 1.3s; }
+.bubbles i:nth-child(5) { left: 79%; width: 14px; height: 14px; animation-delay: 6.6s; }
+.bubbles i:nth-child(6) { left: 87%; width: 9px; height: 9px; animation-delay: 3.7s; }
+.bubbles i:nth-child(7) { left: 94%; width: 16px; height: 16px; animation-delay: 7.9s; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bubbles i { animation: bubbleRise 10s linear infinite; }
+  .bubbles i:nth-child(even) { animation-duration: 13s; }
+  .whale { animation: whaleRise 1.5s cubic-bezier(.16, .8, .3, 1) .35s backwards, whaleFloat 6s ease-in-out 1.9s infinite; }
+  .ascent svg { animation: ascentDraw 1.5s ease-in-out backwards; }
+}
+
+@keyframes bubbleRise {
+  0% { transform: translateY(0); opacity: 0; }
+  12% { opacity: .75; }
+  80% { opacity: .5; }
+  100% { transform: translateY(-680px); opacity: 0; }
+}
+
+@keyframes whaleRise { from { opacity: 0; transform: translate(-90px, 130px); } }
+
+@keyframes whaleFloat { 50% { transform: translateY(-9px); } }
+
+@keyframes ascentDraw { from { clip-path: inset(-5% 100% -5% -5%); } to { clip-path: inset(-5%); } }
+
+/* ── 2쪽: 12월 기록 ── */
+.results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }
+
+.sectionHeading { font-size: 22px; font-weight: 800; line-height: 1.25; letter-spacing: -.04em; }
+
+.rankList { list-style: none; margin: 10px 0 0; padding: 0; }
+
+.rankList li {
+  display: grid;
+  grid-template-columns: 34px 42px minmax(0, 1fr) auto;
+  grid-template-areas: "rank logo guild gs" "rank logo guardian guardian";
+  align-items: center;
+  gap: 3px 9px;
+  padding: 11px 6px;
+  border-top: 1px solid var(--line);
+}
+
+.rankList li img { grid-area: logo; width: 42px; height: 42px; object-fit: contain; }
+
+.rankList p { min-width: 0; word-break: keep-all; }
+
+.rankList strong { display: block; font-weight: 800; font-size: 18px; line-height: 1.25; letter-spacing: -.02em; }
+
+.rankList span { font-size: 14px; line-height: 1.35; color: var(--soft); }
+
+.rankList .rank { grid-area: rank; font-size: 17px; font-weight: 800; color: var(--gold); white-space: nowrap; }
+
+.guild { grid-area: guild; }
+
+.gs { grid-area: gs; text-align: right; align-self: start; white-space: nowrap; }
+
+.guardian { grid-area: guardian; }
+
+.guardian strong { display: inline; font-size: 15px; }
+
+.guardian strong::after { content: " "; white-space: pre; }
+
+.rankList li.champions { border-top-color: transparent; border-radius: 12px; background: linear-gradient(90deg, #1b6678, #11485a); }
+
+.rankList li.champions strong, .rankList li.champions .rank { color: #fff0c2; }
+
+.rankList li.champions span { color: #f1fbfd; }
+
+.rankList li.champions + li { border-top-color: transparent; }
+
+.recordColumn { display: grid; gap: 26px; align-content: start; }
+
+.record > p:last-child, .gapNote { margin-top: 8px; font-size: 16px; line-height: 1.55; word-break: keep-all; color: var(--soft); }
+
+.recordValue { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin-top: 4px; }
+
+.recordValue strong { color: var(--gold); font-size: 52px; font-weight: 800; line-height: 1.1; letter-spacing: -.04em; }
+
+.recordValue span { font-size: 24px; font-weight: 800; }
+
+.gaps { display: grid; gap: 9px; margin-top: 12px; }
+
+.gaps div { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; }
+
+.gaps dt { font-size: 15px; font-weight: 700; }
+
+.gaps dd { display: flex; align-items: center; gap: 9px; padding-right: 78px; }
+
+.gaps dd i { flex: none; height: 16px; border-radius: 0 8px 8px 0; background: #4fa6b8; }
+
+.gaps dd span { font-size: 16px; font-weight: 700; white-space: nowrap; }
+
+.gaps div:last-child dd i { background: var(--gold); }
+
+.gaps div:last-child :where(dt, span) { color: var(--gold); }
 
 @media (min-width: 640px) {
   .popup { width: min(1152px, calc(100% - 40px)); height: min(93dvh, calc(100dvh - 40px)); max-height: none; border-radius: 26px; }
@@ -293,63 +381,71 @@
   .modalTop { height: 72px; padding-block: 13px; }
   .modalTop h2 { font-size: 27px; }
   .modalContent { padding: 20px 23px; }
+  .modalContent.coverContent { padding: 0; }
   .button { padding-inline: 14px; }
   .switchPage { width: 153px; }
   .snooze { width: 115px; }
   .closeFooter { width: 66px; }
   .modalActions { gap: 10px; }
+  .heroCopy { padding: 26px 28px 0; }
+  .ascent { height: 380px; margin-inline: 28px; }
+  .whale { width: 41%; }
+  .crew { padding: 20px 28px 26px; }
+  .crew ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .crew .returningWinners ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rankList li { grid-template-columns: 40px 50px minmax(0, 1fr) 84px 176px; grid-template-areas: "rank logo guild gs guardian"; gap: 0 12px; padding: 10px 12px; }
+  .rankList li img { width: 50px; height: 50px; }
+  .gs { align-self: center; }
+  .guardian { padding-left: 10px; white-space: nowrap; }
+  .guardian strong { display: block; font-size: 17px; }
 }
 
 @media (min-width: 1024px) {
-  .scene { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 25px; align-items: center; align-content: center; min-height: 100%; }
-  .art { border-radius: 16px; }
-  .heroCopy h3 { margin-top: 9px; font-size: clamp(46px, 4.45vw, 63px); }
-  .champion { margin-top: 11px; gap: 12px; }
+  .scene { grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .sea { height: 100%; object-position: 50% 22%; }
+  .scene::before {
+    background: linear-gradient(90deg, rgb(3 27 36 / .86) 0, rgb(3 27 36 / .6) 38%, transparent 62%),
+      linear-gradient(180deg, transparent 52%, rgb(4 26 34 / .9) 80%);
+  }
+  .heroCopy { align-self: center; padding: 18px 0 6px 38px; }
+  .label { font-size: 18px; }
+  .heroCopy h3 { font-size: clamp(46px, 7.6dvh, 70px); line-height: 1.1; }
+  .champion { margin-top: 10px; }
   .champion strong { font-size: 30px; }
-  .champion span { font-size: 17px; }
-  .heroDescription { margin-top: 17px; font-size: 18px; line-height: 1.56; }
-  .metrics { margin-top: 20px; }
-  .metric { padding: 14px 2px 13px; }
-  .metric dt { font-size: 15px; }
-  .metric dd { font-size: 24px; }
-  .results { min-height: 100%; align-content: center; align-items: stretch; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 16px; }
-  .records, .mvp { padding: 17px; }
-  .sectionHeading { font-size: 27px; }
-  .rankTable { margin-top: 14px; }
-  .rankTable td { height: 59px; font-size: 17px; padding-block: 6px; }
-  .rankTable thead th { font-size: 15px; padding-bottom: 8px; }
-  .rankTable .gs { padding-right: 13px; }
-  .rankTable .guardian { padding-left: 12px; }
-  .guardian span, .guardian small { display: inline-block; }
-  .guardian small { margin-left: 4px; font-size: 15px; }
-  .resultNotes { margin-top: 12px; gap: 5px; }
-  .resultNotes p { font-size: 16px; }
-  .mvp { display: flex; flex-direction: column; justify-content: center; }
-  .mvpFeature { grid-template-columns: minmax(0, .93fr) minmax(0, 1fr); gap: 14px; }
-  .portrait { width: 100%; }
-  .mvpCopy h3 { margin-top: 8px; font-size: 47px; }
-  .epithet { margin-top: 7px; font-size: 22px; }
-  .record { margin-top: 16px; padding-top: 12px; gap: 4px; }
-  .record p { font-size: 16px; }
-  .record strong { font-size: 28px; }
-  .rivals { margin-top: 13px; }
-  .rivals h4 { font-size: 16px; }
-  .rivals ul { margin-top: 7px; gap: 7px; }
-  .rivals li { padding: 8px 4px; font-size: 17px; }
+  .champion span { font-size: 18px; }
+  .letter { margin-top: 12px; font-size: 17px; line-height: 1.58; }
+  .ascent { align-self: center; height: 100%; min-height: 330px; max-height: 470px; margin: 14px 34px 6px 26px; }
+  .whale { width: min(60%, 43dvh); right: -1%; }
+  .ascent li strong { font-size: 27px; }
+  .ascent li span, .ascent li small { font-size: 15px; }
+  .ascent .summit strong { font-size: 52px; }
+  .ascent .summit span { font-size: 17px; }
+  .ascent .summit small { font-size: 20px; }
+  .crew { grid-column: 1 / -1; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 30px; padding: 4px 38px 20px; }
+  .results { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 42px; align-items: center; align-content: center; min-height: 100%; }
+  .sectionHeading { font-size: 26px; }
+  .rankList strong { font-size: 20px; }
+  .rankList span { font-size: 15px; }
+  .rankList .rank { font-size: 19px; }
+  .recordColumn { gap: 30px; }
+  .recordValue strong { font-size: 64px; }
+}
+
+@media (min-width: 1024px) and (min-height: 820px) {
+  .letter { font-size: 18px; }
+  .crew { padding-bottom: 28px; }
+  .rankList li { padding-block: 17px; }
+  .recordColumn { gap: 44px; }
 }
 
 @media (max-width: 355px) {
   .modalTop, .modalBottom { padding-inline: 9px; gap: 5px; }
   .modalContent { padding-inline: 9px; }
+  .modalContent.coverContent { padding: 0; }
   .modalActions { gap: 5px; }
   .button { padding-inline: 8px; font-size: 14px; }
   .switchPage { width: 120px; }
   .snooze { width: 96px; }
   .closeFooter { width: 52px; }
   .modalTop h2 { font-size: 20px; }
-  .records, .mvp { padding: 9px; }
-  .guildCol { width: 29%; }
-  .rankTable td { font-size: 14px; }
-  .rankTable thead th { font-size: 13px; }
-  .rankTable .gs { padding-right: 3px; }
 }
