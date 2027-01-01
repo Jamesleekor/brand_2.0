@@ -1,5 +1,6 @@
 /* ─────────────────────────────────────────────────────────
    PVP_LEAGUE_V1_20261227 — PVP 전투 계산기 — 편린 스킬 확정표(2026-12-26) 기준
+   2027-01-01 PVP 조정: 마르셀라(마법소녀)·나르타스(탐욕의 별)·라피네아·루시페라 하향. 레이드(PVE) 수치는 그대로다
    PVP.simulate(씨앗, 편성 2개) → 전투 기록(로그). 화면은 이 기록을 재생만 한다.
    PVP.winrate(편성 2개, 판 수) → 승률. 같은 계산기를 기록 없이 돌린다.
    편성: [[편린 번호, 칸 1~9], …] (1~3 앞줄, 4~6 가운데 줄, 7~9 뒷줄)
@@ -15,8 +16,8 @@ const rel=(i,j)=>i<4&&j<4?((i+1)%4===j?1:(j+1)%4===i?-1:0):(i>3&&j>3&&i!==j?1:0)
 const RC=[1.1,1,.9,.9,.6],HR=[.85,.95,1.05,1.1,1.1];   // 공격 계수 / 체력의 역할 계수 (앞줄 수호자는 1.3)
 function rng(s){s>>>=0;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 /* 켜질 때 화면에 알리는 스킬: [이름, 설명, 컷인 우선순위, 계속 유지되는가] */
-const SAY={unseal:['봉인 해제','공명력 +200%',100,1],draw:['단 한 번의 발검','공명력 +150%',95,1],wings:['버리지 않는 날개','팀 체력 5% 회복 · 공명력 +80%',90,1],lily:['단 한 번의 일격','공명력의 40배 피해',99,0],alek:['파괴의 일격','공명력의 8배 피해',78,0],pearl:['진주 던지기','공명력의 10배 피해',72,0],
- trans:['변신 완료!','공명력 +100% · 치명타 확률 +10%',86,1],first:['첫 음','공명력 +70%',74,1],mirac:['늦게 피는 기적','스쿼드 모두 +20%',76,1],steal:['힘 훔치기','공명력 +60%',68,1],rag18:['결속의 광폭화 돌파','스쿼드 모두 +25%',50,1],rag34:['결속의 광폭화 돌파','스쿼드 모두 +28.8%',52,1],ragS:['회장의 지시','공명력 +75%',75,1],exec:['마무리 일격','공명력 +57.5%',54,1],
+const SAY={unseal:['봉인 해제','공명력 +120%',100,1],draw:['단 한 번의 발검','공명력 +150%',95,1],wings:['버리지 않는 날개','팀 체력 5% 회복 · 공명력 +40%',90,1],lily:['단 한 번의 일격','공명력의 40배 피해',99,0],alek:['파괴의 일격','공명력의 8배 피해',78,0],pearl:['진주 던지기','공명력의 10배 피해',72,0],
+ trans:['변신 완료!','공명력 +50% · 치명타 확률 +10%',86,1],first:['첫 음','공명력 +70%',74,1],mirac:['늦게 피는 기적','스쿼드 모두 +20%',76,1],steal:['힘 훔치기','공명력 +40%',68,1],rag18:['결속의 광폭화 돌파','스쿼드 모두 +25%',50,1],rag34:['결속의 광폭화 돌파','스쿼드 모두 +28.8%',52,1],ragS:['회장의 지시','공명력 +75%',75,1],exec:['마무리 일격','공명력 +57.5%',54,1],
  pray:['마지막 기도','쓰러질 동료가 버텨 냄',66,0],meri:['바구니 속 준비물','스쿼드 모두 +8%',48,0],encore:['앙코르','상대가 받는 피해 +25%',64,0],groS:['그로기 사냥꾼','공명력 +105%',62,0],gro31:['결속의 그로기 사냥꾼','스쿼드 모두 +30%',46,0],gro8:['결속의 약점 저격','스쿼드 모두 +20%',44,0],gro28:['결속의 약점 저격','스쿼드 모두 +23%',45,0],
  charm:['매혹','상대가 받는 피해 +20% · 주는 피해 -25%',97,0],mirror:['거울 방패','엘리제아의 매혹을 되돌려 준다',98,0],petal:['천 개의 마음','꽃잎 1,000장 · 모든 공격이 치명타',96,1]};
 /* 강화 중첩 규칙(2026-12-26 확정): 같은 스킬은 '받는 편린마다' 가장 센 것 하나만, 이름이 다른 스킬은 서로 곱한다 */
@@ -33,9 +34,9 @@ function prep(sq){const u=sq.map(([id,s])=>{const c=CH[id],r=(s-1)/3|0;return{c,
  case 97:if(u.filter(o=>adj(o,x)).length===1)P('self',.45);break;case 100:if(new Set(u.map(o=>o.c.pe)).size>=4)P('self',.5);break;case 48:P('self',.39);lr();break;
  case 53:P('lily',40);break;case 72:P(has(67)?'self':'ragS',.75);break;case 73:P('first',.7);break;case 74:P('groS',1.05);break;
  case 46:P('self',.45);lr();P('alek',8);break;
- case 80:P('self',.3+.1*u.filter(o=>o!==x&&(o.c.pe==='DARK'||o.c.se==='DARK')).length);P('wings',0);P('wsq',.15,{w:sqd(.15)});break;
+ case 80:P('self',.1+.1*u.filter(o=>o!==x&&(o.c.pe==='DARK'||o.c.se==='DARK')).length);P('wings',0);P('wsq',.15,{w:sqd(.15)});break;
  case 81:{let e=0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if((a||b)&&x.r+a>=0&&x.r+a<3&&x.k+b>=0&&x.k+b<3&&!occ(x.r+a,x.k+b))e++;P('self',.09*e);P('unseal',5,{at:has(105)?.6:.5});break}
- case 82:P('steal',.06);P('st',.2,{w:W(o=>o.c.ph?0:.2)});break;case 105:P('draw',1.5,{at:has(81)?.6:.5});P('verd',.3,{w:sqd(.3)});break;
+ case 82:P('steal',.06);P('st',.1,{w:W(o=>o.c.ph?0:.1)});break;case 105:P('draw',1.5,{at:has(81)?.6:.5});P('verd',.3,{w:sqd(.3)});break;
  case 3:P('ember',.2);break;case 93:P('ember',.9);break;case 5:P('combo',.8,{q:'S2'});break;case 7:P('combo',.9,{q:'S2'});break;case 50:P('combo',.8,{q:'S2'});break;case 62:P('combo',.9,{q:'S2'});break;
  case 33:P('cdm',.4);break;case 38:P('st',.04,{w:sqd(.04)});P('crit',.05);break;case 8:P('gro',.2,{w:sqd(.2),q:'S5'});break;case 28:P('gro',.23,{w:sqd(.23),q:'S5'});break;
  case 35:if(x.r===0)P('ramp',.184,{w:sqd(.184),q:'S4'});break;case 32:P('flower',.4);break;case 87:P('self',.156);P('critS',.03);break;case 47:P('gap',.5);break;case 58:P('rapina',.25);break;case 59:P('liju',.015);break;
@@ -92,9 +93,9 @@ function battle(A,B,seed,W){   // W: 기록을 담을 배열(없으면 승패만
    case'verd':if(pf<=.5)v=w;break;case'wsq':if(m.wi)v=w}
    if(v){if(o.t==='drum'||o.t==='verd')mul*=1+v;else ally*=1+v;if(Q)Q.push([1+v,o.src[b]])}}
   for(const k of g.l){const me=k.i===b;switch(k.t){
-   case'encore':if(t>=f.gu&&t<f.gu+2.5&&f.gu>0){vb*=1.25;if(Q)Q.push([1.25,k.i]);if(me)self+=.5;say(m,k.i,'encore')}break;case'wings':if(m.wi&&me)self+=.8;break;
-   default:if(me)switch(k.t){case'exec':if(pf<=.3){self+=k.v;say(m,b,'exec')}break;case'ragS':if(pf<=.4){self+=k.v;say(m,b,'ragS')}break;case'groS':if(ex){self+=k.v;say(m,b,'groS')}break;case'first':self+=t<5?-.5:.7;if(t>=5)say(m,b,'first');break;case'steal':self+=.06*Math.min(10,F/4|0);if(F>=40)say(m,b,'steal');break;case'unseal':if(m.un)self+=5;break;case'draw':if(m.dr)self+=1.5;break;
-    case'critS':cr+=k.v;break;case'gap':if(m.gap){cr+=.5;m.gap=0}break;case'rapina':self+=.25*Math.min(5,f.gn);break;case'liju':cr+=m.liju;break;case'rampS':self+=.45*Math.min(1,t/15);break;case'trans':self+=.1*Math.min(10,t/2.5|0);if(t>=25){cr+=.1;say(m,b,'trans')}break;case'comp':self+=Math.min(1,Math.pow(1.05,t/2.5|0)-1);break;case'head':self+=.12*Math.min(9,(1-pf)*10|0);break}}}
+   case'encore':if(t>=f.gu&&t<f.gu+2.5&&f.gu>0){vb*=1.25;if(Q)Q.push([1.25,k.i]);if(me)self+=.5;say(m,k.i,'encore')}break;case'wings':if(m.wi&&me)self+=.4;break;
+   default:if(me)switch(k.t){case'exec':if(pf<=.3){self+=k.v;say(m,b,'exec')}break;case'ragS':if(pf<=.4){self+=k.v;say(m,b,'ragS')}break;case'groS':if(ex){self+=k.v;say(m,b,'groS')}break;case'first':self+=t<5?-.5:.7;if(t>=5)say(m,b,'first');break;case'steal':self+=.04*Math.min(10,F/4|0);if(F>=40)say(m,b,'steal');break;case'unseal':if(m.un)self+=1.2;break;case'draw':if(m.dr)self+=1.5;break;
+    case'critS':cr+=k.v;break;case'gap':if(m.gap){cr+=.5;m.gap=0}break;case'rapina':self+=.25*Math.min(5,f.gn);break;case'liju':cr+=m.liju;break;case'rampS':self+=.45*Math.min(1,t/15);break;case'trans':self+=.05*Math.min(10,t/2.5|0);if(t>=25){cr+=.1;say(m,b,'trans')}break;case'comp':self+=Math.min(1,Math.pow(1.05,t/2.5|0)-1);break;case'head':self+=.12*Math.min(9,(1-pf)*10|0);break}}}
   const cm_=ch(m),cf_=ch(f);
   if(x.el){if(x.s===5)for(let j=0;j<P.n;j++)if(j!==b&&m.hp[j]>0)bor+=ELI.th*P.u[j].pw;self+=ELI.per*m.pet;if(m.pet>=ELI.max)cr=1}
   let d0=(x.pw*(1+Math.min(RULE.selfCap,Math.max(-.9,self)))*ally+bor)*RC[x.c.r];

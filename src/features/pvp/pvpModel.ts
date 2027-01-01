@@ -83,7 +83,7 @@ const loadScript = (src: string) => new Promise<void>((ok, no) => {
 export function loadEngine(): Promise<PvpEngine> {
   engine ??= (async () => {
     await loadScript(`${pvpBase}data.js?v=1`);
-    await loadScript(`${pvpBase}sim.js?v=1`);
+    await loadScript(`${pvpBase}sim.js?v=2`);
     return (window as unknown as { PVP: PvpEngine }).PVP;
   })().catch((e) => { engine = null; throw e; });
   return engine;
