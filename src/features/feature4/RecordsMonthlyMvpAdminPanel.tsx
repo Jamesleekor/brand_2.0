@@ -28,7 +28,7 @@ type FormState = {
   portraitUrl: string;
 };
 
-const EMPTY_FORM: FormState = { monthNo: null, winnerId: null, rivals: [null, null, null], title: '', theme: '', portraitUrl: '' };
+const EMPTY_FORM: FormState = { monthNo: null, winnerId: null, rivals: [null, null, null, null, null], title: '', theme: '', portraitUrl: '' };
 
 const metaText = (row: MvpAdminRow, key: string) => {
   const value = row.metadata?.[key];
@@ -46,7 +46,7 @@ function formFromRow(row: MvpAdminRow, students: MvpAdminBoard['students']): For
   return {
     monthNo: row.month_no,
     winnerId: idOf(row.winner_name),
-    rivals: [0, 1, 2].map((i) => (order[i] ? idOf(order[i]) : null)),
+    rivals: [0, 1, 2, 3, 4].map((i) => (order[i] ? idOf(order[i]) : null)),
     title: metaText(row, 'incarnation_title'),
     theme: metaText(row, 'incarnation_theme'),
     portraitUrl: metaText(row, 'portrait_url') || metaText(row, 'image_url') || metaText(row, 'mvp_portrait_url'),
@@ -168,7 +168,7 @@ export function RecordsMonthlyMvpAdminPanel() {
                 </Field>
               </div>
 
-              <Field label="본선 진출자 (MVP 제외, 전시 순서대로 3명까지)">
+              <Field label="본선 진출자 (MVP 제외, 전시 순서대로 5명까지)">
                 <div className="grid gap-2 sm:grid-cols-3">
                   {form.rivals.map((id, index) => (
                     <StudentSelect key={index} students={board.students} value={id} disabled={busy}

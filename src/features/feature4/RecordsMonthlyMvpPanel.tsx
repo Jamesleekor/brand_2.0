@@ -1227,7 +1227,7 @@ function MvpPortraitShowcase({
 
   const theme = MVP_ARCHIVE_THEMES[incarnation.themeKey];
   const portrait = resolvePortrait(row);
-  const rivals = resolveRivals(row).slice(0, 3);
+  const rivals = resolveRivals(row).slice(0, 5);
   const titleLength = Array.from(incarnation.title.replace(/\s+/g, '')).length;
   const incarnationTitleSizeClass = titleLength >= 8
     ? 'text-[clamp(1.02rem,1.55vw,1.34rem)] tracking-[-0.075em]'
@@ -1338,7 +1338,7 @@ function MvpPortraitShowcase({
               {rivals.length > 0 ? (
                 <div
                   className="mx-auto grid w-full max-w-[300px] gap-1.5"
-                  style={{ gridTemplateColumns: `repeat(${rivals.length}, minmax(0, 1fr))` }}
+                  style={{ gridTemplateColumns: `repeat(${Math.min(rivals.length, 3)}, minmax(0, 1fr))` }}
                 >
                   {rivals.map((name) => (
                     <div
