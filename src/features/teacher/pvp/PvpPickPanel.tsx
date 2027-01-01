@@ -4,8 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase/client';
 import { pvpPickRpc, type PvpPickMatchup, type PvpPickTeacher } from '@/lib/rpc/pvp_pick_rpc';
 import type { PvpFighter, PvpGuild, PvpMatchup, PvpTeacherState } from '@/lib/rpc/pvp_rpc';
-import { boutNames, num, scoreOf } from '@/features/pvp/pvpModel';
-import { Board, Logo, Score, type useCharacters } from '@/features/pvp/PvpParts';
+import { BigBoard, ClueTable } from '@/features/pvp/PvpAnalysis';
+import { useClues, useEngine } from '@/features/pvp/pvpClues';
+import { boutNames, scoreOf } from '@/features/pvp/pvpModel';
+import { Logo, Score, type useCharacters } from '@/features/pvp/PvpParts';
 import { pickLabel, Votes } from '@/features/pvp/PvpPickTab';
 
 type Guild = (id: number) => PvpGuild | undefined;
@@ -59,20 +61,33 @@ export function PickPanel({ state, guild }: { state: PvpTeacherState; guild: Gui
   );
 }
 
-function Side({ f, right, chars }: { f: PvpFighter | null; right?: boolean; chars: ReturnType<typeof useCharacters> }) {
-  const power = f && chars ? f.slots.reduce((a, x) => a + (chars.find((c) => c.character_id === x.character_id)?.raid_power ?? 0), 0) : 0;
-  return <div className={`sd${right ? ' r' : ''}`}><Board slots={f?.slots} chars={chars} /><div><strong>{f?.name}</strong><em>{f?.slots.length ? `공명력 ${num(power)}` : '편성 미제출 (부전패)'}</em></div></div>;
-}
-
-/** 중계 창: 이번 대결의 출전 순서와 편성을 모두 보여 주며 예측을 받는다 */
+/** 중계 창: 이번 대결의 편성과 전력 분석을 한 경기씩 크게 보여 주며 예측을 받는다. 12초마다 넘어가고, 경기 이름을 누르면 그 경기에 멈춘다 */
 export function PickBoard({ m, picks, guild, chars, label }: { m: PvpMatchup; picks: PvpPickTeacher; guild: Guild; chars: ReturnType<typeof useCharacters>; label: string }) {
   const p = picks.matchups.find((x) => x.id === m.id);
   const count = p?.count ?? 0;
+  const engine = useEngine();
+  const clues = useClues(engine, m.list.flatMap((b) => [b.a?.slots, b.b?.slots]));
+  const [at, setAt] = useState(0);
+  const [hold, setHold] = useState(false);
+  const n = m.list.length;
+  useEffect(() => { setAt(0); setHold(false); }, [m.id]);
+  useEffect(() => {
+    if (hold || n < 2) return undefined;
+    const t = window.setInterval(() => setAt((i) => (i + 1) % n), 12_000);
+    return () => window.clearInterval(t);
+  }, [hold, n, m.id]);
+  const b = m.list[at] ?? m.list[0];
+  const side = (f: PvpFighter | null, right: boolean) => <div className={`pb-s${right ? ' r' : ''}`}><strong className={right ? 't1' : 't0'}>{f?.name}</strong><BigBoard slots={f?.slots ?? []} right={right} engine={engine} chars={chars} big /></div>;
   return (
     <div className="idle pkb">
       <header><h2 className="t0"><Logo guild={guild(m.a)} />{guild(m.a)?.name}</h2><div><p>{label}</p><h1>승부 예측</h1></div><h2 className="t1">{guild(m.b)?.name} <Logo guild={guild(m.b)} /></h2></header>
-      <div className="rws" style={{ gridTemplateRows: `repeat(${m.list.length},minmax(0,1fr))` }}>
-        {m.list.map((b) => <div className="rw" key={b.id}><Side f={b.a} chars={chars} /><span>{boutNames(m.list.length)[b.no - 1]}</span><Side f={b.b} right chars={chars} /></div>)}
+      <div className="pb">
+        {side(b.a, false)}
+        <div className="pb-m">
+          <div className="pb-t">{m.list.map((x, i) => <button key={x.id} type="button" aria-pressed={i === at} onClick={() => { setAt(i); setHold(!(hold && i === at)); }}>{boutNames(n)[x.no - 1]}전</button>)}</div>
+          <ClueTable bout={b} names={[guild(m.a)?.name ?? '', guild(m.b)?.name ?? '']} engine={engine} chars={chars} clues={clues} />
+        </div>
+        {side(b.b, true)}
       </div>
       <footer><p>PVP 대회 화면의 <b>승부 예측</b>에서 예측권 1장을 쓰세요</p><p className="n">{picks.late.length === 0 && count > 0 ? '모두 예측했습니다' : <><b>{count}</b>명 참여</>}</p></footer>
     </div>

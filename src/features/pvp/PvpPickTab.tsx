@@ -1,9 +1,12 @@
 // PVP_PICKS_V1_20261230 — 학생 승부 예측 탭: 공개된 편성을 보고 대결마다 무료 예측권 1장을 쓴다
 import { useEffect, useState } from 'react';
-import type { PvpGuild, PvpMatchup, PvpState } from '@/lib/rpc/pvp_rpc';
+import type { PvpFighter, PvpGuild, PvpMatchup, PvpState } from '@/lib/rpc/pvp_rpc';
 import type { PvpPick, PvpPickMatchup, PvpPickState } from '@/lib/rpc/pvp_pick_rpc';
-import { dayGroup } from './pvpModel';
-import { BoutRow, Logo, Score, type useCharacters } from './PvpParts';
+import { passiveText, useRaidPassiveCatalog } from '@/features/raid/squad/RaidPassiveView';
+import { BigBoard, ClueTable, roleIndex, RoleTag } from './PvpAnalysis';
+import { useClues, useEngine } from './pvpClues';
+import { boutNames, dayGroup } from './pvpModel';
+import { Face, Logo, nameIn, Score, type useCharacters } from './PvpParts';
 
 export const pickLabel = (p: PvpPick, a: PvpGuild | undefined, b: PvpGuild | undefined) => (p === 'D' ? '무승부' : `${(p === 'A' ? a : b)?.name} 승리`);
 
@@ -68,26 +71,56 @@ function OpenCard({ state, m, p, picks, chars, busy, onPick }: {
   useEffect(() => { if (p.mine) setSel(p.mine); }, [p.mine]);
   const a = state.guilds.find((g) => g.id === m.a); const b = state.guilds.find((g) => g.id === m.b);
   const mine = state.me?.guild_id;
-  const shown: PvpMatchup = { ...m, list: picks.lineup };
-  const button = (k: PvpPick, no: string | null) => (
-    <button type="button" className={`k${k}`} aria-pressed={sel === k} disabled={busy || no !== null} onClick={() => setSel(k)}>
-      <b>{k === 'D' ? '무승부' : (k === 'A' ? a : b)?.name}</b><span>{no ?? (k === 'D' ? '두 팀이 비김' : '승리')}</span>
+  // 전력 분석(PVP_ANALYSIS_V1_20270102): 한 경기씩 크게 보여 준다
+  const engine = useEngine();
+  const clues = useClues(engine, picks.lineup.flatMap((x) => [x.a?.slots, x.b?.slots]));
+  const catalog = useRaidPassiveCatalog().data?.characters;
+  const [no, setNo] = useState(1);
+  const bout = picks.lineup.find((x) => x.no === no) ?? picks.lineup[0];
+  const ids = bout ? [...(bout.a?.slots ?? []), ...(bout.b?.slots ?? [])].map((s) => s.character_id) : [];
+  const [seen, setSeen] = useState<{ id: number; right: boolean } | null>(null);
+  const ace = clues(bout?.a?.slots)?.ace.id ?? clues(bout?.b?.slots)?.ace.id ?? null;
+  const cur = seen && ids.includes(seen.id) ? seen : ace !== null ? { id: ace, right: !bout?.a?.slots.length } : null;
+  const role = cur ? roleIndex(engine, cur.id) : null;
+  const button = (k: PvpPick, why: string | null) => (
+    <button type="button" className={`k${k}`} aria-pressed={sel === k} disabled={busy || why !== null} onClick={() => setSel(k)}>
+      <b>{k === 'D' ? '무승부' : `${(k === 'A' ? a : b)?.name} 승리`}</b>{why && <span>{why}</span>}
     </button>
+  );
+  const side = (f: PvpFighter | null, right: boolean) => (
+    <div className={`an-s${right ? ' r' : ''}`}>
+      <p className={right ? 't1' : 't0'}>{f?.name}{f && f.student_id === state.me?.id ? ' (나)' : ''}</p>
+      <BigBoard slots={f?.slots ?? []} right={right} engine={engine} chars={chars} sel={cur?.right === right ? cur.id : null} onSel={(id) => setSeen({ id, right })} />
+      <small>{right ? '편린을 누르면 스킬이 나와요' : '맨 윗줄이 앞줄이에요'}</small>
+    </div>
   );
   return (
     <section className="pk-o">
       <h2><Logo guild={a} />{a?.name}<span className="vs">vs</span>{b?.name} <Logo guild={b} /></h2>
-      <p className="note" style={{ textAlign: 'center' }}>아래 편성을 비교하고 대결 결과를 골라요. {picks.lineup.length}경기 가운데 더 많이 이긴 팀이 승리해요.</p>
-      <div className="pk-b">
-        {button('A', mine === m.b ? '우리 팀이 지는 쪽에는 걸 수 없어요' : null)}
-        {button('D', p.draw_ok ? null : `${picks.lineup.length}경기라 무승부가 없어요`)}
-        {button('B', mine === m.a ? '우리 팀이 지는 쪽에는 걸 수 없어요' : null)}
-      </div>
-      <div className="pk-s">
-        <button type="button" className="pr" disabled={busy || !state.me || !sel || sel === p.mine} onClick={() => { if (sel) void onPick(m.id, sel); }}>{p.mine ? (sel === p.mine ? `${pickLabel(p.mine, a, b)}에 사용했어요` : `${pickLabel(sel ?? p.mine, a, b)}(으)로 바꾸기`) : sel ? `${pickLabel(sel, a, b)}에 예측권 쓰기` : '결과를 골라 주세요'}</button>
+      <p className="note" style={{ textAlign: 'center' }}>편성과 전력 분석을 비교하고 대결 결과를 골라요. {picks.lineup.length}경기 가운데 더 많이 이긴 팀이 승리해요.</p>
+      {picks.lineup.length > 1 && <div className="seg an-t">{picks.lineup.map((x) => <button key={x.id} type="button" aria-pressed={x.no === bout?.no} onClick={() => { setNo(x.no); setSeen(null); }}>{boutNames(picks.lineup.length)[x.no - 1]}전{x.a?.student_id === state.me?.id || x.b?.student_id === state.me?.id ? ' · 내 경기' : ''}</button>)}</div>}
+      {bout && (
+        <div className="an-w">
+          {side(bout.a, false)}
+          <div className="an-m"><ClueTable bout={bout} names={[a?.name ?? '', b?.name ?? '']} engine={engine} chars={chars} clues={clues} /></div>
+          {side(bout.b, true)}
+        </div>
+      )}
+      {cur && (
+        <div className="an-k" aria-live="polite"><Face id={cur.id} />
+          <div><p><strong>{nameIn(chars, cur.id)}</strong>{role !== null && <RoleTag i={role} />}</p>
+            {(catalog?.[String(cur.id)] ?? []).map((x) => <p key={x.slot_no}><b>{x.skill_name}</b> {x.pvp_description ? passiveText(x, 'PVP') : x.description}</p>)}</div>
+        </div>
+      )}
+      <div className="pk-f">
+        <div className="pk-b">
+          {button('A', mine === m.b ? '우리 팀이 지는 쪽에는 걸 수 없어요' : null)}
+          {button('D', p.draw_ok ? null : `${picks.lineup.length}경기라 무승부가 없어요`)}
+          {button('B', mine === m.a ? '우리 팀이 지는 쪽에는 걸 수 없어요' : null)}
+          <button type="button" className="pr" disabled={busy || !state.me || !sel || sel === p.mine} onClick={() => { if (sel) void onPick(m.id, sel); }}>{p.mine ? (sel === p.mine ? `${pickLabel(p.mine, a, b)}에 사용했어요` : `${pickLabel(sel ?? p.mine, a, b)}(으)로 바꾸기`) : sel ? `${pickLabel(sel, a, b)}에 예측권 쓰기` : '결과를 골라 주세요'}</button>
+        </div>
         <p className="note">첫 경기가 시작되면 마감돼요. 그전까지는 바꿀 수 있어요. 지금까지 {p.count}명 참여</p>
       </div>
-      {picks.lineup.map((x) => <BoutRow key={x.id} m={shown} b={x} guilds={state.guilds} chars={chars} meId={state.me?.id} open={false} onOpen={() => undefined} />)}
     </section>
   );
 }

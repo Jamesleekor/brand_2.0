@@ -65,12 +65,15 @@ export interface PvpEngine {
     units: { id: number; team: 0 | 1 }[]; stats: PvpUnitStat[]; log: { ty: string; u?: number }[];
   };
   /** r: 0 메인 딜러, 1 서브 딜러, 2 버퍼, 3 디버퍼, 4 수호자 */
-  CH: Record<string, { pw: number; cr: number; r: number }>;
+  CH: Record<string, { pw: number; cr: number; r: number; pe: PvpElement }>;
   prep: (team: [number, number][]) => {
     sum: number;
     u: { id: number; s: number; r: number; pw: number; cr: number; mx: number; c: { r: number; pe: PvpElement } }[];
     sk: { t: string; i: number; v: number; q?: string; w: Float64Array | null }[];
   };
+  /** 기록 배열을 넘기면 편린별 통계까지 센다. kk: 경기 체급 배율 */
+  battle: (a: ReturnType<PvpEngine['prep']>, b: ReturnType<PvpEngine['prep']>, seed: number, log?: unknown[]) => { win: 0 | 1; t: number; kk: number; stats: PvpUnitStat[] };
+  winrate: (teams: [number, number][][], n: number, seed: number) => { win: number; time: number; judge: number };
 }
 export type PvpElement = 'EARTH' | 'WATER' | 'FIRE' | 'WIND' | 'LIGHT' | 'DARK';
 let engine: Promise<PvpEngine> | null = null;

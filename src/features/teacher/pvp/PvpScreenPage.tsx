@@ -5,6 +5,8 @@ import { useSearchParams } from 'react-router-dom';
 import type { PvpBout, PvpMatchup } from '@/lib/rpc/pvp_rpc';
 import { boutNames, leftMinutes, nextRound, pvpBase, scoreOf, teamOf } from '@/features/pvp/pvpModel';
 import { Logo, Score, Standings, useCharacters } from '@/features/pvp/PvpParts';
+import { tierOf, UPSET, useEngine, useOdds } from '@/features/pvp/pvpClues';
+import { OddsBoard, oddsSeconds, UpsetBoard } from './PvpOdds';
 import { PickBoard, PickHits, usePicks, waitsForPicks } from './PvpPickPanel';
 import { useRemoteScreen, type RemoteCommand } from './pvpRemote';
 import { usePvpTeacher } from './usePvpTeacher';
@@ -44,13 +46,25 @@ export default function PvpScreenPage() {
   const picking = !live && day?.phase === 'LOCKED' && waitsForPicks(picks, next?.m);
   const [hitsOf, setHitsOf] = useState<number | null>(null);
   const last = useRef<number | null>(null);
+  // 전력 분석(PVP_ANALYSIS_V1_20270102): 예측을 마감하면 승률 단계를 공개한 뒤 첫 경기를 재생하고, 승률이 낮은 쪽이 이기면 이변을 알린다
+  const engine = useEngine();
+  const odds = useOdds(engine, all.map((x) => x.b), playing === null);
+  const [oddsOf, setOddsOf] = useState<number | null>(null);
+  const oddsSeen = useRef<number | null>(null);
+  const [upset, setUpset] = useState<{ id: number; win: 0 | 1; tier: number } | null>(null);
+  const shown = useRef<{ id: number; win: number } | null>(null);   // 화면에 나온 승패
   useEffect(() => {
-    if (playing !== null) { last.current = playing; setHitsOf(null); return; }
+    if (playing !== null) { last.current = playing; setHitsOf(null); setUpset(null); return; }
     const x = all.find((y) => y.b.id === last.current); last.current = null;
+    const v = x ? odds(x.b) : null; const win = x && shown.current?.id === x.b.id ? shown.current.win : x?.b.win ?? null;
+    if (x && v !== null && win !== null) { const tier = win ? 6 - tierOf(v) : tierOf(v); if (tier >= UPSET) setUpset({ id: x.b.id, win: win ? 1 : 0, tier }); }
     if (x && x.m.list.every((b) => b.status === 'DONE') && picks?.matchups.find((p) => p.id === x.m.id)?.count) setHitsOf(x.m.id);
   }, [playing]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (hitsOf === null) return undefined; const t = window.setTimeout(() => setHitsOf(null), 15_000); return () => window.clearTimeout(t); }, [hitsOf]);
+  useEffect(() => { if (upset === null) return undefined; const t = window.setTimeout(() => setUpset(null), 8000); return () => window.clearTimeout(t); }, [upset]);
+  useEffect(() => { if (hitsOf === null || upset !== null) return undefined; const t = window.setTimeout(() => setHitsOf(null), 15_000); return () => window.clearTimeout(t); }, [hitsOf, upset]);
   const hitsM = state?.matchups.find((m) => m.id === hitsOf);
+  const upsetX = upset ? all.find((x) => x.b.id === upset.id) ?? null : null;
+  const oddsM = oddsOf === null ? null : list.find((m) => m.id === oddsOf) ?? null;
 
   const latest = useRef({ control, all });
   latest.current = { control, all };
@@ -93,14 +107,26 @@ export default function PvpScreenPage() {
 
   // 운영 화면에서 '중계 시작'을 누르면 여기서 재생한다
   const liveId = live?.b.id ?? null;
-  useEffect(() => { if (ready && sound && live && playing !== live.b.id) play(live.m, live.b); }, [ready, sound, liveId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!ready || !sound || !live || playing === live.b.id) return;
+    // 예측을 받은 대결의 첫 경기라면 승률부터 공개한다. 계산이 끝나지 않았으면 기다리지 않고 바로 시작한다
+    if (playing === null && picks?.enabled && live.b.no === 1 && oddsSeen.current !== live.m.id && live.m.list.some((b) => odds(b) !== null)) { oddsSeen.current = live.m.id; setHitsOf(null); setUpset(null); setOddsOf(live.m.id); return; }
+    play(live.m, live.b);
+  }, [ready, sound, liveId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeOdds = () => { setOddsOf(null); if (live && playing === null) play(live.m, live.b); };
+  const closing = useRef(closeOdds);
+  closing.current = closeOdds;
+  useEffect(() => {
+    if (oddsOf === null) return undefined;
+    const t = window.setTimeout(() => closing.current(), oddsSeconds(oddsM?.list.length ?? 1) * 1000);
+    return () => window.clearTimeout(t);
+  }, [oddsOf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 다음 경기 그림을 미리 받아 둔다
   const nextId = next?.b.id ?? null;
   useEffect(() => { if (ready && next?.b.a && next.b.b) send({ pvpDo: 'pics', ids: [...next.b.a.slots, ...next.b.b.slots].map((s) => s.character_id) }); }, [ready, nextId, send]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 저장된 승패와 화면의 승패가 다르면 알린다(계산기 파일이 섞였을 때)
-  const shown = useRef<{ id: number; win: number } | null>(null);
   useEffect(() => {
     const on = (e: MessageEvent) => { if (e.origin === window.location.origin && e.data?.pvp === 'result') shown.current = { id: e.data.id, win: e.data.win }; };
     window.addEventListener('message', on);
@@ -129,7 +155,7 @@ export default function PvpScreenPage() {
     if (bye) { window.clearTimeout(byeTimer.current); played.current = true; setPlaying(null); return; }
     if (now.b.status === 'DONE') { send({ pvpDo: 'stop' }); played.current = true; setPlaying(null); } else send({ pvpDo: 'skip' });
   };
-  const startNext = () => { setCount(null); setHitsOf(null); if (live) play(live.m, live.b); else if (next?.b.ready) void control('START', next.b.id).then((ok) => { if (!ok) setAuto(false); }); };
+  const startNext = () => { setCount(null); setHitsOf(null); setUpset(null); setOddsOf(null); if (live) play(live.m, live.b); else if (next?.b.ready) void control('START', next.b.id).then((ok) => { if (!ok) setAuto(false); }); };
   const act: Record<RemoteCommand, () => void> = {
     START: () => { if (playing === null) startNext(); },
     PAUSE: () => { if (playing !== null && !bye) send({ pvpDo: 'pause' }); },
@@ -160,7 +186,7 @@ export default function PvpScreenPage() {
   // 연속 중계: 한 경기가 끝나면 잠시 대진표를 보여 준 뒤 다음 경기를 시작한다. 대진이 바뀔 때는 조금 더 쉰다
   const go = useRef(startNext);
   go.current = startNext;
-  const canGo = auto && ready && sound && playing === null && !live && !picking && hitsOf === null && Boolean(next?.b.ready) && played.current;
+  const canGo = auto && ready && sound && playing === null && !live && !picking && hitsOf === null && upset === null && Boolean(next?.b.ready) && played.current;
   useEffect(() => {
     if (!canGo) { setCount(null); return undefined; }
     let n = next?.b.no === 1 ? 12 : 6;
@@ -183,9 +209,11 @@ export default function PvpScreenPage() {
           {bye.b.status === 'DONE' && <div className="byes"><Score m={bye.m} />{bye.b.no === bye.m.list.length && <p>{(() => { const v = scoreOf(bye.m); return v[0] === v[1] ? '최종 결과 무승부' : `${guild(v[0] > v[1] ? bye.m.a : bye.m.b)?.name} 최종 승리`; })()}</p>}</div>}
         </div>
       )}
-      {playing === null && hitsM && <PickHits m={hitsM} p={picks?.matchups.find((p) => p.id === hitsM.id)} guild={guild} real={state?.event.audience === 'ALL'} />}
-      {playing === null && !hitsM && picking && picks && next && day && <PickBoard m={next.m} picks={picks} guild={guild} chars={chars} label={`${day.label} · ${next.m.seq}번째 대결`} />}
-      {playing === null && !hitsM && !picking && state && day && (
+      {playing === null && oddsM && <OddsBoard m={oddsM} p={picks?.matchups.find((p) => p.id === oddsM.id)} odds={odds} guild={guild} chars={chars} />}
+      {playing === null && !oddsM && upset && upsetX && <UpsetBoard m={upsetX.m} b={upsetX.b} win={upset.win} tier={upset.tier} guild={guild} chars={chars} />}
+      {playing === null && !oddsM && !upset && hitsM && <PickHits m={hitsM} p={picks?.matchups.find((p) => p.id === hitsM.id)} guild={guild} real={state?.event.audience === 'ALL'} />}
+      {playing === null && !upset && !hitsM && picking && picks && next && day && <PickBoard m={next.m} picks={picks} guild={guild} chars={chars} label={`${day.label} · ${next.m.seq}번째 대결`} />}
+      {playing === null && !oddsM && !upset && !hitsM && !picking && state && day && (
         <div className="idle">
           <h1>{state.event.title}</h1>
           <div className="cols">
@@ -222,9 +250,10 @@ export default function PvpScreenPage() {
         <div className={`bar${bar ? '' : ' hide'}`} aria-hidden={!bar}>
           {playing === null ? (
             <>
-              {live && <button type="button" className="pr" onClick={startNext}>{boutNames(live.m.list.length)[live.b.no - 1]}전 이어서 중계</button>}
+              {live && <button type="button" className="pr" onClick={startNext}>{boutNames(live.m.list.length)[live.b.no - 1]}전 {oddsM ? '바로 시작' : '이어서 중계'}</button>}
               {!live && next && <button type="button" className="pr" disabled={busy || !next.b.ready} onClick={startNext}>{next.b.ready ? `${picking ? '예측 마감하고 ' : ''}${boutNames(next.m.list.length)[next.b.no - 1]}전 시작` : `전투 계산 중 (${waiting}판)`}</button>}
-              {hitsM && <button type="button" onClick={() => setHitsOf(null)}>적중자 닫기</button>}
+              {upset && <button type="button" onClick={() => setUpset(null)}>이변 화면 닫기</button>}
+              {!upset && hitsM && <button type="button" onClick={() => setHitsOf(null)}>적중자 닫기</button>}
               {!live && dayDone && day?.phase === 'LOCKED' && <button type="button" disabled={busy} onClick={() => void control('DAY_DONE', day.id)}>{day.label} 마치{state && nextRound(state.days, day) ? '고 다음 편성 받기' : '기'}</button>}
             </>
           ) : (
