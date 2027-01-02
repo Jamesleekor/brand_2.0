@@ -233,7 +233,7 @@ export default function PvpScreenPage() {
             </div>
           )}
           {dayDone && <p className="next one"><b>{day.label} 경기가 모두 끝났습니다</b></p>}
-          {day.phase === 'OPEN' && <p className="next one"><b>편성을 받고 있습니다</b><span>레이드 관문 → PVP 대회에서 제출하세요</span></p>}
+          {day.phase === 'OPEN' && <p className="next one"><b>편성을 받고 있습니다</b><span>홈 → 편린 PVP에서 제출하세요</span></p>}
         </div>
       )}
       {(!sound || !ready || !state) && (

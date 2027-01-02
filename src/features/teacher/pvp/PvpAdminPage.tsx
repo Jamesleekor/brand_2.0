@@ -30,8 +30,8 @@ export default function PvpAdminPage() {
   return (
     <div className="pvp"><div className="pvp-w">
       <header className="pvp-top">
-        <button type="button" onClick={() => navigate('/teacher/raid')}>← 레이드</button>
-        <div><h1>{state && !making ? state.event.title : 'PVP 대회'}</h1></div>
+        <button type="button" onClick={() => navigate('/teacher')}>← 교사 홈</button>
+        <div><h1>{state && !making ? state.event.title : '편린 PVP'}</h1></div>
         {events.length > 1 && !making && <select aria-label="대회 고르기" style={{ width: 'auto', maxWidth: 260 }} value={state?.event.id ?? ''} onChange={(e) => setEventId(Number(e.target.value))}>{events.map((e) => <option key={e.id} value={e.id}>{e.title}{e.audience === 'TEST' ? ' (테스트)' : ''}{e.status === 'FINISHED' ? ' · 끝' : ''}</option>)}</select>}
         {state && !making && <button type="button" onClick={() => setMaking(true)}>새 대회</button>}
         {making && <button type="button" onClick={() => setMaking(false)}>만들기 취소</button>}
@@ -49,7 +49,7 @@ export default function PvpAdminPage() {
 /** 팀 대회(PVP_TEAMS_V1_20261231)와 길드 대회 가운데 고른다. 서버에 팀 기능이 없으면 전처럼 길드 대회만 만든다 */
 function NewEvent({ pvp, onMade }: { pvp: ReturnType<typeof usePvpTeacher>; onMade: () => void }) {
   const setup = useQuery({ queryKey: ['pvp-team-setup'], queryFn: () => pvpTeamRpc.setup(supabase), staleTime: 0, retry: 1 });
-  const [mode, setMode] = useState<'TEAM' | 'GUILD'>('TEAM');
+  const [mode, setMode] = useState<'TEAM' | 'GUILD' | 'TACTIC'>('TEAM');
   if (setup.isLoading) return <p>학생 명단을 불러오는 중…</p>;
   const guild = <Create guilds={setup.data?.guilds ?? pvp.guilds} busy={pvp.busy} onCreate={async (t, a, d) => { if (await pvp.create(t, a, d)) onMade(); }} />;
   if (!setup.data) return <>{setup.isError && <p className="msg er" role="alert">학생 명단을 불러오지 못해 길드 대회만 만들 수 있습니다.</p>}{guild}</>;
@@ -60,9 +60,25 @@ function NewEvent({ pvp, onMade }: { pvp: ReturnType<typeof usePvpTeacher>; onMa
   };
   return (
     <>
-      <div className="seg" style={{ marginBottom: 18 }}><button type="button" aria-pressed={mode === 'TEAM'} onClick={() => setMode('TEAM')}>참가 학생끼리 팀 짜기</button><button type="button" aria-pressed={mode === 'GUILD'} onClick={() => setMode('GUILD')}>길드 대항</button></div>
-      {mode === 'TEAM' ? <TeamMaker students={students} busy={pvp.busy} blocked={blocked} onCreate={async (t, a, teams, days) => { if (await pvp.createTeams(t, a, teams, days)) onMade(); }} /> : guild}
+      <div className="seg" style={{ marginBottom: 18 }}><button type="button" aria-pressed={mode === 'TEAM'} onClick={() => setMode('TEAM')}>참가 학생끼리 팀 짜기</button><button type="button" aria-pressed={mode === 'GUILD'} onClick={() => setMode('GUILD')}>길드 대항</button><button type="button" aria-pressed={mode === 'TACTIC'} onClick={() => setMode('TACTIC')}>전술 이해 모의전 (준비 중)</button></div>
+      {mode === 'TACTIC' ? <TacticPlan /> : mode === 'TEAM' ? <TeamMaker students={students} busy={pvp.busy} blocked={blocked} onCreate={async (t, a, teams, days) => { if (await pvp.createTeams(t, a, teams, days)) onMade(); }} /> : guild}
     </>
+  );
+}
+
+/** 전술 이해 모의전: 아직 만들지 않았다. 무엇을 만들지 적어 둔 자리 */
+function TacticPlan() {
+  return (
+    <section style={{ maxWidth: 720 }}>
+      <h2>전술 이해 모의전</h2>
+      <p className="msg">준비 중입니다. 방학 동안 만들 예정이며, 지금은 계획만 적어 둡니다.</p>
+      <h3 style={{ marginTop: 18 }}>무엇을 배우나요?</h3>
+      <p>두 팀에게 <b>완전히 똑같은 편린</b>을 줍니다. 다른 것은 배치뿐이라, 어디에 세우느냐에 따라 승패가 어떻게 달라지는지 바로 알 수 있습니다.</p>
+      <h3 style={{ marginTop: 18 }}>왜 필요한가요?</h3>
+      <p>아직 수호자를 앞줄(1·2·3번 칸)이 아니라 가운데 줄이나 뒷줄에 두는 학생이 있습니다. 공격은 앞줄부터 받는다는 규칙을 직접 겪으며 익히게 합니다.</p>
+      <h3 style={{ marginTop: 18 }}>진행 방식</h3>
+      <ol><li>선생님이 두 팀에 줄 편린 5명을 정합니다.</li><li>학생들은 같은 편린을 받아 자리만 정합니다.</li><li>전투를 보고, 배치가 결과를 어떻게 바꿨는지 비교합니다.</li></ol>
+    </section>
   );
 }
 
@@ -70,17 +86,22 @@ function Create({ guilds, busy, onCreate }: { guilds: PvpGuild[]; busy: boolean;
   const [kind, setKind] = useState<'LEAGUE' | 'ONE'>('LEAGUE');
   const [audience, setAudience] = useState<'TEST' | 'ALL'>('TEST');
   const [title, setTitle] = useState('길드 대항 PVP 대회');
-  const [labels, setLabels] = useState(['1일차', '2일차']);
-  const [rounds, setRounds] = useState(true);   // 상대가 바뀔 때마다 편성을 새로 받기
+  const [labels, setLabels] = useState(['1일차', '2일차', '3일차', '4일차', '5일차']);
+  const [dayCount, setDayCount] = useState(2);   // 며칠 동안 치를지
+  const [unit, setUnit] = useState<'MATCH' | 'ROUND' | 'DAY'>('MATCH');   // 편성을 새로 받는 때: 대결마다 · 길드마다 한 번씩 묶어서 · 하루에 한 번
   const [pair, setPair] = useState<[number, number]>([guilds[0]?.id ?? 0, guilds[1]?.id ?? 0]);
   useEffect(() => { if (!pair[0] && guilds.length > 1) setPair([guilds[0].id, guilds[1].id]); }, [guilds, pair]);
-  const days = useMemo(() => (kind === 'ONE' ? [[pair]] : leaguePairs(guilds.map((g) => g.id), 2)), [kind, pair, guilds]);
+  const days = useMemo(() => (kind === 'ONE' ? [[pair]] : leaguePairs(guilds.map((g) => g.id), dayCount)), [kind, pair, guilds, dayCount]);
+  const plan = useMemo(() => days.map((pairs) => (kind === 'ONE' || unit === 'DAY' ? [pairs] : unit === 'MATCH' ? pairs.map((p) => [p]) : splitRounds(pairs))), [days, kind, unit]);
+  const total = days.reduce((a, d) => a + d.length, 0); const rounds = plan.reduce((a, d) => a + d.length, 0);
+  const tooMany = rounds > 10;   // 서버는 한 대회에 라운드 10개까지 받는다
+  const label = (i: number, k: number) => { if (kind === 'ONE') return '연습'; const d = days.length > 1 ? labels[i] || `${i + 1}일차` : ''; return plan[i].length > 1 ? `${d} ${k + 1}라운드`.trim() : d || '하루'; };
   const name = (id: number) => guilds.find((g) => g.id === id)?.name ?? '';
   return (
     <div className="t2">
       <section>
         <div className="fd"><b>종류</b><div className="seg">
-          <button type="button" aria-pressed={kind === 'LEAGUE'} onClick={() => { setKind('LEAGUE'); setTitle('길드 대항 PVP 대회'); }}>모든 길드 한 번씩 · 이틀</button>
+          <button type="button" aria-pressed={kind === 'LEAGUE'} onClick={() => { setKind('LEAGUE'); setTitle('길드 대항 PVP 대회'); }}>모든 길드 한 번씩</button>
           <button type="button" aria-pressed={kind === 'ONE'} onClick={() => { setKind('ONE'); setTitle('PVP 연습 경기'); }}>한 대진만 (연습)</button>
         </div></div>
         <div className="fd"><label htmlFor="pvp-title">대회 이름</label><input id="pvp-title" type="text" value={title} maxLength={40} onChange={(e) => setTitle(e.target.value)} /></div>
@@ -88,22 +109,24 @@ function Create({ guilds, busy, onCreate }: { guilds: PvpGuild[]; busy: boolean;
           <button type="button" aria-pressed={audience === 'TEST'} onClick={() => setAudience('TEST')}>테스트 (선생님·테스트 계정만)</button>
           <button type="button" aria-pressed={audience === 'ALL'} onClick={() => setAudience('ALL')}>학생에게 바로 공개</button>
         </div><p className="note" style={{ marginTop: 6 }}>테스트로 만들어 확인한 뒤, 실제 대회는 새로 만드는 것을 권해요.</p></div>
+        {kind === 'LEAGUE' && <div className="fd"><b>며칠 동안 할까요?</b><div className="seg">
+          {[1, 2, 3, 4, 5].filter((n) => n === 1 || n <= total).map((n) => <button key={n} type="button" aria-pressed={dayCount === n} onClick={() => setDayCount(n)}>{n}일</button>)}
+        </div><p className="note" style={{ marginTop: 6 }}>{days.length > 1 ? `대결 ${total}개를 ${days.map((d) => d.length).join(' · ')}개로 나눕니다.` : `대결 ${total}개를 하루에 모두 치릅니다.`}</p></div>}
         {kind === 'LEAGUE' && <div className="fd"><b>편성은 언제 받을까요?</b><div className="seg">
-          <button type="button" aria-pressed={rounds} onClick={() => setRounds(true)}>상대가 바뀔 때마다</button>
-          <button type="button" aria-pressed={!rounds} onClick={() => setRounds(false)}>하루에 한 번</button>
-        </div><p className="note" style={{ marginTop: 6 }}>{rounds ? '하루를 라운드로 나눠, 한 라운드가 끝날 때마다 편성을 새로 받습니다.' : '그날 낸 편성으로 그날 경기를 모두 치릅니다.'}</p></div>}
+          <button type="button" aria-pressed={unit === 'MATCH'} onClick={() => setUnit('MATCH')}>대결마다</button>
+          <button type="button" aria-pressed={unit === 'ROUND'} onClick={() => setUnit('ROUND')}>두 대결씩 묶어서</button>
+          <button type="button" aria-pressed={unit === 'DAY'} onClick={() => setUnit('DAY')}>하루에 한 번</button>
+        </div><p className="note" style={{ marginTop: 6 }}>{unit === 'MATCH' ? `대결 하나가 한 라운드입니다. 모두 ${rounds}라운드이고, 라운드마다 두 길드가 편성을 냅니다.` : unit === 'ROUND' ? `겹치지 않는 길드끼리 한 라운드로 묶어 함께 편성을 받습니다. 모두 ${rounds}라운드입니다.` : '그날 낸 편성으로 그날 경기를 모두 치릅니다.'}</p>
+          {tooMany && <p className="msg er" role="alert">한 대회는 10라운드까지 만들 수 있습니다. 편성 받는 때를 바꿔 주세요.</p>}</div>}
         {kind === 'ONE' && <div className="fd"><b>대진</b>{([0, 1] as const).map((t) => <select key={t} aria-label={t ? '상대 길드' : '첫 번째 길드'} style={{ marginBottom: 6 }} value={pair[t]} onChange={(e) => setPair(t ? [pair[0], Number(e.target.value)] : [Number(e.target.value), pair[1]])}>{guilds.map((g) => <option key={g.id} value={g.id} disabled={g.id === pair[1 - t]}>{g.name}</option>)}</select>)}</div>}
-        <button type="button" className="pr" style={{ width: '100%' }} disabled={busy || guilds.length < 2} onClick={() => void onCreate(title, audience, days.flatMap((pairs, i) => {
-          const label = kind === 'ONE' ? '연습' : labels[i] || `${i + 1}일차`; const part = kind === 'LEAGUE' && rounds ? splitRounds(pairs) : [pairs];
-          return part.map((p, k) => ({ label: part.length > 1 ? `${label} ${k + 1}라운드` : label, due_at: null, pairs: p, grp: i + 1 }));
-        }))}>{busy ? '만드는 중…' : '대회 만들기'}</button>
+        <button type="button" className="pr" style={{ width: '100%' }} disabled={busy || guilds.length < 2 || tooMany} onClick={() => void onCreate(title, audience, plan.flatMap((part, i) => part.map((pairs, k) => ({ label: label(i, k), due_at: null, pairs, grp: i + 1 }))))}>{busy ? '만드는 중…' : '대회 만들기'}</button>
       </section>
       <section>
         <h3>대진표</h3>
-        {days.map((pairs, i) => (
+        {plan.map((part, i) => (
           <div key={i} className="fd">
-            {kind === 'LEAGUE' && <input type="text" aria-label={`${i + 1}번째 날 이름`} value={labels[i] ?? ''} maxLength={20} style={{ marginBottom: 6 }} onChange={(e) => setLabels(labels.map((l, k) => (k === i ? e.target.value : l)))} />}
-            {pairs.map(([a, b], k) => <p key={k} style={{ padding: '6px 0', borderTop: '1px solid var(--line)' }}>{k + 1}. {name(a)}<span className="vs">vs</span>{name(b)}</p>)}
+            {kind === 'LEAGUE' && days.length > 1 && <input type="text" aria-label={`${i + 1}번째 날 이름`} value={labels[i] ?? ''} maxLength={20} style={{ marginBottom: 6 }} onChange={(e) => setLabels(labels.map((l, k) => (k === i ? e.target.value : l)))} />}
+            {part.map((pairs, k) => pairs.map(([a, b], q) => <p key={`${k}-${q}`} style={{ padding: '6px 0', borderTop: q ? undefined : '1px solid var(--line)' }}>{part.length > 1 && <span className="note" style={{ display: 'inline-block', width: 76 }}>{q ? '' : `${k + 1}라운드`}</span>}{name(a)}<span className="vs">vs</span>{name(b)}</p>))}
           </div>
         ))}
       </section>

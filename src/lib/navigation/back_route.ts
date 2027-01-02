@@ -2,7 +2,7 @@
 export function getAppBackRoute(pathname: string): string {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path.startsWith('/teacher/')) {
-    for (const parent of ['/teacher/secondary-jobs', '/teacher/control', '/teacher/auction', '/teacher/guild', '/teacher/raid', '/teacher/toolbox']) {
+    for (const parent of ['/teacher/secondary-jobs', '/teacher/control', '/teacher/auction', '/teacher/guild', '/teacher/raid', '/teacher/pvp', '/teacher/toolbox']) {
       if (path.startsWith(`${parent}/`)) return parent;
     }
     return '/teacher';

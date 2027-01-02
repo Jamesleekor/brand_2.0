@@ -65,15 +65,16 @@ export default function PvpPage() {
   if (!state) {
     return (
       <div className="pvp"><div className="pvp-w">
-        <button type="button" onClick={() => navigate('/raid')}>← 레이드 관문</button>
-        <p style={{ marginTop: 24, fontSize: 18 }} role="status">{query.isLoading ? 'PVP 대회를 불러오는 중…' : query.isError ? '대회를 불러오지 못했어요. 잠시 뒤 다시 들어와 주세요.' : '지금 열려 있는 PVP 대회가 없어요.'}</p>
+        <header className="pvp-top"><button type="button" onClick={() => navigate('/home')}>← 홈</button><div><h1>편린 PVP</h1></div></header>
+        <p style={{ margin: '16px 0 24px', fontSize: 18 }} role="status">{query.isLoading ? 'PVP 대회를 불러오는 중…' : query.isError ? '대회를 불러오지 못했어요. 잠시 뒤 다시 들어와 주세요.' : '지금 열려 있는 대회가 없어요. 대회가 열리면 여기에서 편성을 내요.'}</p>
+        {query.isSuccess && <RulesTab picks={false} />}
       </div></div>
     );
   }
   return (
     <div className="pvp"><div className={`pvp-w${tab === 'squad' ? ' fix' : ''}`}>
       <header className="pvp-top">
-        <button type="button" onClick={() => navigate('/raid')}>← 레이드 관문</button>
+        <button type="button" onClick={() => navigate('/home')}>← 홈</button>
         <div><h1>{state.event.title}</h1>{state.event.audience === 'TEST' && <p className="note wait">테스트 대회 · 학생에게는 보이지 않아요</p>}</div>
         <div className="seg" style={{ flex: 'none' }}>
           {TABS.filter(([k]) => (k !== 'pick' || canPick) && (state.me || k === 'result' || k === 'rules')).map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => go(k)}>{l}{k === 'pick' && picks?.open && !picks.matchups.find((p) => p.id === picks.open)?.mine ? <em className="pk-n">받는 중</em> : null}</button>)}

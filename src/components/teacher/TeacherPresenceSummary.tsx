@@ -49,6 +49,7 @@ function pageLabel(path: string): string {
   if (path.startsWith('/bank')) return '은행';
   if (path.startsWith('/arcade')) return '아케이드';
   if (path.startsWith('/raid')) return '레이드';
+  if (path.startsWith('/pvp')) return '편린 PVP';
   if (path.startsWith('/mail')) return '우편';
   if (path.startsWith('/records')) return '기록실';
   if (path.startsWith('/characters')) return '편린';

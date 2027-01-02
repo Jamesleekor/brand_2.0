@@ -89,7 +89,7 @@ export function PickBoard({ m, picks, guild, chars, label }: { m: PvpMatchup; pi
         </div>
         {side(b.b, true)}
       </div>
-      <footer><p>PVP 대회 화면의 <b>승부 예측</b>에서 예측권 1장을 쓰세요</p><p className="n">{picks.late.length === 0 && count > 0 ? '모두 예측했습니다' : <><b>{count}</b>명 참여</>}</p></footer>
+      <footer><p>편린 PVP 화면의 <b>승부 예측</b>에서 예측권 1장을 쓰세요</p><p className="n">{picks.late.length === 0 && count > 0 ? '모두 예측했습니다' : <><b>{count}</b>명 참여</>}</p></footer>
     </div>
   );
 }

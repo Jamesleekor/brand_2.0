@@ -253,7 +253,8 @@ export default function RaidControlPage() {
   const [form, setForm] = useState<RaidForm>(EMPTY_FORM);
   const [formLoadedFor, setFormLoadedFor] = useState<number | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [deletingRaidId, setDeletingRaidId] = useState<number | null>(null);  const [focusPatternRaidId, setFocusPatternRaidId] = useState<number | null>(null);
+  const [deletingRaidId, setDeletingRaidId] = useState<number | null>(null);
+  const [focusPatternRaidId, setFocusPatternRaidId] = useState<number | null>(null);
   // RAID_ADMIN_LAYOUT_TABS_20261023
   const [pageTab, setPageTab] = useState<RaidPageTab>('BASIC');
   const [lastConfigTab, setLastConfigTab] = useState<RaidConfigTabKey>('COMBAT');
@@ -355,7 +356,8 @@ export default function RaidControlPage() {
     setFocusPatternRaidId(null);
     setSelectedRaidId(null);
     setForm({ ...EMPTY_FORM });
-    setFormLoadedFor(null);    setPageTab('BASIC');
+    setFormLoadedFor(null);
+    setPageTab('BASIC');
     setTabInitFor(null);
   };
 
@@ -363,7 +365,8 @@ export default function RaidControlPage() {
     setIsCreating(false);
     setFocusPatternRaidId(null);
     setSelectedRaidId(raidId);
-    setFormLoadedFor(null);    setTabInitFor(null);
+    setFormLoadedFor(null);
+    setTabInitFor(null);
   };
 
   const deleteRaidRecord = async (raid: { id: number; title: string; status: RaidStatus }) => {
@@ -497,7 +500,8 @@ export default function RaidControlPage() {
       loop_video_url: raidBossVideoUrl(form.loopVideoUrl) || null,
       reward_config: { ...(detail?.raid.reward_config ?? {}), base_gold: baseRewardGold, rewards_enabled: form.rewardsEnabled },
       metadata: {
-        ...(detail?.raid.metadata ?? {}),        boss_type: form.bossType,
+        ...(detail?.raid.metadata ?? {}),
+        boss_type: form.bossType,
         element_damage_rules_version: form.elementDamageEnabled ? 'V1' : 'OFF',
       },
     };
@@ -550,7 +554,8 @@ export default function RaidControlPage() {
             window.alert(
               '레이드 초안은 생성되었지만 Visual V2 설정 저장에 실패했습니다. 생성된 레이드를 다시 열어 미디어 설정을 저장해주세요.',
             );
-          }
+          }
+
           if (phaseSaveResult !== null) {
             const targetingResult = await syncBossTypeTargeting(newId, form.bossType, null);
             if (targetingResult.success === false) {
@@ -616,7 +621,8 @@ export default function RaidControlPage() {
           successDescription: '보스·전투 규칙·1페이즈 미디어를 저장했습니다.',
         },
       );
-      if (phaseResult !== null) {
+      if (phaseResult !== null) {
+
         const targetingResult = await syncBossTypeTargeting(selectedRaidId, form.bossType, phase);
         if (targetingResult.success === false) {
           window.alert(`보스 기본 설정은 저장되었지만 ${form.bossType}타입 공격 판정 동기화에 실패했습니다.\n\n${targetingResult.error}`);
@@ -819,13 +825,6 @@ export default function RaidControlPage() {
             >
               🏆 허수아비 대회
             </Link>
-            {/* PVP_LEAGUE_V1_20261227 */}
-            <Link
-              to="/teacher/pvp"
-              className="rounded-card-md border border-rose-300/50 bg-rose-500/15 px-4 py-2 text-xs font-black text-rose-50 hover:border-rose-200"
-            >
-              ⚔️ PVP 대회
-            </Link>
             {/* RAID_ADMIN_LAYOUT_TABS_20261023: "+ 새 레이드"는 아래 고정 상단바에 한 번만 둔다. */}
           </div>
         </header>
@@ -907,7 +906,8 @@ export default function RaidControlPage() {
                   status="DRAFT"
                   creating
                   section={EDITOR_SECTION_TABS.includes(pageTab) ? (pageTab as RaidEditorSection) : 'BASIC'}
-                  saving={busyAction === 'SAVE' || rpcLoading}                  onSave={save}
+                  saving={busyAction === 'SAVE' || rpcLoading}
+                  onSave={save}
                 />
               ) : selectedRaidId === null ? (
                 <EmptyPanel />
@@ -949,7 +949,8 @@ export default function RaidControlPage() {
                       status={detail.raid.status}
                       creating={false}
                       section={pageTab as RaidEditorSection}
-                      saving={busyAction === 'SAVE' || rpcLoading}                      onSave={save}
+                      saving={busyAction === 'SAVE' || rpcLoading}
+                      onSave={save}
                     />
                   ) : null}
 
@@ -1288,14 +1289,16 @@ function RaidEditor({
   setForm,
   status,
   creating,
-  saving,  onSave,
+  saving,
+  onSave,
   section,
 }: {
   form: RaidForm;
   setForm: React.Dispatch<React.SetStateAction<RaidForm>>;
   status: RaidStatus;
   creating: boolean;
-  saving: boolean;  onSave: () => void;
+  saving: boolean;
+  onSave: () => void;
   /** RAID_ADMIN_LAYOUT_TABS_20261023: 지정하면 해당 탭 부분만 보여준다(접기 없음). 비우면 기존처럼 전체 표시. */
   section?: RaidEditorSection;
 }) {

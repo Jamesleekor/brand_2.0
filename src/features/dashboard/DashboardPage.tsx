@@ -48,6 +48,7 @@ import { HomeServiceAdStrip } from '@/features/dashboard/HomeServiceAdStrip';
 import { EmergencyQuestDetailModal, type EmergencyQuestDetail } from '@/features/dashboard/EmergencyQuestDetailModal';
 import { newbieSupportRpc, type NewbieSummary } from '@/lib/rpc/newbie_support_rpc';
 import { expeditionRpc } from '@/lib/rpc/expedition_rpc';
+import { pvpRpc } from '@/lib/rpc/pvp_rpc';
 import { WatchtowerHomeStrip, useWatchtowerHomeStatus } from '@/features/watchtower/WatchtowerHomeStrip'; // WATCHTOWER_P1_20261216
 import { MONTHLY_CELEBRATION_BUTTON_LABEL, MonthlyCelebrationModal, shouldOpenMonthlyCelebration } from '@/features/dashboard/MonthlyCelebrationModal';
 
@@ -474,6 +475,9 @@ function FutureHomeShortcuts() {
   const watchtowerQuery = useWatchtowerHomeStatus();
   const watchtowerEnabled = watchtowerQuery.data?.enabled === true;
   const watchtowerOpen = watchtowerEnabled && watchtowerQuery.data?.is_open === true;
+  // PVP_MENU_20270102: 편린 PVP (대회가 진행 중이면 초록 점)
+  const pvpQuery = useQuery({ queryKey: ['pvp-state', null], queryFn: () => pvpRpc.state(supabase), staleTime: 60_000, refetchInterval: 60_000, retry: 1 });
+  const pvpOpen = pvpQuery.data?.event.status === 'LIVE' && pvpQuery.data.days.some((d) => d.phase === 'OPEN' || d.phase === 'LOCKED');
   const shortcuts = [
     {
       emoji: '🔮',
@@ -486,6 +490,12 @@ function FutureHomeShortcuts() {
       label: '레이드관문',
       enabled: true,
       to: '/raid',
+    },
+    {
+      emoji: '🥊',
+      label: '편린 PVP',
+      enabled: true,
+      to: '/pvp',
     },
     {
       emoji: '🧭',
@@ -504,7 +514,7 @@ function FutureHomeShortcuts() {
   return (
     <div
       aria-label="B.R.A.N.D 콘텐츠 관문"
-      className="relative z-10 mx-4 mb-1 grid grid-cols-4 gap-1.5 sm:gap-2 lg:mx-0"
+      className="relative z-10 mx-4 mb-1 grid grid-cols-5 gap-1 sm:gap-1.5 lg:mx-0"
     >
       {teaserRose && <TeaserStyles />}
       {shortcuts.map((shortcut) => {
@@ -517,15 +527,15 @@ function FutureHomeShortcuts() {
             onClick={() => { if (shortcut.enabled && shortcut.to) navigate(shortcut.to); }}
             className={
               shortcut.enabled
-                ? 'flex h-10 min-w-0 items-center justify-center gap-1 rounded-pill border border-yellow-300/45 bg-yellow-400/10 px-1.5 text-[11px] font-black text-yellow-100 backdrop-blur-card transition hover:border-yellow-200/75 hover:bg-yellow-400/20 sm:gap-1.5 sm:px-3 sm:text-xs'
-                : 'flex h-10 min-w-0 cursor-not-allowed items-center justify-center gap-1 rounded-pill border border-cyan-300/20 bg-bg-card/65 px-1.5 text-[11px] font-black text-cyan-100/55 backdrop-blur-card sm:gap-1.5 sm:px-3 sm:text-xs'
+                ? 'flex h-12 min-w-0 flex-col sm:h-10 sm:flex-row items-center justify-center gap-0 rounded-card-md sm:rounded-pill border border-yellow-300/45 bg-yellow-400/10 px-0.5 text-[11px] font-black text-yellow-100 backdrop-blur-card transition hover:border-yellow-200/75 hover:bg-yellow-400/20 sm:gap-1 sm:px-1.5 sm:text-xs'
+                : 'flex h-12 min-w-0 flex-col sm:h-10 sm:flex-row cursor-not-allowed items-center justify-center gap-0 rounded-card-md sm:rounded-pill border border-cyan-300/20 bg-bg-card/65 px-0.5 text-[11px] font-black text-cyan-100/55 backdrop-blur-card sm:gap-1 sm:px-1.5 sm:text-xs'
             }
           >
             <span aria-hidden="true" className="flex flex-none items-center">
               {shortcut.to === '/raid' && teaserRose ? <TeaserRoseIcon state={teaserRose} size={16} /> : shortcut.emoji}
             </span>
             <span className="whitespace-nowrap">{shortcut.label}</span>
-            {shortcut.to === '/watchtower' && watchtowerOpen && (
+            {((shortcut.to === '/watchtower' && watchtowerOpen) || (shortcut.to === '/pvp' && pvpOpen)) && (
               <span aria-label="개방 중" className="h-1.5 w-1.5 flex-none rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
             )}
           </button>

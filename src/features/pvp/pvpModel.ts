@@ -41,21 +41,22 @@ export function standingsOf(guilds: PvpGuild[], matchups: PvpMatchup[]): Standin
   return out;
 }
 
-/** 모든 길드가 한 번씩 만나는 대진을 이틀로 나눈다. 길드가 다섯이면 하루에 길드마다 두 번씩, 같은 길드가 잇달아 나오지 않게 한다 */
+/** 모든 길드가 한 번씩 만나는 대진을 정한 날 수로 고르게 나눈다(남는 대진은 앞날부터). 길드가 다섯이면 같은 길드가 잇달아 나오지 않는다 */
 export function leaguePairs(ids: number[], days: number): [number, number][][] {
   const n = ids.length;
-  if (n === 5 && days === 2) {
-    const ring = (list: [number, number][]) => list.map(([a, b]) => [ids[a], ids[b]] as [number, number]);
-    return [ring([[0, 1], [2, 3], [4, 0], [1, 2], [3, 4]]), ring([[0, 2], [1, 3], [4, 2], [3, 0], [1, 4]])];
-  }
+  // 이 순서는 앞뒤로 이어진 두 대진에 같은 길드가 없다
+  if (n === 5) return shareDays([[0, 1], [2, 3], [4, 0], [1, 2], [3, 4], [0, 2], [1, 3], [4, 2], [3, 0], [1, 4]].map(([a, b]) => [ids[a], ids[b]] as [number, number]), days);
   const all: [number, number][] = [];
   const seat = n % 2 ? [...ids, -1] : [...ids];
   for (let r = 0; r < seat.length - 1; r += 1) {
     for (let i = 0; i < seat.length / 2; i += 1) { const a = seat[i]; const b = seat[seat.length - 1 - i]; if (a >= 0 && b >= 0) all.push([a, b]); }
     seat.splice(1, 0, seat.pop() as number);
   }
-  const per = Math.ceil(all.length / days);
-  return Array.from({ length: days }, (_, i) => all.slice(i * per, (i + 1) * per)).filter((d) => d.length > 0);
+  return shareDays(all, days);
+}
+function shareDays(all: [number, number][], days: number): [number, number][][] {
+  const small = Math.floor(all.length / days); const extra = all.length % days; let at = 0;
+  return Array.from({ length: days }, (_, i) => { const from = at; at += small + (i < extra ? 1 : 0); return all.slice(from, at); }).filter((d) => d.length > 0);
 }
 
 // ── 전투 계산기 ── public/pvp/sim.js 하나를 중계 화면과 함께 쓴다(계산이 서로 달라지지 않게)
