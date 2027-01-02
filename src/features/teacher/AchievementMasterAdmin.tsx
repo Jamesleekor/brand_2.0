@@ -17,7 +17,7 @@ import { formatRelativeTime } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 
 const GRADES: AchievementGrade[] = ['희귀', '유니크', '에픽', '히든', '유일', '초월'];
-const PREFIXES = ['ACH', 'ART', 'CHAL', 'CONS', 'ECO', 'GUILD', 'HID', 'LIFE', 'MVP', 'RANK', 'START', 'STORY', 'STU', 'TEAM', 'VAC', 'EVENT', 'ETC'];
+const PREFIXES = ['ACH', 'ARC', 'ART', 'CHAL', 'CONS', 'ECO', 'GUILD', 'HID', 'LIFE', 'MVP', 'RANK', 'START', 'STORY', 'STU', 'TEAM', 'VAC', 'EVENT', 'EXPE', 'RAID', 'SHARD', 'LEGACY', 'ETC'];
 
 /** Format the recorded grant timestamp (UTC) in Korea Standard Time. */
 const achievementGrantedAtKstFormatter = new Intl.DateTimeFormat('ko-KR', {
@@ -651,6 +651,7 @@ function AchievementEditor({
                 </select>
                 <input value={form.achievementUid} onChange={(e) => patch('achievementUid', e.target.value.toUpperCase())} placeholder="ECO-001" className="input-field w-full min-w-[150px] font-mono" />
                 <button type="button" onClick={onSuggestUid} className="btn-secondary whitespace-nowrap px-4">추천</button>
+                <p className="col-span-3 text-xs font-bold text-text-primary">목록에 없는 머리말은 ID 칸에 직접 적으면 됩니다. 예: LEGACY-003, HERO-001 (영문·숫자 2자 이상 + 하이픈 + 숫자)</p>
               </div>
             )}
           </Field>

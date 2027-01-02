@@ -33,7 +33,7 @@ const CHECK_ITEMS: Array<{ key: keyof GmChecklist; label: string }> = [
   { key: 'clear', label: '조건이 애매하지 않다 (누가 봐도 달성/미달성이 갈린다)' },
   { key: 'factual', label: 'B.R.A.N.D 기록으로 확인할 수 있다' },
   { key: 'repeatable', label: '다음 세대도 도전할 수 있다 (지금만 가능한 조건이 아님)' },
-  { key: 'name_rule', label: '업적 이름에 학생 본인 이름이 들어 있다' },
+  { key: 'name_rule', label: '업적 이름에 학생 본인 이름을 넣지 않았다 (최초 달성자로 따로 남는다)' },
 ];
 
 const EVENT_LABEL: Record<string, string> = {
@@ -431,7 +431,9 @@ function InscriptionForm({ trial, busy, onSubmit, onPreview }: {
       }
     : null;
   const inscriptionComplete = !!(inscription && inscription.name && inscription.condition);
-  const nameHasStudent = inscription ? inscription.name.includes(trial.student_name) : false;
+  const nameHasStudent = inscription
+    ? [trial.student_name, trial.student_name.slice(1)].some((n) => n.length >= 2 && inscription.name.includes(n))
+    : false;
   const allChecked = Object.values(checklist).every(Boolean);
 
   if (trial.inscription_used_this_week) {
@@ -443,12 +445,12 @@ function InscriptionForm({ trial, busy, onSubmit, onPreview }: {
       {/* GM_INSCRIPTION_DIRECT_INPUT_20261221 — 직접 입력 */}
       <div className="grid gap-2">
         <label className="grid gap-1 text-xs font-black text-gold">
-          업적 이름 <span className="font-bold text-text-primary">(학생 이름이 들어가야 합니다 · 「」는 자동으로 붙습니다)</span>
+          업적 이름 <span className="font-bold text-text-primary">(학생 이름은 넣지 않습니다 · 「」는 자동으로 붙습니다)</span>
           <input value={achName} onChange={(e) => setAchName(e.target.value)}
-            placeholder={`예: ${trial.student_name}의 꺾이지 않는 정점`}
+            placeholder={"예: 꺾이지 않는 정점"}
             className="w-full rounded-md border border-line bg-bg-card px-2 py-1.5 text-sm font-bold text-white placeholder:text-white/50" />
-          {achName.trim() && !nameHasStudent && (
-            <span className="text-xs font-bold text-danger">업적 이름에 학생 이름({trial.student_name})이 없습니다</span>
+          {achName.trim() && nameHasStudent && (
+            <span className="text-xs font-bold text-danger">업적 이름에 학생 이름이 들어 있습니다. 이름을 빼고 적어 주세요</span>
           )}
         </label>
         <label className="grid gap-1 text-xs font-black text-gold">
@@ -492,11 +494,11 @@ function InscriptionForm({ trial, busy, onSubmit, onPreview }: {
       <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="반려 사유 (반려할 때 학생 우편에 그대로 들어갑니다)"
         className="w-full rounded-md border border-line bg-bg-card px-2 py-1 text-sm text-white placeholder:text-white/60" />
       <div className="flex flex-wrap gap-2">
-        {/* GM_INSCRIPTION_NAME_RULE_20261221 — 학생 이름이 없어도 교사 판단으로 통과 가능 (경고 문구만 표시) */}
+        {/* GM_INSCRIPTION_NAME_RULE_20261221 — 학생 이름이 들어 있어도 교사 판단으로 통과 가능 (경고 문구만 표시) */}
         <button disabled={busy || !inscriptionComplete || !allChecked}
           onClick={() => {
             if (!inscription || !inscriptionComplete) return;
-            const nameWarn = nameHasStudent ? '' : `\n\n※ 업적 이름에 학생 이름(${trial.student_name})이 그대로 들어가 있지 않습니다.`;
+            const nameWarn = nameHasStudent ? '\n\n※ 업적 이름에 학생 이름이 들어 있습니다.' : '';
             if (!window.confirm(`「${inscription.name}」 각인 설계서를 통과 처리할까요?\n\n달성 조건: ${inscription.condition}${nameWarn}`)) return;
             onSubmit(checklist, inscription, note);
           }}
