@@ -320,7 +320,8 @@ function AchievementThrone({
             <div className={`mt-5 grid w-full gap-3 ${rows.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
               {rows.map((entry) => (
                 <div key={entry.id} className={`rounded-[18px] border ${border} bg-black/18 px-3 py-3`}>
-                  <div className="font-display text-2xl text-violet-50">{entry.subject_display_name}</div>
+                  <div className="font-display text-2xl text-violet-50 [overflow-wrap:anywhere]">{entry.subject_display_name}</div>
+                  {entry.school_year != null && <div className="mt-1 text-sm font-bold text-amber-100">{entry.school_year}년</div>}
                 </div>
               ))}
             </div>

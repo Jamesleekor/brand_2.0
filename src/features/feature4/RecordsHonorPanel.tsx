@@ -38,7 +38,7 @@ import {
   type HallOfGloryEntry,
 } from '@/lib/rpc/records_history_rpc';
 import { formatNumber } from '@/lib/utils/format';
-import { arcadeScoreValue } from '@/features/feature4/records_arcade_display';
+import { arcadeScoreValue, arcadeScoreText, isCheongongScore } from '@/features/feature4/records_arcade_display';
 
 type HallDefinition = {
   key: HallKey;
@@ -746,6 +746,7 @@ function countRecordGroups(entries: HallOfGloryEntry[]) {
 function formatRecordValue(entry: HallOfGloryEntry) {
   if (entry.value_primary == null) return '';
 
+  if (isCheongongScore(entry)) return arcadeScoreText(entry);
   const value = formatNumber(arcadeScoreValue(entry) ?? 0);
   const unit = entry.unit ? ` ${entry.unit}` : '';
 

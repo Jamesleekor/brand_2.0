@@ -436,7 +436,8 @@ function CourtRank({ entries, rank }: { entries: HallOfGloryEntry[]; rank: numbe
       <div className="contender-seats">
         {entries.map((entry) => (
           <article key={entry.id} className="contender-seat">
-            <div className="contender-seat-name font-display text-rose-50">{entry.subject_display_name}</div>
+            <div className="contender-seat-name font-display text-rose-50">{entry.school_year != null ? entry.subject_display_name.replace(/\s*\(\d{4}\)$/, '') : entry.subject_display_name}</div>
+            {entry.school_year != null && <div className="mt-1 text-sm font-bold text-amber-100">{entry.school_year}년</div>}
             {showBrand && (
               <div className="contender-seat-brand font-bold" aria-hidden={!entry.subject_brand_name}>
                 {entry.subject_brand_name || '\u00a0'}

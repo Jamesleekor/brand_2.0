@@ -84,6 +84,29 @@ const GUILD_HEGEMONY_STYLE = `
   .victors-identity { grid-template-columns: 82px minmax(0, 1fr); gap: 9px; }
   .victors-crest img { width: 78px; }
 }
+
+.guild-single-month { container: guild-single-month / inline-size; }
+.guild-final-battle { container: guild-final-battle / inline-size; }
+.guild-final-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:center; }
+@container guild-final-battle (min-width:620px) { .guild-final-grid { grid-template-columns:minmax(0,1fr) minmax(128px,.64fr) minmax(0,1fr); } }
+.guild-month-grid { display:grid; gap:14px; min-width:0; align-items:stretch; }
+.guild-month-rest { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; min-width:0; }
+.guild-month-compact { min-width:0; display:flex; flex-direction:column; gap:9px; align-items:center; padding:12px 9px; text-align:center; }
+.guild-month-identity { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px; min-width:0; }
+.guild-month-name { min-width:0; max-width:100%; font-size:clamp(17px,3.1cqi,23px); line-height:1.18; word-break:keep-all; overflow-wrap:anywhere; }
+.guild-month-compact .guild-month-name { margin-top:3px; }
+.guild-month-score { max-width:100%; font-size:clamp(13px,2.1cqi,16px); line-height:1.35; overflow-wrap:anywhere; word-break:keep-all; }
+.guild-month-top-name { font-size:clamp(26px,4.5cqi,40px); line-height:1.15; word-break:keep-all; overflow-wrap:anywhere; }
+.guild-month-top-score { font-size:clamp(20px,3.4cqi,32px); line-height:1.2; overflow-wrap:anywhere; word-break:keep-all; }
+@container guild-single-month (min-width:650px) {
+  .guild-month-grid { grid-template-columns:minmax(0,1.02fr) minmax(0,1fr); }
+}
+@container guild-single-month (max-width:325px) {
+  .guild-month-rest { grid-template-columns:1fr; }
+}
+.victors-identity > div:last-child { min-width:0; }
+.victors-name,.victors-score { max-width:100%; white-space:normal; overflow-wrap:anywhere; word-break:keep-all; }
+
 @media (prefers-reduced-motion: reduce) {
   .imperial-flow-frame,
   .commander-spotlight { animation: none; }
@@ -311,16 +334,16 @@ function StrongestMonth({ rows }: { rows: HallOfGloryEntry[] }) {
   const rest = sorted.slice(1, 5);
 
   return (
-    <div className="space-y-5">
+    <div className="guild-single-month space-y-5">
       <SectionHeading
         eyebrow="단일 월 전과 기록"
         title="가장 강력했던 단일 월 전과"
         description="한 달 동안 길드가 쌓아 올린 가장 높은 전과를 비교하여 보존합니다."
       />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[1.08fr_.92fr]">
+      <div className="guild-month-grid">
         {top && <TopSingleMonthRelic entry={top} />}
-        <div className="grid auto-rows-fr gap-3 sm:grid-cols-2">
+        <div className="guild-month-rest">
           {rest.map((entry) => (
             <CompactMonthRelic key={entry.id} entry={entry} />
           ))}
@@ -338,30 +361,24 @@ function TopSingleMonthRelic({ entry }: { entry: HallOfGloryEntry }) {
   const score = `${formatNumber(entry.value_primary ?? 0)} / ${formatNumber(goal)} GS`;
 
   return (
-    <article className="imperial-flow-frame relative self-start overflow-hidden rounded-[28px] p-[2.5px]">
-      <div className="relative overflow-hidden rounded-[25px] bg-[radial-gradient(circle_at_10%_20%,rgba(255,230,168,0.12),transparent_32%),linear-gradient(180deg,rgba(48,24,15,0.97),rgba(17,10,10,0.98))] px-5 py-5 sm:px-6 sm:py-6">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <div className="text-[11px] font-black tracking-[0.18em] text-amber-100/84">1위 · 최강의 한 달</div>
-            <div className="mt-4 flex items-center gap-4">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[20px] border border-amber-100/28 bg-black/18 sm:h-24 sm:w-24">
-                {logo ? (
-                  <img src={logo} alt="" aria-hidden="true" className="h-16 w-16 object-contain sm:h-20 sm:w-20" />
-                ) : (
-                  <Shield className="h-9 w-9 text-amber-50" strokeWidth={1.4} />
-                )}
-              </div>
-              <div className="min-w-0">
-                <div className="font-display text-4xl text-amber-50 sm:text-5xl">{guildName}</div>
-                <div className="mt-2 whitespace-nowrap text-sm font-bold text-red-50/88">{entry.period_label}</div>
-              </div>
-            </div>
+    <article className="imperial-flow-frame relative min-w-0 overflow-hidden rounded-[28px] p-[2.5px]">
+      <div className="relative flex h-full min-w-0 flex-col justify-center overflow-hidden rounded-[25px] bg-[radial-gradient(circle_at_10%_20%,rgba(255,230,168,0.12),transparent_32%),linear-gradient(180deg,rgba(48,24,15,0.97),rgba(17,10,10,0.98))] px-5 py-5 sm:px-6 sm:py-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[11px] font-black tracking-[0.12em] text-amber-100">1위 · 최강의 한 달</div>
+          <RecordBadge live={entry.source_kind === 'PRODUCTION_DERIVED'} compact />
+        </div>
+        <div className="guild-month-identity mt-5">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[18px] border border-amber-100/28 bg-black/18 sm:h-20 sm:w-20">
+            {logo ? <img src={logo} alt="" aria-hidden="true" className="h-14 w-14 object-contain sm:h-16 sm:w-16" /> : <Shield className="h-9 w-9 text-amber-50" strokeWidth={1.4} />}
           </div>
-          <RecordBadge live={entry.source_kind === 'PRODUCTION_DERIVED'} />
+          <div className="min-w-0 text-center">
+            <div className="guild-month-top-name font-display text-amber-50">{guildName}</div>
+            <div className="mt-2 text-sm font-bold text-red-50">{entry.period_label}</div>
+          </div>
         </div>
 
         <div className="mt-6 rounded-[22px] border border-amber-100/18 bg-black/18 px-4 py-5 text-center sm:px-5">
-          <div className="whitespace-nowrap font-display text-[clamp(1.35rem,3vw,1.85rem)] leading-none tracking-[-0.045em] text-amber-50">{score}</div>
+          <div className="guild-month-top-score font-display tracking-[-0.035em] text-amber-50">{score}</div>
           <div className="mt-2 font-display text-lg text-amber-100 sm:text-xl">({percent.toFixed(2)}%)</div>
         </div>
       </div>
@@ -374,36 +391,21 @@ function CompactMonthRelic({ entry }: { entry: HallOfGloryEntry }) {
   const logo = GUILD_LOGOS[guildName];
   const goal = goalFor(entry);
   const percent = completionPercent(entry, goal);
-  const nameClass = guildName === '빛나는 은하수'
-    ? 'whitespace-nowrap text-[1.02rem] leading-none tracking-[-0.045em] sm:text-[1.08rem]'
-    : guildName.length >= 6
-      ? 'text-[1.4rem] leading-[1.12] sm:text-[1.5rem]'
-      : guildName.length >= 4
-        ? 'text-[1.55rem] leading-[1.12] sm:text-[1.65rem]'
-        : 'text-[1.7rem] leading-[1.08] sm:text-[1.8rem]';
-
   return (
-    <article className="flex min-h-[178px] min-w-0 flex-col rounded-[22px] border border-red-100/18 bg-[linear-gradient(180deg,rgba(47,20,20,0.82),rgba(14,10,11,0.96))] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.02)]">
-      <div className="flex min-w-0 items-start gap-3">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border border-red-100/18 bg-black/20">
-          {logo ? (
-            <img src={logo} alt="" aria-hidden="true" className="h-9 w-9 object-contain" />
-          ) : (
-            <Shield className="h-5 w-5 text-red-50/84" strokeWidth={1.4} />
-          )}
+    <article className="guild-month-compact rounded-[18px] border border-red-100/22 bg-[linear-gradient(180deg,rgba(47,20,20,0.82),rgba(14,10,11,0.96))]">
+      <div className="flex items-center justify-center gap-2">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px] border border-red-100/20 bg-black/20">
+          {logo ? <img src={logo} alt="" aria-hidden="true" className="h-8 w-8 object-contain" /> : <Shield className="h-5 w-5 text-red-50" strokeWidth={1.4} />}
         </div>
-        <div className="min-w-0 flex-1 pt-0.5">
-          <div className="text-xs font-black tracking-[0.14em] text-red-100/82">{ordinalLabel(entry.rank_position)}</div>
-          <div className={`mt-1 font-display text-red-50 [word-break:keep-all] ${nameClass}`}>{guildName}</div>
-        </div>
+        <div className="text-sm font-black text-amber-100">{ordinalLabel(entry.rank_position)}</div>
       </div>
-
-      <div className="mt-auto pt-4 text-center">
-        <div className="whitespace-nowrap text-[12px] font-extrabold tracking-[-0.025em] text-red-50/96 sm:text-[13px]">
+      <div className="guild-month-name font-display text-red-50">{guildName}</div>
+      <div className="mt-auto min-w-0">
+        <div className="guild-month-score font-extrabold text-red-50">
           {formatNumber(entry.value_primary ?? 0)} / {formatNumber(goal)} GS
         </div>
-        <div className="mt-1 text-xs font-bold text-amber-100/90">({percent.toFixed(2)}%)</div>
-        <div className="mt-1 whitespace-nowrap text-[12px] font-bold text-red-50/84">{entry.period_label}</div>
+        <div className="mt-1 text-sm font-bold text-amber-100">({percent.toFixed(2)}%)</div>
+        <div className="mt-1 text-xs font-bold text-red-50">{entry.period_label}</div>
       </div>
     </article>
   );
@@ -447,10 +449,10 @@ function CommanderRelic({ entry, featured = false }: { entry: HallOfGloryEntry; 
           <Medal className="h-5 w-5" strokeWidth={1.6} />
         </div>
         <div className="mt-3 text-[10px] font-black tracking-[0.16em] text-red-100/76">지휘관 공훈</div>
-        <div className="mt-2 whitespace-nowrap font-display text-3xl text-red-50 sm:text-[2.2rem]">{entry.subject_display_name}</div>
+        <div className="mt-2 [overflow-wrap:anywhere] [word-break:keep-all] font-display text-3xl text-red-50 sm:text-[2.2rem]">{entry.subject_display_name}</div>
         <div className="mt-1 text-base font-bold text-red-50/88">{title}</div>
-        {entry.period_label && <div className="mt-1 whitespace-nowrap text-sm font-bold text-red-50/84">{entry.period_label}</div>}
-        <div className="mt-4 whitespace-nowrap font-display text-[2rem] leading-none text-amber-100 sm:text-[2.35rem]">{score}</div>
+        {entry.period_label && <div className="mt-1 [overflow-wrap:anywhere] text-sm font-bold text-red-50/84">{entry.period_label}</div>}
+        <div className="mt-4 [overflow-wrap:anywhere] [word-break:keep-all] font-display text-[2rem] leading-none text-amber-100 sm:text-[2.35rem]">{score}</div>
         <div className="mt-3"><RecordBadge live={entry.source_kind === 'PRODUCTION_DERIVED'} compact /></div>
       </div>
     </article>
@@ -474,8 +476,8 @@ function FinalBattle({ entry }: { entry: HallOfGloryEntry }) {
         title="가장 치열했던 마지막 전투"
         description="패권을 결정지은 마지막 순간. 두 길드의 전과와 아주 미세한 차이까지 함께 새깁니다."
       />
-      <article className="overflow-hidden rounded-[30px] border border-red-100/20 bg-[radial-gradient(circle_at_50%_0%,rgba(171,62,42,0.14),transparent_34%),linear-gradient(180deg,rgba(40,18,18,0.92),rgba(13,9,10,0.98))] px-5 py-6 shadow-[0_0_30px_rgba(154,55,36,0.10)] sm:px-6 sm:py-7">
-        <div className="grid items-center gap-4 lg:grid-cols-[minmax(0,1fr)_170px_minmax(0,1fr)]">
+      <article className="guild-final-battle overflow-hidden rounded-[30px] border border-red-100/20 bg-[radial-gradient(circle_at_50%_0%,rgba(171,62,42,0.14),transparent_34%),linear-gradient(180deg,rgba(40,18,18,0.92),rgba(13,9,10,0.98))] px-5 py-6 shadow-[0_0_30px_rgba(154,55,36,0.10)] sm:px-6 sm:py-7">
+        <div className="guild-final-grid">
           <BattleSide title="최종 우승" guildName={victor} score={victorScore} roster={FINAL_BATTLE_ROSTERS[victor] ?? []} winner />
           <DifferenceSeal marginGs={marginGs} marginPct={marginPct} live={entry.source_kind === 'PRODUCTION_DERIVED'} />
           <BattleSide title="최종 준우승" guildName={runnerUp} score={runnerUpScore} roster={FINAL_BATTLE_ROSTERS[runnerUp] ?? []} note={runnerUp === '빛나는 은하수' ? '시즌 유일의 4인 길드' : undefined} />
@@ -490,7 +492,7 @@ function DifferenceSeal({ marginGs, marginPct, live }: { marginGs: number; margi
     <div className="mx-auto flex w-full max-w-[220px] flex-col items-center justify-center rounded-[22px] border border-amber-100/18 bg-[radial-gradient(circle_at_50%_0%,rgba(255,222,146,0.09),transparent_45%),rgba(0,0,0,0.20)] px-4 py-5 text-center lg:max-w-none">
       <div className="text-[10px] font-black tracking-[0.18em] text-red-100/78">최종 격차</div>
       <div className="mt-1 whitespace-nowrap text-sm font-bold text-red-50/88">{formatNumber(marginGs)} GS</div>
-      <div className="mt-2 whitespace-nowrap font-display text-4xl text-amber-100">{marginPct.toFixed(2)}%</div>
+      <div className="mt-2 [overflow-wrap:anywhere] [word-break:keep-all] font-display text-4xl text-amber-100">{marginPct.toFixed(2)}%</div>
       <div className="mt-3"><RecordBadge live={live} compact /></div>
     </div>
   );
@@ -517,8 +519,8 @@ function BattleSide({ title, guildName, score, roster, note, winner = false }: {
           )}
         </div>
       </div>
-      <div className={`mx-auto mt-4 max-w-full whitespace-nowrap font-display leading-none ${guildNameSize} ${winner ? 'text-amber-50' : 'text-red-50'}`}>{guildName}</div>
-      <div className={`mt-3 whitespace-nowrap font-display text-3xl ${winner ? 'text-amber-100' : 'text-red-50'} sm:text-[2.25rem]`}>{formatNumber(score)} GS</div>
+      <div className={`mx-auto mt-4 max-w-full [overflow-wrap:anywhere] [word-break:keep-all] font-display leading-none ${guildNameSize} ${winner ? 'text-amber-50' : 'text-red-50'}`}>{guildName}</div>
+      <div className={`mt-3 [overflow-wrap:anywhere] [word-break:keep-all] font-display text-3xl ${winner ? 'text-amber-100' : 'text-red-50'} sm:text-[2.25rem]`}>{formatNumber(score)} GS</div>
       {note && <div className="mt-2 text-sm font-bold text-slate-100/88">{note}</div>}
       {roster.length > 0 && (
         <div className="mt-4 rounded-[18px] border border-white/10 bg-black/18 px-3 py-3">
@@ -559,7 +561,7 @@ function BattleRoster({ names }: { names: string[] }) {
 
 function BattleRosterChip({ name }: { name: string }) {
   return (
-    <div className="min-w-0 whitespace-nowrap rounded-[13px] border border-white/10 bg-white/[0.03] px-2 py-2 text-center text-sm font-extrabold text-slate-50 sm:text-[15px]">
+    <div className="min-w-0 [overflow-wrap:anywhere] rounded-[13px] border border-white/10 bg-white/[0.03] px-2 py-2 text-center text-sm font-extrabold text-slate-50 sm:text-[15px]">
       {name}
     </div>
   );
@@ -567,7 +569,7 @@ function BattleRosterChip({ name }: { name: string }) {
 
 function RecordBadge({ live, compact = false }: { live: boolean; compact?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 font-black ${compact ? 'text-[11px]' : 'text-xs'} ${live ? 'border-red-100/24 bg-red-100/[0.05] text-red-50/92' : 'border-amber-100/22 bg-amber-100/[0.055] text-amber-100'}`}>
+    <span className={`inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-full border px-3 py-1.5 font-black ${compact ? 'text-[11px]' : 'text-xs'} ${live ? 'border-red-100/24 bg-red-100/[0.05] text-red-50/92' : 'border-amber-100/22 bg-amber-100/[0.055] text-amber-100'}`}>
       <ShieldCheck className={compact ? 'h-3.5 w-3.5' : 'h-4 w-4'} strokeWidth={1.55} />
       {live ? '현재 공식 기록' : '공식 확정 기록'}
     </span>

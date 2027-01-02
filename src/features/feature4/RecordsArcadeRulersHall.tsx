@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import type { HallOfGloryEntry } from '@/lib/rpc/records_history_rpc';
 import { formatNumber } from '@/lib/utils/format';
-import { arcadeGameLabel, arcadeKoreanText, arcadeRecordGroups, arcadeScoreValue } from './records_arcade_display';
+import { arcadeGameLabel, arcadeKoreanText, arcadeRecordGroups, arcadeScoreText, arcadeWonGames, isCheongongScore } from './records_arcade_display';
 import './records-arcade-rulers.css';
 
 type RecordGroup = HallOfGloryEntry[];
@@ -58,7 +58,7 @@ export function RecordsArcadeRulersHall({ entries }: { entries: HallOfGloryEntry
                   index="I"
                   eyebrow="THE IMMORTAL HIGH SCORES"
                   title="전설의 하이스코어"
-                  description="각 게임의 역대 최고 점수. 전광판의 중심에는 숫자보다 먼저, 그 기록을 남긴 이름이 빛납니다."
+                  description="각 게임에서 공인된 역대 최고 기록과 그 기록을 남긴 이름을 함께 보존합니다."
                 />
                 <div className="arcade07-score-stages">
                   {highs.map((rows, index) => (
@@ -120,10 +120,9 @@ function HighScoreStage({ rows, index }: { rows: RecordGroup; index: number }) {
       <div className="arcade07-stage-lines" aria-hidden="true" />
       <div className="arcade07-stage-emblem" aria-hidden="true">
         <span className="arcade07-stage-ring"><Gamepad2 size={37} strokeWidth={1.3} /></span>
-        <span className="arcade07-stage-index">{String(index + 1).padStart(2, '0')}</span>
       </div>
       <div className="arcade07-stage-honoree">
-        <div className="arcade07-stage-game"><span className="arcade07-glyph">◆</span> GAME {String(index + 1).padStart(2, '0')} <span className="arcade07-stage-game-line">/</span> {arcadeGameLabel(first)}</div>
+        <div className="arcade07-stage-game"><span className="arcade07-glyph">◆</span> {arcadeGameLabel(first)}</div>
         <div className="arcade07-stage-status"><Crown aria-hidden="true" size={17} /> {rows.length > 1 ? 'CO-CHAMPIONS · 공동 최고 기록' : 'HIGH SCORE CHAMPION'}</div>
         <div className="arcade07-stage-names">
           {rows.map((entry) => (
@@ -136,7 +135,7 @@ function HighScoreStage({ rows, index }: { rows: RecordGroup; index: number }) {
       </div>
       <div className="arcade07-stage-record">
         <div className="arcade07-stage-score-line">
-          <div className="arcade07-stage-big-score"><strong>{first.value_primary == null ? '—' : formatNumber(arcadeScoreValue(first) ?? 0)}</strong><small>{arcadeKoreanText(first.unit) || '점'}</small></div>
+          <div className="arcade07-stage-big-score"><strong>{arcadeScoreText(first)}</strong>{!isCheongongScore(first) && first.value_primary != null && <small>{arcadeKoreanText(first.unit) || '점'}</small>}</div>
           {recordPeriod(first) && <span className="arcade07-stage-score-period">{recordPeriod(first)}</span>}
         </div>
       </div>
@@ -191,18 +190,39 @@ function CrownGallery({ rows }: { rows: RecordGroup }) {
     <article className="arcade07-exhibit arcade07-gallery">
       <ExhibitTitle order="02" english="THE COLLECTION OF CROWNS" title="왕관의 수집가" subtitle="서로 다른 게임에서 월간 우승을 차지한 종목 수" />
       <div className="arcade07-gallery-plinths">
-        {rows.map((entry) => (
-          <div className="arcade07-gallery-plinth" key={entry.record_key}>
-            <div className="arcade07-gallery-crest" aria-hidden="true"><Trophy size={29} strokeWidth={1.35} /></div>
-            <div className="arcade07-gallery-name">{entry.subject_display_name}</div>
-            {displayAlias(entry) && <div className="arcade07-gallery-alias">{displayAlias(entry)}</div>}
-            <div className="arcade07-gallery-divider" aria-hidden="true"><span /></div>
-            <div className="arcade07-gallery-count"><strong>{number(entry.value_primary)}</strong><span>{arcadeKoreanText(entry.unit) || '종'}</span></div>
-            <div className="arcade07-gallery-caption">DISTINCT GAMES WON</div>
-          </div>
-        ))}
+        {rows.map((entry) => {
+          const games = arcadeWonGames(entry);
+          return (
+            <div className="arcade07-collector" key={entry.record_key}>
+              <div className="arcade07-collector-holder">
+                <div className="arcade07-collector-medal"><Trophy size={27} aria-hidden="true" /></div>
+                <div className="arcade07-collector-identity">
+                  <strong>{entry.subject_display_name}</strong>
+                  {displayAlias(entry) && <span>{displayAlias(entry)}{entry.school_year ? ` · ${entry.school_year}년` : ''}</span>}
+                  {!displayAlias(entry) && entry.school_year && <span>{entry.school_year}년</span>}
+                </div>
+                <div className="arcade07-collector-count"><strong>{number(entry.value_primary)}</strong>종 우승</div>
+              </div>
+              {games.length > 0 ? (
+                <div className="arcade07-collector-games">
+                  {games.map((game) => (
+                    <div className="arcade07-collector-game" key={game.game_code}>
+                      <Crown size={19} aria-hidden="true" />
+                      <div>
+                        <b>{game.game_name}</b>
+                        <div className="arcade07-collector-months">
+                          {game.wins.map((win, index) => <span key={`${win.month}-${index}`} title={win.finalized_on ? `공인 확정일 ${win.finalized_on}` : undefined}>{win.month} <small>1위</small></span>)}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="arcade07-collector-fallback">우승 종목 세부 기록 없음</p>}
+            </div>
+          );
+        })}
       </div>
-      <div className="arcade07-footnote"><ShieldCheck size={13} aria-hidden="true" /> 동점 기록자는 동등한 명예로 함께 전시됩니다.</div>
+      {rows.length > 1 && <div className="arcade07-footnote"><ShieldCheck size={13} aria-hidden="true" /> 동점 기록자는 동등한 명예로 함께 전시됩니다.</div>}
     </article>
   );
 }
@@ -210,7 +230,7 @@ function CrownGallery({ rows }: { rows: RecordGroup }) {
 function ReignSanctuary({ rows }: { rows: RecordGroup }) {
   return (
     <article className="arcade07-exhibit arcade07-reign">
-      <ExhibitTitle order="03" english="THE UNBROKEN REIGN" title="왕좌를 가장 오래 지킨 자" subtitle="아케이드 전체에서 최고 기록의 왕좌를 가장 오래 유지한 기간" />
+      <ExhibitTitle order="03" english="THE UNBROKEN REIGN" title="왕좌를 가장 오래 지킨 자" subtitle="한 시즌 안에서 최고 기록을 연속으로 유지한 최장 기간. 시즌 사이의 휴식 기간은 제외합니다." />
       <div className="arcade07-reign-archive">
         <div className="arcade07-reign-clock" aria-hidden="true"><Hourglass size={58} strokeWidth={1.1} /><span>THE AGE OF</span><strong>ROYALTY</strong></div>
         <div className="arcade07-reign-list">
@@ -226,12 +246,15 @@ function ReignSanctuary({ rows }: { rows: RecordGroup }) {
               </div>
               <div className="arcade07-reign-duration"><strong>{number(entry.value_primary)}</strong><span>{arcadeKoreanText(entry.unit) || '일'}</span></div>
               <div className="arcade07-reign-track" aria-hidden="true"><span /></div>
-              {entry.metadata?.ongoing === true && <div className="arcade07-ongoing"><Sparkles size={13} /> 기록 유지 중</div>}
+              <div className="arcade07-reign-period">
+                {entry.season_label && <span>{entry.season_label}</span>}
+                {entry.metadata?.ongoing === true ? <span className="arcade07-ongoing"><Sparkles size={13} /> 기록 유지 중</span> : <span>기간 확정</span>}
+              </div>
             </div>
           ))}
         </div>
       </div>
-
+      <p className="arcade07-reign-note">2027년 1월 5일 시즌2 종료 · 1월 6일~3월 1일 집계 중단 · 시즌3는 3월 2일부터 공인 기록을 새로 집계합니다.</p>
     </article>
   );
 }
