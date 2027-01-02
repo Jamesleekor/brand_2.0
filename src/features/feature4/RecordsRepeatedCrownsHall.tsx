@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import {
   Crown,
-  Gem,
   LockKeyhole,
   Medal,
   ShieldCheck,
@@ -57,6 +56,181 @@ const CROWN_HALL_STYLE = `
   animation:secondCrownOrbit 7.2s linear infinite;
 }
 .second-crown-inner { position:relative; z-index:1; }
+
+/* The court is nested in a narrower records panel, so use its own width. */
+.contender-court {
+  container: contender-court / inline-size;
+}
+.contender-layout {
+  display:grid;
+  gap:14px;
+  width:100%;
+  max-width:960px;
+  margin-inline:auto;
+}
+.contender-secondary {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  align-items:stretch;
+  gap:14px;
+}
+.contender-rank {
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:12px;
+  padding:14px;
+  border:1px solid rgba(253,228,235,.20);
+  border-radius:22px;
+  background:linear-gradient(180deg,rgba(67,32,48,.48),rgba(21,12,23,.92));
+  text-align:center;
+}
+.contender-rank--first {
+  border-color:rgba(255,225,157,.34);
+  background:radial-gradient(ellipse at 50% 0%,rgba(255,213,139,.10),transparent 65%),
+             linear-gradient(180deg,rgba(79,36,52,.62),rgba(23,12,24,.94));
+  box-shadow:0 0 24px rgba(255,190,95,.07);
+}
+.contender-rank--fourth {
+  background:rgba(0,0,0,.15);
+}
+.contender-rank-heading {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  color:#fdf2f8;
+}
+.contender-rank-label {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:32px;
+  padding:4px 12px;
+  border:1px solid rgba(253,228,235,.30);
+  border-radius:999px;
+  background:rgba(253,228,235,.06);
+  color:#ffe4e6;
+  font-size:15px;
+  line-height:1.25;
+}
+.contender-rank--first .contender-rank-label {
+  border-color:rgba(255,225,157,.42);
+  background:rgba(255,225,157,.08);
+  color:#fef3c7;
+}
+.contender-seats {
+  width:100%;
+  flex:1;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:stretch;
+  justify-content:center;
+  gap:10px;
+}
+.contender-seat {
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 100%;
+  min-width:0;
+  max-width:280px;
+  padding:12px 8px;
+  border:1px solid rgba(253,228,235,.20);
+  border-radius:16px;
+  background:linear-gradient(180deg,rgba(111,53,75,.22),rgba(18,11,20,.78));
+}
+.contender-rank--first .contender-seat {
+  max-width:460px;
+  padding-block:16px;
+  border-color:rgba(255,225,157,.25);
+}
+.contender-rank[data-single="true"] .contender-seat {
+  border:0;
+  padding:4px 0 2px;
+  background:none;
+  max-width:100%;
+}
+.contender-rank[data-single="true"].contender-rank--first,
+.contender-rank[data-single="true"].contender-rank--fourth {
+  max-width:390px;
+  justify-self:center;
+}
+.contender-secondary > .contender-rank {
+  flex:1 1 100%;
+  max-width:473px;
+}
+.contender-seat-name,
+.contender-seat-brand {
+  max-width:100%;
+  overflow-wrap:anywhere;
+  word-break:keep-all;
+}
+.contender-seat-name {
+  font-size:clamp(17px,2.7cqi,23px);
+  line-height:1.35;
+}
+.contender-rank--first .contender-seat-name {
+  font-size:clamp(22px,3.4cqi,30px);
+}
+.contender-seat-brand {
+  min-height:1.35em;
+  margin-top:3px;
+  color:#f4cdd8;
+  font-size:13px;
+  line-height:1.35;
+}
+.contender-seat-value {
+  margin-top:6px;
+  color:#fef3c7;
+  font-size:22px;
+  line-height:1.2;
+}
+.contender-rank--first .contender-seat-value {
+  font-size:26px;
+}
+.contender-rank--fourth .contender-seat-name {
+  font-size:clamp(16px,2.5cqi,20px);
+}
+@container contender-court (min-width:340px) {
+  .contender-rank--first:not([data-single="true"]) .contender-seat,
+  .contender-rank--fourth:not([data-single="true"]) .contender-seat {
+    flex-basis:calc((100% - 10px) / 2);
+  }
+  .contender-secondary > .contender-rank {
+    flex-basis:calc((100% - 14px) / 2);
+  }
+}
+@container contender-court (min-width:500px) {
+  .contender-rank--fourth:not([data-single="true"]) .contender-seat {
+    flex-basis:calc((100% - 20px) / 3);
+  }
+  .contender-rank--fourth[data-count="2"] .contender-seat,
+  .contender-rank--fourth[data-count="4"] .contender-seat {
+    flex-basis:calc((100% - 10px) / 2);
+  }
+}
+@container contender-court (min-width:650px) {
+  .contender-rank--fourth[data-count="4"] .contender-seat {
+    flex-basis:calc((100% - 30px) / 4);
+  }
+  .contender-secondary .contender-rank:not([data-single="true"]) .contender-seat {
+    flex-basis:calc((100% - 10px) / 2);
+  }
+}
+@container contender-court (min-width:820px) {
+  .contender-rank--fourth[data-count="5"] .contender-seat {
+    flex-basis:calc((100% - 40px) / 5);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .crown-halo-breath,.crown-thread-flow,.second-crown-flow-frame,.second-crown-flow-frame::before { animation:none; }
 }
@@ -219,59 +393,60 @@ function SealedThirdCrown({ entry }: { entry: HallOfGloryEntry }) {
 
 function FinalistCourt({ rows }: { rows: HallOfGloryEntry[] }) {
   if (rows.length === 0) return null;
-  const rank1 = rows.filter((row) => row.rank_position === 1);
-  const rank2 = rows.filter((row) => row.rank_position === 2);
+
+  const ranks = [1, 2, 3, 4].map((rank) => ({
+    rank,
+    entries: rows.filter((row) => row.rank_position === rank),
+  }));
+  const [first, second, third, fourth] = ranks;
+  const secondary = [second, third].filter((group) => group.entries.length > 0);
 
   return (
-    <div className="relative overflow-hidden rounded-[30px] border border-rose-100/18 bg-[radial-gradient(circle_at_50%_0%,rgba(211,116,144,0.085),transparent_30%),linear-gradient(180deg,rgba(42,22,34,0.88),rgba(17,10,20,0.98))] px-4 py-6 shadow-[inset_0_0_34px_rgba(246,176,194,0.012)] sm:px-6 sm:py-8">
-      <div aria-hidden="true" className="absolute bottom-8 left-1/2 top-8 w-px -translate-x-1/2 bg-gradient-to-b from-amber-100/24 via-rose-100/10 to-transparent" />
-      <div className="relative flex flex-col items-center gap-4">
-        <div className="w-full max-w-md space-y-3">
-          {rank1.map((entry) => <CourtSeat key={entry.id} entry={entry} rank={1} featured />)}
-        </div>
-
-        <div className="w-full max-w-2xl space-y-3">
-          {rank2.map((entry) => <CourtSeat key={entry.id} entry={entry} rank={2} />)}
-        </div>
-
-        {[3, 4].map((rank) => {
-          const tiedRows = rows.filter((row) => row.rank_position === rank);
-          if (tiedRows.length === 0) return null;
-          return (
-            <div key={rank} className="w-full max-w-5xl rounded-[24px] border border-rose-100/16 bg-black/18 px-4 py-4 sm:px-5">
-              <div className="flex flex-col items-center text-center">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full border border-rose-100/22 bg-rose-100/[0.05] font-display text-base text-rose-100">{rank}</div>
-                <div className="mt-2 text-[10px] font-black tracking-[0.18em] text-rose-100">{rank === 3 ? 'THIRD' : 'FOURTH'} · THE RIVAL GALLERY</div>
-                <div className="mt-1 font-display text-lg text-rose-50 sm:text-xl">{tiedRows.length > 1 ? '공동 ' : ''}{rank}위의 회랑</div>
-              </div>
-              <div className={`mt-4 grid gap-3 sm:grid-cols-2 ${tiedRows.length > 2 ? 'lg:grid-cols-4' : ''}`}>
-                {tiedRows.map((entry) => (
-                  <div key={entry.id} className="rounded-[18px] border border-rose-100/16 bg-[linear-gradient(180deg,rgba(111,53,75,0.22),rgba(18,11,20,0.78))] px-3 py-3 text-center">
-                    <Gem className="mx-auto h-4 w-4 text-rose-100/52" strokeWidth={1.4} />
-                    <div className="mt-2 whitespace-nowrap font-display text-lg text-rose-50">{entry.subject_display_name}</div>
-                    <div className="mt-1 font-display text-xl text-amber-100">{formatNumber(entry.value_primary ?? 0)}회</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-        })}
+    <div className="contender-court relative overflow-hidden rounded-[30px] border border-rose-100/18 bg-[radial-gradient(circle_at_50%_0%,rgba(211,116,144,0.085),transparent_30%),linear-gradient(180deg,rgba(42,22,34,0.88),rgba(17,10,20,0.98))] px-3 py-5 shadow-[inset_0_0_34px_rgba(246,176,194,0.012)] sm:px-5 sm:py-6">
+      <div className="contender-layout">
+        {first.entries.length > 0 && <CourtRank rank={first.rank} entries={first.entries} />}
+        {secondary.length > 0 && (
+          <div className="contender-secondary">
+            {secondary.map((group) => <CourtRank key={group.rank} rank={group.rank} entries={group.entries} />)}
+          </div>
+        )}
+        {fourth.entries.length > 0 && <CourtRank rank={fourth.rank} entries={fourth.entries} />}
       </div>
     </div>
   );
 }
 
-function CourtSeat({ entry, rank, featured = false }: { entry: HallOfGloryEntry; rank: number; featured?: boolean }) {
+function CourtRank({ entries, rank }: { entries: HallOfGloryEntry[]; rank: number }) {
+  const featured = rank === 1;
+  const tied = entries.length > 1;
+  const showBrand = rank !== 4;
+  const tone = featured ? ' contender-rank--first' : rank === 4 ? ' contender-rank--fourth' : '';
+  const label = `${tied ? '공동 ' : ''}${rank}위${rank === 4 && tied ? '의 회랑' : ''}`;
+
   return (
-    <article className={`w-full overflow-hidden rounded-[22px] border text-center ${featured ? 'border-amber-100/30 bg-[radial-gradient(circle_at_50%_0%,rgba(255,213,139,0.12),transparent_38%),linear-gradient(180deg,rgba(79,36,52,0.66),rgba(23,12,24,0.94))] px-4 py-4 shadow-[0_0_24px_rgba(255,190,95,0.07)]' : 'border-rose-100/19 bg-[linear-gradient(180deg,rgba(74,34,51,0.38),rgba(21,12,23,0.90))] px-4 py-4'}`}>
-      <div className="flex justify-center">
-        <div className={`flex items-center justify-center rounded-full border font-display ${featured ? 'h-11 w-11 border-amber-100/34 bg-amber-100/[0.07] text-xl text-amber-100' : 'h-10 w-10 border-rose-100/22 bg-rose-100/[0.045] text-lg text-rose-100'}`}>{rank}</div>
+    <section className={`contender-rank${tone}`} data-single={!tied} data-count={entries.length} aria-label={label}>
+      <div className="contender-rank-heading">
+        <h5 className="contender-rank-label font-display">{label}</h5>
+        {featured && (
+          <span className="inline-flex items-center gap-1.5 text-sm font-bold text-amber-100">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />역대 최다
+          </span>
+        )}
       </div>
-      <div className={`mt-2.5 whitespace-nowrap font-display text-rose-50 ${featured ? 'text-2xl sm:text-3xl' : 'text-xl sm:text-2xl'}`}>{entry.subject_display_name}</div>
-      {entry.subject_brand_name && <div className="mt-1 text-xs font-bold text-rose-50/45">{entry.subject_brand_name}</div>}
-      <div className={`mt-2 font-display text-amber-100 ${featured ? 'text-2xl' : 'text-xl'}`}>{formatNumber(entry.value_primary ?? 0)}회</div>
-      {featured && <div className="mt-3"><span className="inline-flex items-center gap-1.5 rounded-full border border-amber-100/22 bg-amber-100/[0.055] px-3 py-1.5 text-xs font-black text-amber-100"><Sparkles className="h-3.5 w-3.5" />역대 최다</span></div>}
-    </article>
+      <div className="contender-seats">
+        {entries.map((entry) => (
+          <article key={entry.id} className="contender-seat">
+            <div className="contender-seat-name font-display text-rose-50">{entry.subject_display_name}</div>
+            {showBrand && (
+              <div className="contender-seat-brand font-bold" aria-hidden={!entry.subject_brand_name}>
+                {entry.subject_brand_name || '\u00a0'}
+              </div>
+            )}
+            <div className="contender-seat-value font-display">{formatNumber(entry.value_primary ?? 0)}회</div>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }
 
